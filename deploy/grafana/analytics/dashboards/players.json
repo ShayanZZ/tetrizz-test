@@ -922,7 +922,7 @@
     {
       "id": 18,
       "type": "timeseries",
-      "title": "Online rooms per day, by backend",
+      "title": "Online rooms per day, by backend and visibility",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "tetrizz-db"
@@ -936,7 +936,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', to_timestamp(occurred_at / 1000.0) AT TIME ZONE 'UTC') AS time, (CASE kind WHEN 'room_create' THEN 'created' ELSE 'joined' END) || ' via ' || COALESCE(payload->>'backend', 'unknown') AS metric, COUNT(*) AS value FROM events WHERE kind IN ('room_create', 'room_join') AND occurred_at BETWEEN $__unixEpochFrom()::bigint * 1000 AND $__unixEpochTo()::bigint * 1000 GROUP BY 1, 2 ORDER BY 1, 2",
+          "rawSql": "SELECT date_trunc('day', to_timestamp(occurred_at / 1000.0) AT TIME ZONE 'UTC') AS time, (CASE kind WHEN 'room_create' THEN 'created' ELSE 'joined' END) || COALESCE(' ' || (payload->>'visibility'), '') || ' via ' || COALESCE(payload->>'backend', 'unknown') AS metric, COUNT(*) AS value FROM events WHERE kind IN ('room_create', 'room_join') AND occurred_at BETWEEN $__unixEpochFrom()::bigint * 1000 AND $__unixEpochTo()::bigint * 1000 GROUP BY 1, 2 ORDER BY 1, 2",
           "refId": "A"
         }
       ],
@@ -975,7 +975,7 @@
           "sort": "desc"
         }
       },
-      "description": "Rooms made or joined through the online lobby, by the backend that carried them. LAN rooms are not counted."
+      "description": "Rooms made or joined through the online lobby, by the backend that carried them. Rooms made on the own server also say whether they were public or private. LAN rooms are not counted."
     }
   ]
 }

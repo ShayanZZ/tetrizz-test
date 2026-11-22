@@ -232,6 +232,90 @@ describe("own server: sockets", () => {
   });
 });
 
+describe("own server: public rooms", () => {
+  const makeRoom = async (
+    port: number,
+    id: string,
+    room: string,
+    visibility: "public" | "private",
+    password = "",
+  ): Promise<Client> => {
+    const host = await connect(port, id);
+    host.send({
+      t: "create",
+      rid: 1,
+      room,
+      name: id,
+      settings: { seed: 7, submode: "battle" },
+      password,
+      visibility,
+    });
+    await host.take("created");
+    return host;
+  };
+
+  it("lists public rooms to another page, with a scrypt-locked one marked locked", async () => {
+    const { port } = await start();
+    await makeRoom(port, "H1", "open1", "public");
+    await makeRoom(port, "H2", "lock1", "public", "s3cret-pw");
+    await makeRoom(port, "H3", "hide1", "private");
+    const viewer = await connect(port, "V");
+    viewer.send({ t: "list", rid: 5 });
+    const answer = await viewer.take("rooms");
+    expect(answer).toMatchObject({ rid: 5, total: 2 });
+    const rooms = answer.rooms as Array<Record<string, unknown>>;
+    expect(rooms.map((r) => r.code).sort()).toEqual(["LOCK1", "OPEN1"]);
+    expect(rooms.find((r) => r.code === "LOCK1")).toMatchObject({ locked: true, host: "H2" });
+    expect(rooms.find((r) => r.code === "OPEN1")).toMatchObject({ locked: false, mode: "battle" });
+    const wire = viewer.frames.join("\n");
+    expect(wire).not.toContain("s3cret-pw");
+    expect(wire).not.toContain("scrypt");
+    // A listed locked room still wants its password from the player who joins it.
+    const guest = await connect(port, "G");
+    guest.send({ t: "join", rid: 2, room: "LOCK1", name: "G", password: "" });
+    expect(await guest.take("refused")).toMatchObject({ reason: "password" });
+  });
+
+  it("answers a page that asks again at once with busy, and the list is back after the wait", async () => {
+    const { port } = await start();
+    await makeRoom(port, "H1", "open1", "public");
+    const viewer = await connect(port, "V");
+    viewer.send({ t: "list", rid: 1 });
+    await viewer.take("rooms");
+    viewer.send({ t: "list", rid: 2 });
+    expect(await viewer.take("refused")).toMatchObject({ rid: 2, reason: "busy" });
+    await new Promise((r) => setTimeout(r, 1100));
+    viewer.send({ t: "list", rid: 3 });
+    expect(await viewer.take("rooms")).toMatchObject({ rid: 3, total: 1 });
+  });
+
+  it("counts rooms by visibility in the stats and on /metrics, and drops a closed room", async () => {
+    const { port, app } = await start({
+      metrics: loadConfig({ LOG_LEVEL: "silent", METRICS: "on" }).config.metrics,
+    });
+    await makeRoom(port, "H1", "pub1", "public");
+    await makeRoom(port, "H2", "pub2", "public", "pw");
+    const priv = await makeRoom(port, "H3", "priv1", "private", "pw2");
+    expect(app.stats()).toMatchObject({
+      rooms: 3,
+      roomsPublic: 2,
+      roomsPrivate: 1,
+      roomsLocked: 2,
+    });
+    const text = await (await fetch(`http://127.0.0.1:${port}/metrics`)).text();
+    expect(text).toMatch(/^tetrizz_rooms 3$/m);
+    expect(text).toContain('tetrizz_rooms_by_visibility{visibility="public"} 2');
+    expect(text).toContain('tetrizz_rooms_by_visibility{visibility="private"} 1');
+    expect(text).toMatch(/^tetrizz_rooms_locked 2$/m);
+    expect(text).not.toContain("pw2");
+    priv.send({ t: "leave" });
+    await priv.until(() => app.stats().roomsPrivate === 0);
+    const after = await (await fetch(`http://127.0.0.1:${port}/metrics`)).text();
+    expect(after).toContain('tetrizz_rooms_by_visibility{visibility="private"} 0');
+    expect(after).toMatch(/^tetrizz_rooms_locked 1$/m);
+  });
+});
+
 describe("own server: seat hold with real timers", () => {
   const seatOf = (m: Msg, id: string) =>
     (

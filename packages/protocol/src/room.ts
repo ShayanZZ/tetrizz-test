@@ -4,6 +4,7 @@
  * result the lobby turns into screens and notes, so a backend never touches the page.
  * Nothing here touches the DOM, the network or any other package.
  */
+import type { PublicRoomInfo, RoomVisibility } from "./server";
 import type { MemoryHub, Transport, TransportKind } from "./transport";
 
 /** A seat in the room as the lobby keeps it. */
@@ -49,6 +50,23 @@ export interface KickRequest extends RoomRef {
   targetId: string;
 }
 
+/** Who is asking for the list of public rooms. */
+export interface ListRoomsRequest {
+  myId: string;
+  myName: string;
+}
+
+export type ListRoomsResult =
+  | { ok: true; rooms: PublicRoomInfo[]; total: number }
+  | {
+      ok: false;
+      /**
+       * `unavailable`: this backend has no list. `unreachable`: no connection. `busy`: asked again
+       * too soon. `failed`: anything else.
+       */
+      reason: "unavailable" | "unreachable" | "busy" | "failed";
+    };
+
 export interface CreateRoomRequest extends RoomRef {
   /** The code the caller chose for the room. */
   roomId: string;
@@ -57,6 +75,11 @@ export interface CreateRoomRequest extends RoomRef {
   settings: Record<string, unknown>;
   /** What the host typed for a protected room; empty for an open one. Backends that keep the password themselves check it from this. */
   password?: string;
+  /**
+   * Whether the room is listed for everyone (`public`) or reachable only by its code (`private`,
+   * the default). Only a backend that keeps a room list has any use for it.
+   */
+  visibility?: RoomVisibility;
   /** Wall-clock milliseconds, written into the seat as `joined`. */
   now: number;
 }
@@ -130,6 +153,8 @@ export interface RoomBackend {
    * leave the check to the players' pages do not have it: the host's new rules carry the change.
    */
   setPassword?(request: SetPasswordRequest): void;
+  /** The public rooms, where the backend keeps a list of them (only the own server does). */
+  list?(request: ListRoomsRequest): Promise<ListRoomsResult>;
   /** Record this seat's state where the backend keeps seats; elsewhere nothing to do. */
   saveMyState(request: SaveStateRequest): void;
   /** Remove another player's connection or seat; the `kick` message itself is sent by the caller. */

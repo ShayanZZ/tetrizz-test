@@ -96,6 +96,19 @@ export function createMetrics(sources: MetricSources, info: MetricsInfo): Metric
     g.set(sources.server().connections),
   );
   gauge("tetrizz_rooms", "Rooms held now.", (g) => g.set(sources.server().rooms));
+  gauge(
+    "tetrizz_rooms_by_visibility",
+    "Rooms held now, by who can find them (public rooms are listed, private ones need the code).",
+    (g) => {
+      const server = sources.server();
+      g.set({ visibility: "public" }, server.roomsPublic);
+      g.set({ visibility: "private" }, server.roomsPrivate);
+    },
+    ["visibility"],
+  );
+  gauge("tetrizz_rooms_locked", "Rooms held now that have a password, public or private.", (g) =>
+    g.set(sources.server().roomsLocked),
+  );
 
   total("tetrizz_connections_accepted_total", "Connections let in.", (set) =>
     set(sources.server().accepted),

@@ -185,8 +185,11 @@ window.addEventListener("error", (event) =>
 window.addEventListener("unhandledrejection", (event) =>
   errors.report(event.reason, "Unhandled rejection"),
 );
-onEvent("roomEntered", ({ how, backend }) =>
-  sink.record(how === "create" ? "room_create" : "room_join", { backend }),
+onEvent("roomEntered", ({ how, backend, visibility }) =>
+  sink.record(
+    how === "create" ? "room_create" : "room_join",
+    visibility ? { backend, visibility } : { backend },
+  ),
 );
 
 window.addEventListener("appinstalled", () => sink.record("install"));

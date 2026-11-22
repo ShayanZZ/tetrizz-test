@@ -61,10 +61,10 @@ export type ConnectResult = "ok" | "unreachable" | "version" | "identity";
 
 /** What a request ends with: the server's answer, or the reason none came. */
 export type RequestResult =
-  | Extract<ServerToClient, { t: "created" | "joined" | "refused" }>
+  | Extract<ServerToClient, { t: "created" | "joined" | "rooms" | "refused" }>
   | { t: "lost"; reason: "timeout" | "closed" };
 
-type RoomRequest = Extract<ClientToServer, { t: "create" | "join" }>;
+type RoomRequest = Extract<ClientToServer, { t: "create" | "join" | "list" }>;
 type WithoutRid<T> = T extends unknown ? Omit<T, "rid"> : never;
 
 export interface ServerSocket {
@@ -128,7 +128,12 @@ export function createServerSocket(deps: ServerSocketDeps): ServerSocket {
       const settle = pending.get(message.rid);
       if (!settle) return;
       pending.delete(message.rid);
-      if (message.t === "created" || message.t === "joined" || message.t === "refused") {
+      if (
+        message.t === "created" ||
+        message.t === "joined" ||
+        message.t === "rooms" ||
+        message.t === "refused"
+      ) {
         settle(message);
       }
       return;

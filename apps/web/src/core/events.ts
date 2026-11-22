@@ -4,7 +4,12 @@ import { log } from "./logger";
 export interface EventMap {
   tick: number;
   refreshVs: undefined;
-  roomEntered: { how: "create" | "join"; backend: "server" | "relay" | "supabase" };
+  roomEntered: {
+    how: "create" | "join";
+    backend: "server" | "relay" | "supabase";
+    /** Set when a room is made on the own server. */
+    visibility?: "public" | "private";
+  };
   vsStartMatch: undefined;
   vsBeginRound: undefined;
   vsRoundEnd: number;

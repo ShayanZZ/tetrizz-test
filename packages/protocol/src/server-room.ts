@@ -15,9 +15,14 @@ import { keyMatchesId } from "./identity";
 import { nextHostCandidate } from "./room";
 import {
   parseClientMessage,
+  SERVER_LIST_COOLDOWN_MS,
+  SERVER_LIST_LIMIT,
+  SERVER_MAX_NAME,
   SERVER_PLAYER_LIMIT,
   SERVER_SEAT_GRACE_MS,
   type ClientToServer,
+  type PublicRoomInfo,
+  type RoomVisibility,
   type ServerRefusal,
   type ServerSeat,
   type ServerToClient,
@@ -40,6 +45,17 @@ export interface ReferenceServerOptions {
   later?: (task: () => void, ms: number) => () => void;
   /** How a room's password is stored and checked. Defaults to plain text. */
   passwords?: PasswordRules;
+  /** The shortest time between two `list` requests of one connection (default `SERVER_LIST_COOLDOWN_MS`). */
+  listCooldownMs?: number;
+}
+
+/** What the server holds, counted for the operator. Rooms are counted whether or not anyone is connected. */
+export interface RoomStats {
+  total: number;
+  public: number;
+  private: number;
+  /** Rooms with a password, public or private. */
+  locked: number;
 }
 
 /** Storing and checking room passwords; a real server keeps only a salted hash. */
@@ -67,6 +83,10 @@ export interface ReferenceServer {
   /** A page connected. `send` writes a text frame to it; `onClosed` runs when the server ends it. */
   connect(send: (text: string) => void, onClosed?: () => void): ServerLink;
   roomCount(): number;
+  /** The rooms held, by visibility and password; never the passwords themselves. */
+  roomStats(): RoomStats;
+  /** The public rooms a page is shown (newest first, at most `SERVER_LIST_LIMIT`) and how many exist. */
+  publicRooms(): { rooms: PublicRoomInfo[]; total: number };
   /** The seats of one room as a roster would list them, or null when the room does not exist. */
   seatsOf(code: string): ServerSeat[] | null;
 }
@@ -77,6 +97,8 @@ interface Connection {
   greeted: boolean;
   open: boolean;
   room: Room | null;
+  /** When this connection last asked for the list, for the cooldown; null before the first. */
+  lastListAt: number | null;
   send(message: ServerToClient): void;
   end(): void;
 }
@@ -96,6 +118,8 @@ interface Room {
   settings: Record<string, unknown>;
   /** The stored form of the password; empty when the room has none. */
   password: string;
+  visibility: RoomVisibility;
+  createdAt: number;
   seats: Map<string, Entry>;
 }
 
@@ -111,6 +135,7 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
   const maxRooms = options.maxRooms ?? DEFAULT_MAX_ROOMS;
   const graceMs = Math.max(0, options.graceMs ?? SERVER_SEAT_GRACE_MS);
   const passwords = options.passwords ?? plainPasswords;
+  const listCooldownMs = Math.max(0, options.listCooldownMs ?? SERVER_LIST_COOLDOWN_MS);
   const later =
     options.later ??
     ((task: () => void, ms: number): (() => void) => {
@@ -202,6 +227,40 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
     if (room && room !== except) removeSeat(room, id);
   }
 
+  /** Someone is in the room now: a room whose every seat is only held is not worth showing. */
+  const hasPresentSeat = (room: Room): boolean =>
+    [...room.seats.values()].some((entry) => entry.conn !== null);
+
+  function publicRooms(): { rooms: PublicRoomInfo[]; total: number } {
+    const listed = [...rooms.values()]
+      .filter((room) => room.visibility === "public" && hasPresentSeat(room))
+      .sort((a, b) => b.createdAt - a.createdAt);
+    const info = (room: Room): PublicRoomInfo => {
+      const seats = [...room.seats.values()].map((entry) => entry.seat);
+      const mode = room.settings.submode;
+      return {
+        code: room.code,
+        host: (room.seats.get(room.hostId)?.seat.username ?? "").slice(0, SERVER_MAX_NAME),
+        players: seats.filter((seat) => seat.state.role === "player").length,
+        spectators: seats.filter((seat) => seat.state.role !== "player").length,
+        mode: typeof mode === "string" ? mode.slice(0, 16) : "",
+        locked: room.password !== "",
+      };
+    };
+    return { rooms: listed.slice(0, SERVER_LIST_LIMIT).map(info), total: listed.length };
+  }
+
+  function roomStats(): RoomStats {
+    const all = [...rooms.values()];
+    const listed = all.filter((room) => room.visibility === "public").length;
+    return {
+      total: all.length,
+      public: listed,
+      private: all.length - listed,
+      locked: all.filter((room) => room.password !== "").length,
+    };
+  }
+
   function refuse(conn: Connection, rid: number | undefined, reason: ServerRefusal): void {
     conn.send({ t: "refused", rid, reason });
   }
@@ -248,6 +307,8 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
       seed,
       settings: { ...m.settings, seed },
       password: m.password ? passwords.hash(m.password) : "",
+      visibility: m.visibility === "public" ? "public" : "private",
+      createdAt: now(),
       seats: new Map(),
     };
     rooms.set(code, room);
@@ -280,6 +341,17 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
     pushRoster(room);
   }
 
+  function onList(conn: Connection, m: Extract<ClientToServer, { t: "list" }>): void {
+    const at = now();
+    // A page that polls faster than it needs to is told to wait; the list itself is never withheld
+    // from a page that asks at a sensible pace.
+    if (conn.lastListAt !== null && at - conn.lastListAt < listCooldownMs)
+      return refuse(conn, m.rid, "busy");
+    conn.lastListAt = at;
+    const { rooms: listed, total } = publicRooms();
+    conn.send({ t: "rooms", rid: m.rid, rooms: listed, total });
+  }
+
   function onMessage(conn: Connection, m: ClientToServer): void {
     const room = conn.room;
     switch (m.t) {
@@ -289,6 +361,8 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
         return onCreate(conn, m);
       case "join":
         return onJoin(conn, m);
+      case "list":
+        return onList(conn, m);
       case "leave":
         if (room) removeSeat(room, conn.id);
         return;
@@ -348,6 +422,7 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
         greeted: false,
         open: true,
         room: null,
+        lastListAt: null,
         send: (message) => {
           if (conn.open) send(JSON.stringify(message));
         },
@@ -390,6 +465,8 @@ export function createReferenceServer(options: ReferenceServerOptions = {}): Ref
       };
     },
     roomCount: () => rooms.size,
+    roomStats,
+    publicRooms,
     seatsOf: (code) => {
       const room = rooms.get(code);
       return room ? rosterOf(room) : null;

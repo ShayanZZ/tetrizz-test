@@ -98,6 +98,32 @@ Close codes: 1000 normal (a bad message, a refused version, a replaced connectio
 stopping, 1003 binary frame, 1008 flooding, 1009 frame too big, 1013 try later (too many sockets, in total
 or from one address, or too many connects a minute).
 
+## Public and private rooms
+
+A room is **public** or **private**, chosen by the host in the `create` message (`visibility`; a page that
+sends none gets a private room). It is independent of the password: a public room may have one, a private
+room may too.
+
+- **Public** rooms are listed for every page that asks. A page asks with `{ "t": "list", "rid": n }` and gets
+  `{ "t": "rooms", "rid": n, "rooms": [...], "total": n }`. A row is `code`, `host` (the host's display name),
+  `players`, `spectators`, `mode` (the rules' `submode`, or empty) and `locked`. Nothing else: no player id, no
+  seed, no password, no hash. Joining a locked public room asks for the password like any other room.
+- **Private** rooms are never listed; only the code finds them.
+- The list is newest first, at most 50 rooms (`total` says how many exist), and holds only rooms with someone
+  connected now (a room whose every seat is merely held for a dropped player is left out until one returns).
+  A connection may ask once a second; a faster ask is answered `refused` with `busy`.
+- The visibility is fixed when the room is made. It does not change when the host changes the password or the
+  rules.
+- Passwords are never readable by anyone, the owner included: the server keeps only the scrypt hash, in
+  memory, and the text a player typed is dropped after the check. The owner sees how many rooms have a
+  password (`tetrizz_rooms_locked`), not what they are. A host who forgets theirs sets a new one with CHANGE
+  PASSWORD.
+
+The page shows the choice (ROOM VISIBILITY: PRIVATE or PUBLIC, private unless changed) and the Public Rooms
+list with its count only when an own server is configured and is the first backend tried. The open Online
+screen asks for the list when it opens and every five seconds; a connection opened only for the list is closed
+when the screen is left.
+
 ## Who a player is
 
 A page makes one random secret, the _player key_ (32 bytes as 64 lowercase hex characters), and keeps it in the browser (`tetris_pkey`, in the tab's storage and the browser's). Its _player id_ is derived from the key with a one-way hash: the first 32 hex characters of the SHA-256 of `tetrizz-player-id-v1:` followed by the key (`packages/protocol/src/identity.ts`, the same code on the page and the server). Ids are public: every roster lists them, `kick` and `host` use them. The key is what proves an id is yours.
@@ -174,7 +200,8 @@ the monitoring stack on the same private network and is not given to the interne
   forward it.
 
 Counters the server already keeps are read at scrape time. Names start with `tetrizz_`: `connections`,
-`rooms`, `connections_accepted_total`, `connections_refused_total{reason}`, `connections_closed_total{reason}`,
+`rooms`, `rooms_by_visibility{visibility}` (`public` and `private`, both always present), `rooms_locked`
+(rooms with a password, either kind), `connections_accepted_total`, `connections_refused_total{reason}`, `connections_closed_total{reason}`,
 `messages_received_total`, `messages_dropped_total`, `password_limited_total`, `ping_seconds` (histogram of the
 heartbeat round trip), `api_requests_total`, `api_refused_total{reason}`, `telemetry_batches_total`,
 `telemetry_items_total{kind,outcome}` (games also have `joined`), `db_errors_total`, `db_up`, `janitor_runs_total{job,result}`,
@@ -242,5 +269,5 @@ when SQLite is chosen, so a server with `DB_DRIVER=off` prints no experimental-f
 
 ## Not here yet
 
-The room list endpoint (waiting for an owner decision, see `docs/PROGRESS.md`; the Docker files, backup scripts, monitoring stack and the business dashboards are in `docs/DOCKER.md`). Reconnects (seats resumed)
+The Docker files, backup scripts, monitoring stack and the business dashboards are in `docs/DOCKER.md`. Reconnects (seats resumed)
 are not counted in `/metrics` yet. Rooms and players are in memory only.

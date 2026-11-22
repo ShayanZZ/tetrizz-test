@@ -5,6 +5,9 @@ import {
   parseClientMessage,
   parseServerMessage,
   PROTOCOL_VERSION,
+  readPublicRooms,
+  SERVER_LIST_COOLDOWN_MS,
+  SERVER_LIST_LIMIT,
   SERVER_MAX_FRAME_BYTES,
   SERVER_PLAYER_LIMIT,
   SERVER_SEAT_GRACE_MS,
@@ -675,5 +678,224 @@ describe("reference server: proof of identity", () => {
     expect(first.closed).toBe(true);
     expect(second.closed).toBe(false);
     expect(second.last("welcome")).toBeDefined();
+  });
+});
+
+/** A page that creates a room with the given visibility; its rules carry a mode name. */
+function openRoomAs(
+  server: ReferenceServer,
+  id: string,
+  code: string,
+  visibility: "public" | "private" | undefined,
+  extra: { password?: string; settings?: Record<string, unknown> } = {},
+) {
+  const page = connect(server, id, id.toUpperCase());
+  page.say({
+    t: "create",
+    rid: 1,
+    room: code,
+    name: id.toUpperCase(),
+    settings: { seed: 1, submode: "battle", ...extra.settings },
+    password: extra.password ?? "",
+    ...(visibility ? { visibility } : {}),
+  });
+  return page;
+}
+
+describe("public rooms: wire messages", () => {
+  it("reads create with a visibility and the list request", () => {
+    const create = (visibility: unknown) =>
+      JSON.stringify({
+        t: "create",
+        rid: 1,
+        room: "ABCD",
+        name: "ANA",
+        settings: {},
+        password: "",
+        visibility,
+      });
+    expect(parseClientMessage(create("public"))).not.toBeNull();
+    expect(parseClientMessage(create("private"))).not.toBeNull();
+    expect(parseClientMessage(create(undefined))).not.toBeNull();
+    expect(parseClientMessage(create("everyone"))).toBeNull();
+    expect(parseClientMessage(create(true))).toBeNull();
+    expect(parseClientMessage('{"t":"list","rid":3}')).toEqual({ t: "list", rid: 3 });
+    expect(parseClientMessage('{"t":"list"}')).toBeNull();
+    expect(parseClientMessage('{"t":"list","rid":"3"}')).toBeNull();
+  });
+
+  it("reads the server's list answer", () => {
+    expect(parseServerMessage('{"t":"rooms","rid":2,"rooms":[],"total":0}')).not.toBeNull();
+    expect(parseServerMessage('{"t":"rooms","rid":2,"rooms":{},"total":0}')).toBeNull();
+    expect(parseServerMessage('{"t":"rooms","rid":2,"rooms":[]}')).toBeNull();
+  });
+
+  it("keeps only valid entries of a list and makes the counts whole numbers", () => {
+    const good = {
+      code: "ABCD",
+      host: "ANA",
+      players: 2,
+      spectators: 0,
+      mode: "battle",
+      locked: false,
+    };
+    expect(readPublicRooms([good])).toEqual([good]);
+    expect(readPublicRooms("nope")).toEqual([]);
+    expect(
+      readPublicRooms([
+        { ...good, code: "" },
+        { ...good, code: "X".repeat(13) },
+        { ...good, host: 5 },
+        { ...good, mode: "m".repeat(17) },
+        { ...good, locked: "no" },
+        { ...good, players: "2" },
+        { ...good, players: Number.NaN },
+        { ...good, spectators: Infinity },
+        null,
+        [],
+        good,
+      ]),
+    ).toEqual([good]);
+    expect(readPublicRooms([{ ...good, players: 2.9, spectators: -4 }])[0]).toMatchObject({
+      players: 2,
+      spectators: 0,
+    });
+    expect(readPublicRooms([{ ...good, players: 5000 }])[0]?.players).toBe(99);
+    expect(
+      readPublicRooms(Array.from({ length: SERVER_LIST_LIMIT + 20 }, () => good)),
+    ).toHaveLength(SERVER_LIST_LIMIT);
+  });
+});
+
+describe("reference server: public rooms", () => {
+  const ask = (page: Page, rid = 1) => {
+    page.say({ t: "list", rid });
+    return page.last("rooms");
+  };
+
+  it("lists a public room and not a private one, and a room made without a choice is private", () => {
+    const server = namedServer();
+    openRoomAs(server, "pub", "PUB1", "public");
+    openRoomAs(server, "priv", "PRIV", "private");
+    openRoomAs(server, "old", "OLD1", undefined);
+    const viewer = connect(server, "viewer");
+    const answer = ask(viewer);
+    expect(answer?.total).toBe(1);
+    expect(answer?.rooms.map((r) => r.code)).toEqual(["PUB1"]);
+    expect(server.roomCount()).toBe(3);
+  });
+
+  it("shows host, seats, mode and whether the room is locked, and nothing secret", () => {
+    const server = namedServer();
+    openRoomAs(server, "host", "OPEN", "public", { settings: { submode: "wide" } });
+    openRoomAs(server, "lock", "LOCK", "public", { password: "hunter2" });
+    // The host and three more take the four seats; the last two watch.
+    for (const id of ["g1", "g2", "g3", "g4", "g5"]) join(server, id, "OPEN");
+    const viewer = connect(server, "viewer");
+    const answer = ask(viewer);
+    const open = answer?.rooms.find((r) => r.code === "OPEN");
+    expect(open).toEqual({
+      code: "OPEN",
+      host: "HOST",
+      players: SERVER_PLAYER_LIMIT,
+      spectators: 2,
+      mode: "wide",
+      locked: false,
+    });
+    expect(answer?.rooms.find((r) => r.code === "LOCK")?.locked).toBe(true);
+    const wire = JSON.stringify(answer);
+    expect(wire).not.toContain("hunter2");
+    expect(wire).not.toContain("password");
+    expect(wire).not.toContain("seed");
+    // The list names no player id: only the host's display name.
+    expect(wire).not.toContain(player("host").id);
+  });
+
+  it("lists the newest room first", () => {
+    let clock = 1000;
+    const server = namedServer({ now: () => clock });
+    for (const [i, code] of ["AAAA", "BBBB", "CCCC"].entries()) {
+      clock = 1000 + i * 10;
+      openRoomAs(server, `h${i}`, code, "public");
+    }
+    clock = 5000;
+    expect(ask(connect(server, "viewer"))?.rooms.map((r) => r.code)).toEqual([
+      "CCCC",
+      "BBBB",
+      "AAAA",
+    ]);
+  });
+
+  it("asks a locked public room's visitors for the password like any other room", () => {
+    const server = namedServer();
+    openRoomAs(server, "host", "LOCK", "public", { password: "pw" });
+    const without = join(server, "a", "LOCK");
+    expect(without.last("refused")?.reason).toBe("password");
+    const wrong = join(server, "b", "LOCK", "nope");
+    expect(wrong.last("refused")?.reason).toBe("wrong-password");
+    const right = join(server, "c", "LOCK", "pw");
+    expect(right.last("joined")?.room).toBe("LOCK");
+  });
+
+  it("stops listing a room that ends, and a room whose every seat is only held", () => {
+    const { server, timers } = serverWithGrace({ listCooldownMs: 0 });
+    const host = openRoomAs(server, "host", "GONE", "public");
+    openRoomAs(server, "other", "STAY", "public");
+    const viewer = connect(server, "viewer");
+    expect(ask(viewer, 1)?.total).toBe(2);
+    host.link.close();
+    // The seat is held, so the room still exists but nobody is in it: it is not shown.
+    expect(server.roomCount()).toBe(2);
+    viewer.say({ t: "list", rid: 2 });
+    expect(viewer.inbox.filter((m) => m.t === "rooms").at(-1)).toMatchObject({
+      rid: 2,
+      total: 1,
+      rooms: [{ code: "STAY" }],
+    });
+    timers.advance(20_000);
+    expect(server.roomCount()).toBe(1);
+  });
+
+  it("answers a list requested again too soon with `busy`, and again after the cooldown", () => {
+    let clock = 0;
+    const server = namedServer({ now: () => clock });
+    openRoomAs(server, "host", "ROOM", "public");
+    const viewer = connect(server, "viewer");
+    expect(ask(viewer, 1)?.rooms).toHaveLength(1);
+    clock = SERVER_LIST_COOLDOWN_MS - 1;
+    viewer.say({ t: "list", rid: 2 });
+    expect(viewer.last("refused")).toEqual({ t: "refused", rid: 2, reason: "busy" });
+    clock = SERVER_LIST_COOLDOWN_MS;
+    expect(ask(viewer, 3)?.rid).toBe(3);
+    // The cooldown belongs to the connection: another page is not held back by this one.
+    expect(ask(connect(server, "other"), 1)?.rooms).toHaveLength(1);
+  });
+
+  it("answers at most the limit, and says how many public rooms there are", () => {
+    const server = namedServer();
+    for (let i = 0; i < SERVER_LIST_LIMIT + 5; i++) openRoomAs(server, `p${i}`, `R${i}`, "public");
+    const answer = ask(connect(server, "viewer"));
+    expect(answer?.rooms).toHaveLength(SERVER_LIST_LIMIT);
+    expect(answer?.total).toBe(SERVER_LIST_LIMIT + 5);
+  });
+
+  it("counts rooms by visibility and password for the operator", () => {
+    const server = namedServer();
+    expect(server.roomStats()).toEqual({ total: 0, public: 0, private: 0, locked: 0 });
+    openRoomAs(server, "a", "A001", "public");
+    openRoomAs(server, "b", "B001", "public", { password: "x" });
+    openRoomAs(server, "c", "C001", "private");
+    openRoomAs(server, "d", "D001", "private", { password: "y" });
+    openRoomAs(server, "e", "E001", undefined, { password: "z" });
+    expect(server.roomStats()).toEqual({ total: 5, public: 2, private: 3, locked: 3 });
+    expect(server.publicRooms().total).toBe(2);
+  });
+
+  it("keeps the room's visibility when the host changes the password or the rules", () => {
+    const server = namedServer();
+    const host = openRoomAs(server, "host", "KEEP", "public");
+    host.say({ t: "settings", settings: { submode: "battle", rounds: 5 }, password: "new" });
+    expect(server.roomStats()).toMatchObject({ public: 1, locked: 1 });
+    expect(ask(connect(server, "viewer"))?.rooms[0]).toMatchObject({ code: "KEEP", locked: true });
   });
 });

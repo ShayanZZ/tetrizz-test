@@ -37,6 +37,11 @@ export interface ServerStats {
   /** Sockets open now. */
   connections: number;
   rooms: number;
+  /** The rooms held, by who can find them. `public` + `private` = `rooms`. */
+  roomsPublic: number;
+  roomsPrivate: number;
+  /** Rooms with a password (the passwords themselves are never counted out or shown). */
+  roomsLocked: number;
   /** Connections let in since the start. */
   accepted: number;
   refused: { origin: number; shuttingDown: number; total: number; perIp: number; rate: number };
@@ -182,6 +187,9 @@ export async function createServerApp(
   const counters: ServerStats = {
     connections: 0,
     rooms: 0,
+    roomsPublic: 0,
+    roomsPrivate: 0,
+    roomsLocked: 0,
     accepted: 0,
     refused: { origin: 0, shuttingDown: 0, total: 0, perIp: 0, rate: 0 },
     messagesIn: 0,
@@ -372,13 +380,19 @@ export async function createServerApp(
   heartbeat.unref();
   sweeper.unref();
 
-  const stats = (): ServerStats => ({
-    ...counters,
-    refused: { ...counters.refused },
-    closed: { ...counters.closed },
-    connections: sockets.size,
-    rooms: rooms.roomCount(),
-  });
+  const stats = (): ServerStats => {
+    const held = rooms.roomStats();
+    return {
+      ...counters,
+      refused: { ...counters.refused },
+      closed: { ...counters.closed },
+      connections: sockets.size,
+      rooms: held.total,
+      roomsPublic: held.public,
+      roomsPrivate: held.private,
+      roomsLocked: held.locked,
+    };
+  };
 
   const metrics = createMetrics(
     {

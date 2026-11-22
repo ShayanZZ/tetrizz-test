@@ -28,10 +28,44 @@
 - **Phase 8d-2c (the client started, the notice, Options, `PRIVACY.md`, room events): done.** The client starts at boot only after the first-run notice is answered (or was seen, or telemetry is off); Options has a Privacy group (USAGE DATA switch, WHAT IS SENT, ERASE MY DATA); `room_create` and `room_join` are recorded; `PRIVACY.md` is written; and a real-server browser check (`tests/harness/check_telemetry.py`) passes. It found and fixed a real bug: a player who left an online match lost their game row. Details in "Phase 8d-2c". (The notice and the Options Privacy group of this phase were removed again in 8d-2d.)
 - **Phase 8d-2d (the owner's decision: players see nothing about usage data): done.** The first-run notice, the Options Privacy group (USAGE DATA, WHAT IS SENT, ERASE MY DATA), `ui/privacy.ts`, `telemetry/consent.ts`, `telemetry/notice.ts`, the storage key `tetris_telemetry_notice` and the question of a link to `PRIVACY.md` are gone. The client starts at boot whenever the page has an identity and a server that takes telemetry; a browser storage value `tetris_telemetry=off` still stops everything. `PRIVACY.md` is now a reference for operators. `check_telemetry.py` rewritten and passing (also with a deliberate break caught). See "Phase 8d-2d".
 - **Phase 8d-2d CI (21 Nov 2026): green.** The owner pushed the 8d-2d zip to the test repo and reported both runs green (`.../runs/44902630536`, `.../runs/44902630485`). Read in the 8e chat: 44902630536 is `pages.yml` (build 54 s, deploy 13 s, site at `https://shayanzz.github.io/tetrizz-test/`, only `pages.yml` ran, so Settings, Pages, Source is on GitHub Actions). 44902630485 (presumably `ci.yml`) could not be opened here (GitHub rate-limited the fetch); it rests on the owner's word.
+- **Phase 8e CI (22 Nov 2026): green by the owner's report.** The 8e zip was pushed to the test repo (`.../runs/44935134023` and `.../runs/44935134101`). Read in the 8f chat: 44935134023 is `pages.yml` for commit e7e304f, green. 44935134101 could not be opened (GitHub rate-limited the fetch), so the new `analytics` variant of `deploy-stack` rests on the owner's word. The owner also saw the screenshot comparison lines in a log: 72 of 76 shots differ, worst 8.7550%. That is the step marked informational (`continue-on-error`), the known font gap between the runner and the sandbox (8d-2d recorded 72 of 76, worst 8.76%); nothing new.
+- **Phase 8f (public and private rooms, the room list, room counts for the owner): done, delivered as `TetriZZ_phase8f.zip`.** Details in "Phase 8f".
 - **Phase 8e (business dashboards on PostgreSQL, the read-only role): done, CI still to prove the Grafana side.** `compose.analytics.yaml` adds a one-shot job that makes a read-only role (`deploy/postgres/init-analytics.sh`), a Grafana datasource `TetriZZ DB` and two dashboards, **Players and games** and **Player** (27 queries). The queries run as the role against rows the real repository wrote, with hostile payloads, in `tests/server/deploy-analytics.test.ts`. Details in "Phase 8e".
-- **Next:** push the 8e zip to the test repo and read the CI run (the new `analytics` variant of `deploy-stack` is the first time a real Grafana loads these files and the standalone PostgreSQL datasource; the `monitoring` variant now also proves that the two empty placeholder provisioning files do no harm). Then: the room list endpoint (see "Open decisions" in Phase 8e: it needs an owner decision), accounts later, and Phase 9 (offline PWA, self-hosted fonts, update flow, service worker precache) from `docs/PLAN.md`.
+- **Next:** push the 8f zip to the test repo and read the CI runs (the `analytics` variant of `deploy-stack` is still the first time a real Grafana loads the business dashboards and the standalone PostgreSQL datasource; the Live dashboard has three new room tiles, checked here only by the static dashboard tests). Then: accounts later, and Phase 9 (offline PWA, self-hosted fonts, update flow, service worker precache) from `docs/PLAN.md`.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8f - public and private rooms (done)
+
+Started from `TetriZZ_phase8e.zip`. The owner's decisions (22 Nov 2026, answering the open room list question): as admin he wants to see how many rooms exist, how many are public and how many private; the create dialog gets a public or private choice; the page shows how many public rooms are open and lists them so others can join. He asked why the list would show only rooms \"without a password\" and whether the admin should see passwords.
+
+**Decisions made**
+
+- Visibility is independent of the password. A public room may have a password: the list shows a lock and joining asks for it like any other room. (The earlier wording \"every room without a password\" was dropped.)
+- Nobody sees a password, the owner included: the server keeps only the scrypt hash, in memory. The owner sees how many rooms have one (`tetrizz_rooms_locked`). A forgetful host uses CHANGE PASSWORD.
+- Visibility is fixed at creation (the host cannot switch it later; not asked for). The host's lobby shows no PUBLIC label (not asked for).
+- Only the own server lists rooms (Supabase and the relay have no list). The choice and the list appear only when the own server is among the backends; the choice only when it is the first one tried (so a fallback to another backend never silently makes an unlisted \"public\" room).
+
+**What was built**
+
+- Protocol (`packages/protocol/src/server.ts`): `create.visibility` (`public` or `private`, absent means private), `{ t: \"list\", rid }` answered by `{ t: \"rooms\", rid, rooms, total }`, `PublicRoomInfo` (code, host name, players, spectators, mode from the rules' `submode`, locked; nothing secret), `readPublicRooms()` (the page's filter for what a server sends), `SERVER_LIST_LIMIT` 50, `SERVER_LIST_COOLDOWN_MS` 1000.
+- Model (`server-room.ts`): rooms carry `visibility` and `createdAt`; `publicRooms()` (newest first, only rooms with someone connected now), `roomStats()` (total, public, private, locked), a per-connection list cooldown answered with `refused` / `busy` (option `listCooldownMs`).
+- Server app: `ServerStats` has `roomsPublic`, `roomsPrivate`, `roomsLocked`; `/metrics` has `tetrizz_rooms_by_visibility{visibility}` (both values always present) and `tetrizz_rooms_locked`. The Live dashboard has tiles Public rooms, Private rooms, Rooms with a password (the panels below moved down four rows) and the \"Connections and rooms\" series gained the split. The Players dashboard's rooms-per-day panel splits created rooms by visibility (`created public via server`).
+- Page: `RoomBackend.list()` (own-server backend; `ServerSocket.request` accepts `list`), `net/public-rooms.ts` (row HTML with escaping, and the refresh watcher: asks at once when the screen opens, every 5 s, 15 s after a failure, never two asks at once), `boot/36-public-rooms.ts` (shows or hides the choice and the box by the settings in force, once a second; JOIN on a row calls the normal join flow; closes the socket opened for the list when the screen is left and the player is in no room), the ROOM VISIBILITY row and the Public Rooms box in the Online screen markup, styles `.pr-*` appended to `21-online-rooms.css`. The `roomEntered` event and the `room_create` telemetry payload carry `visibility` for rooms made on the server.
+- Docs: `docs/SERVER.md` (section \"Public and private rooms\", metrics), `docs/DOCKER.md`, `CHANGELOG.md`.
+
+**Checked**
+
+- Whole suite with PostgreSQL 16: 46 files, 723 tests pass, 1 skipped (Docker-only). 29 new: `server-protocol.test.ts` (wire messages, `readPublicRooms`, the model's list rules: visibility, secrets, order, locked rooms, held seats, cooldown, limit, stats), `server-client.test.ts` (backend create and list, busy, unreachable), `public-rooms.test.ts` (rows, escaping, watcher), `server-app.test.ts` (real sockets and `/metrics`). Prettier clean, `tsc` clean, ESLint 0 errors (78 warnings, as before).
+- `tests/harness/check_server_room.py`: new group J (14 checks: the choice and box appear with a server, PUBLIC is sent, a private room is not listed, the open list refreshes by itself, JOIN from a row, a locked room asks the password, an ended room leaves the list, the list connection is closed on leaving the screen, a silent server is reported). The fake server in that file now keeps visibility and answers `list`. All groups A to J pass. `check_backend_pick`, `check_relay_*`, `check_network_config`, `check_ui_smoke` and the fixtures comparison pass.
+- Screenshots: 24 of 76 differ, worst 8.4473%, as before this step (the known font gap); no captured screen contains the new elements. Looked at the Online screen on desktop and phone widths.
+- The players-dashboard series label was run in PostgreSQL on sample events.
+
+**Not checked**
+
+- Grafana and Docker did not run here; the three new Live tiles are checked only by the static dashboard tests (`deploy-monitoring.test.ts` checks the metric and label names against the real `/metrics`).
+- `solo` and `vs` trace comparisons were not re-run (no game code touched).
+- Nothing was run against a real VPS or from a second device.
 
 ## Phase 8e - business dashboards on PostgreSQL (done; Grafana itself not run here)
 
@@ -66,7 +100,7 @@ Started from `TetriZZ_phase8d2d.zip`. The owner's analytics wish (total games, p
 
 **Open decisions for the owner**
 
-- _Room list endpoint_ (PLAN.md section 11, "room registry (list, create, join)"): not built. Rooms are private by code today; a list would show every room whose host did not set a password, so it needs a public/private choice in the create dialog, a lobby screen on the page, and a rule for what is shown (host name, players, mode, but not the code of a private room). Say whether it is wanted before it is built.
+- _Room list endpoint_: decided and built in Phase 8f (see "Phase 8f").
 - The Player dashboard is by anonymous id only (accounts do not exist). Opted-out players are left out of the counts but their row remains (id and times).
 
 ## Phase 8d-2d - players see nothing about usage data (done)

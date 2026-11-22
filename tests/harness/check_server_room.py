@@ -19,6 +19,10 @@ in-browser fake MQTT of check_relay_handshake.py stands in for the fallback rela
      room has moved on and the player comes back as a new seat
   I. the server stays unreachable for a while: the page keeps trying, then shows the failure panel,
      and RETRY gets the seat back
+  J. public rooms: a room is made PUBLIC or PRIVATE, the Online screen lists the public ones with a
+     count and refreshes by itself, a row joins its room (asking the password of a locked one), the
+     connection opened for the list is closed when the screen is left, and a server that cannot be
+     reached is said so
 """
 import json, pathlib, shutil, sys, tempfile
 from playwright.sync_api import sync_playwright
@@ -121,7 +125,7 @@ class FakeServer:
                 return self.refuse_request(conn, m, "exists")
             if room:
                 return self.refuse_request(conn, m, "busy")
-            room = {"code": code, "host": conn["id"], "pwd": m.get("password") or "", "seed": 4242, "settings": dict(m["settings"], seed=4242), "seats": []}
+            room = {"code": code, "host": conn["id"], "pwd": m.get("password") or "", "seed": 4242, "settings": dict(m["settings"], seed=4242), "seats": [], "visibility": m.get("visibility") or "private", "created": len(self.rooms)}
             self.rooms[code] = room
             self.seat(conn, m["name"], room)
             self.send(conn, {"t": "created", "rid": m["rid"], "room": code, "host": conn["id"]})
@@ -142,6 +146,12 @@ class FakeServer:
                 self.seat(conn, m["name"], target)
             self.send(conn, {"t": "joined", "rid": m["rid"], "room": target["code"], "host": target["host"], "isHost": target["host"] == conn["id"], "seed": target["seed"], "settings": target["settings"]})
             self.push_roster(target)
+        elif kind == "list":
+            listed = [r for r in self.rooms.values() if r["visibility"] == "public" and any(not c["held"] for c in r["seats"])]
+            listed.sort(key=lambda r: -r["created"])
+            self.send(conn, {"t": "rooms", "rid": m["rid"], "total": len(listed), "rooms": [
+                {"code": r["code"], "host": next(c["seat"]["username"] for c in r["seats"] if c["id"] == r["host"]), "players": sum(1 for c in r["seats"] if c["seat"]["state"]["role"] == "player"), "spectators": sum(1 for c in r["seats"] if c["seat"]["state"]["role"] != "player"), "mode": str(r["settings"].get("submode") or ""), "locked": bool(r["pwd"])}
+                for r in listed]})
         elif kind == "leave":
             self.leave(conn)
         elif not room:
@@ -263,9 +273,12 @@ def main(dist):
                 c.close()
             ctxs.clear()
 
-        def new_room(fake, host_name="HOSTY", password=None):
+        def new_room(fake, host_name="HOSTY", password=None, public=False):
             host = open_page(fresh(fake), url, host_name)
             to_lobby(host)
+            if public:
+                wait_for(host, "() => document.getElementById('stepOnlineVis').style.display !== 'none'", 4000)
+                host.evaluate("() => document.getElementById('tglOnlineVis').click()")
             if password:
                 host.evaluate("(p) => { document.getElementById('tglOnlinePwd').click(); document.getElementById('onlineRoomPassword').value = p; }", password)
             host.evaluate("() => document.getElementById('btnCreateRoom').click()")
@@ -461,6 +474,69 @@ def main(dist):
         back = wait_for(guest, IN_ROOM, 15000)
         record("I5 RETRY gets the seat back", back and len(fake.rooms[code]["seats"]) == 2, "seats=%d" % len(fake.rooms[code]["seats"]))
         record("I6 no page error", not errors(host, guest), errors(host, guest))
+        close_all()
+
+        # J. public rooms
+        COUNT = "() => document.getElementById('publicRoomsCount').textContent.trim()"
+        LIST = "() => document.getElementById('publicRoomsList').innerText.toUpperCase()"
+        VIEWY_ID = id_from_key(player_key("viewy"))
+
+        fake = FakeServer()
+        viewer = open_page(fresh(fake), url, "VIEWY")
+        to_lobby(viewer)
+        shown = wait_for(viewer, "() => document.getElementById('publicRoomsBox').offsetParent !== null && document.getElementById('stepOnlineVis').offsetParent !== null", 4000)
+        record("J1 with an own server the Online screen shows the visibility choice and the Public Rooms box", shown)
+        record("J2 the room starts PRIVATE and an empty list says so", viewer.evaluate("() => document.getElementById('tglOnlineVis').textContent") == "PRIVATE" and wait_for(viewer, "() => document.getElementById('publicRoomsCount').textContent.trim() === 'NONE OPEN'", 6000), viewer.evaluate(COUNT))
+        pub_host, pub_code = new_room(fake, "PUBBY", public=True)
+        record("J3 PUBLIC is sent with the create request", bool(fake.sent("create", id_from_key(player_key("pubby")), room=pub_code, visibility="public")), str([m.get("visibility") for m in fake.sent("create")]))
+        priv_host, priv_code = new_room(fake, "PRIVY")
+        record("J4 a room made without touching the choice is sent as private", bool(fake.sent("create", id_from_key(player_key("privy")), room=priv_code, visibility="private")))
+        viewer.wait_for_function("(c) => document.getElementById('publicRoomsList').innerText.toUpperCase().includes(c)", arg=pub_code, timeout=9000)
+        text = viewer.evaluate(LIST)
+        record("J5 the open page's list refreshes by itself and shows the public room, its host and the count", pub_code in text and "PUBBY" in text and viewer.evaluate(COUNT) == "1 OPEN", text.replace("\n", " | ") + " / " + viewer.evaluate(COUNT))
+        record("J6 the private room is not in the list", priv_code not in text)
+        viewer.evaluate("(c) => document.querySelector('[data-pubjoin=\"' + c + '\"]').click()", pub_code)
+        ok = wait_for(viewer, IN_ROOM, 8000)
+        wait_for(pub_host, "() => /VIEWY/i.test(document.getElementById('onlinePlayerList').innerText)")
+        record("J7 JOIN on a row enters that room, and the host sees the player", ok and "VIEWY" in squash(pub_host), squash(pub_host))
+        lock_host, lock_code = new_room(fake, "LOCKY", password="SECRET", public=True)
+        viewer2 = open_page(fresh(fake), url, "VIEWY")
+        to_lobby(viewer2)
+        viewer2.wait_for_function("(c) => document.getElementById('publicRoomsList').innerText.toUpperCase().includes(c)", arg=lock_code, timeout=9000)
+        record("J8 a locked public room is listed with its lock", viewer2.evaluate("(c) => { const row = document.querySelector('[data-pubjoin=\"' + c + '\"]').closest('.pr-row'); return !!row.querySelector('.pr-lock'); }", lock_code))
+        viewer2.evaluate("(c) => document.querySelector('[data-pubjoin=\"' + c + '\"]').click()", lock_code)
+        viewer2.wait_for_selector("#cfPwd", timeout=5000)
+        viewer2.evaluate(SUBMIT_PROMPT, "SECRET")
+        record("J9 joining it from the list asks the password, and the right one gets in", wait_for(viewer2, IN_ROOM, 8000))
+        close_all()
+
+        fake = FakeServer()
+        host, code = new_room(fake, "PUBBY", public=True)
+        viewer = open_page(fresh(fake), url, "VIEWY")
+        to_lobby(viewer)
+        viewer.wait_for_function("(c) => document.getElementById('publicRoomsList').innerText.toUpperCase().includes(c)", arg=code, timeout=9000)
+        host.evaluate("() => document.getElementById('onlineLeaveBtn').click()")
+        confirm(host)
+        viewer.wait_for_function("(c) => !document.getElementById('publicRoomsList').innerText.toUpperCase().includes(c)", arg=code, timeout=9000)
+        record("J10 a room that ends leaves the list on the next refresh", viewer.evaluate(COUNT) == "NONE OPEN", viewer.evaluate(COUNT))
+        viewer.evaluate("() => document.getElementById('onlineLobbyBackBtn').click()")
+        closed = False
+        for _ in range(40):
+            viewer.wait_for_timeout(250)
+            if VIEWY_ID not in fake.conns:
+                closed = True
+                break
+        record("J11 leaving the Online screen closes the connection opened for the list", closed)
+        record("J12 no page error", not errors(host, viewer), errors(host, viewer))
+        close_all()
+
+        fake = FakeServer()
+        fake.down = True
+        viewer = open_page(fresh(fake), url, "VIEWY")
+        to_lobby(viewer)
+        said = wait_for(viewer, "() => /could not load/i.test(document.getElementById('publicRoomsList').innerText)", 12000)
+        record("J13 a server that does not answer is said so in the list", said, viewer.evaluate(LIST))
+        record("J14 no page error", not errors(viewer), errors(viewer))
         close_all()
         browser.close()
     srv.shutdown()

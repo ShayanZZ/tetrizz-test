@@ -1,9 +1,11 @@
-import type {
-  CreateRoomResult,
-  JoinRoomResult,
-  RoomBackend,
-  ServerRefusal,
-  Transport,
+import {
+  readPublicRooms,
+  type CreateRoomResult,
+  type JoinRoomResult,
+  type ListRoomsResult,
+  type RoomBackend,
+  type ServerRefusal,
+  type Transport,
 } from "@tetrizz/protocol";
 import type { ServerSocket } from "../server-socket";
 
@@ -50,6 +52,7 @@ export function createServerRoom(deps: ServerRoomDeps): RoomBackend {
         name: request.myName,
         settings: request.settings,
         password: request.password ?? "",
+        visibility: request.visibility ?? "private",
       });
       if (answer.t === "created") return { ok: true, roomId: answer.room, hostId: answer.host };
       return { ok: false, reason: "failed" };
@@ -77,6 +80,22 @@ export function createServerRoom(deps: ServerRoomDeps): RoomBackend {
         };
       }
       if (answer.t === "refused") return joinRefusal(answer.reason);
+      return { ok: false, reason: "unreachable" };
+    },
+    async list(request): Promise<ListRoomsResult> {
+      const connected = await socket.connect({ id: request.myId, name: request.myName });
+      if (connected !== "ok") return { ok: false, reason: "unreachable" };
+      const answer = await socket.request({ t: "list" });
+      if (answer.t === "rooms") {
+        const rooms = readPublicRooms(answer.rooms);
+        const total = Number.isFinite(answer.total)
+          ? Math.max(0, Math.floor(answer.total))
+          : rooms.length;
+        return { ok: true, rooms, total };
+      }
+      if (answer.t === "refused") {
+        return { ok: false, reason: answer.reason === "busy" ? "busy" : "failed" };
+      }
       return { ok: false, reason: "unreachable" };
     },
     leave(request) {

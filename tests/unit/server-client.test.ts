@@ -569,3 +569,72 @@ describe("server room backend", () => {
     expect(server.seatsOf("R")?.[0]?.state).toMatchObject({ ready: true, role: "player" });
   });
 });
+
+describe("server room backend: public rooms", () => {
+  it("creates a public room, which another page finds in the list and joins", async () => {
+    let clock = 0;
+    const server = createReferenceServer({ now: () => (clock += 2000) });
+    const host = player(server, "host", "HOST");
+    const guest = player(server, "guest", "GUEST");
+    const made = await host.backend.create({
+      ...host.base,
+      roomId: "PUB1",
+      settings: { seed: 9, submode: "battle" },
+      visibility: "public",
+    });
+    expect(made.ok).toBe(true);
+    const hidden = player(server, "hider", "HIDER");
+    await hidden.backend.create({
+      ...hidden.base,
+      roomId: "HID1",
+      settings: { seed: 3 },
+      visibility: "private",
+    });
+    const quiet = player(server, "quiet", "QUIET");
+    await quiet.backend.create({ ...quiet.base, roomId: "OLD1", settings: { seed: 4 } });
+    const answer = await guest.backend.list?.({ myId: "guest", myName: "GUEST" });
+    expect(answer).toEqual({
+      ok: true,
+      total: 1,
+      rooms: [
+        { code: "PUB1", host: "HOST", players: 1, spectators: 0, mode: "battle", locked: false },
+      ],
+    });
+    const joined = await guest.backend.join({
+      ...guest.base,
+      roomId: "PUB1",
+      password: "",
+      passwordChecked: false,
+    });
+    expect(joined).toMatchObject({ ok: true, roomId: "PUB1", hostId: "host" });
+  });
+
+  it("reports a list asked for too soon as busy, and no server as unreachable", async () => {
+    const server = createReferenceServer({ now: () => 0 });
+    const viewer = player(server, "viewer", "VIEWER");
+    expect(await viewer.backend.list?.({ myId: "viewer", myName: "VIEWER" })).toMatchObject({
+      ok: true,
+    });
+    expect(await viewer.backend.list?.({ myId: "viewer", myName: "VIEWER" })).toEqual({
+      ok: false,
+      reason: "busy",
+    });
+    const lonely = newClient(server);
+    const dead = createServerSocket({
+      url: () => "ws://nowhere/ws",
+      createSocket: () => {
+        throw new Error("no network");
+      },
+      later: lonely.timers.later,
+      appVersion: "test",
+      key: () => "",
+      warn: () => {},
+    });
+    const transport = createServerTransport({ socket: dead, myId: () => "x" });
+    const backend = createServerRoom({ socket: dead, transport, later: () => {} });
+    expect(await backend.list?.({ myId: "x", myName: "X" })).toEqual({
+      ok: false,
+      reason: "unreachable",
+    });
+  });
+});

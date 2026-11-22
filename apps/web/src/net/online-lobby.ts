@@ -163,9 +163,9 @@ function roomRequestBase(roomId) {
 const backendKindsToTry = () => roomBackendKinds(netConfig.current, configState.onlineBackend);
 
 /** Tells the page a room was made or joined; a reconnect to a room the player already had is not a join. */
-function noteRoomEntered(how, backend) {
+function noteRoomEntered(how, backend, visibility) {
   if (how === "join" && onlineLobbyState._autoReconnecting) return;
-  emitEvent("roomEntered", { how, backend });
+  emitEvent("roomEntered", visibility ? { how, backend, visibility } : { how, backend });
 }
 
 function enterCreatedSupabaseRoom(made) {
@@ -197,7 +197,7 @@ function enterCreatedRelayRoom(made) {
   noteRoomEntered("create", "relay");
 }
 
-function enterCreatedServerRoom(made) {
+function enterCreatedServerRoom(made, visibility) {
   onlineSessionState.netMode = "server";
   console.info("[TetriZZ net] backend: TetriZZ server");
   onlineSessionState.onlineRoomId = made.roomId;
@@ -212,7 +212,21 @@ function enterCreatedServerRoom(made) {
     },
   ];
   showOnlineLobbyUI();
-  noteRoomEntered("create", "server");
+  noteRoomEntered("create", "server", visibility);
+}
+
+/** Whether new rooms are made on the own server first, so that the PUBLIC / PRIVATE choice means something. */
+export const createsOnServerFirst = () => backendKindsToTry()[0] === "server";
+
+/** Whether the own server is among the backends, so that its list of public rooms can be asked. */
+export const serverRoomsAvailable = () => backendKindsToTry().includes("server");
+
+/** The visibility the player picked for the room about to be made; private unless the picker is shown and set to PUBLIC. */
+function chosenVisibility() {
+  const step = document.getElementById("stepOnlineVis");
+  const button = document.getElementById("tglOnlineVis");
+  const shown = !!step && step.style.display !== "none";
+  return shown && button && button.textContent === "PUBLIC" ? "public" : "private";
 }
 
 export async function createOnlineRoom() {
@@ -234,16 +248,18 @@ export async function createOnlineRoom() {
     const pwdOn = !!(pwdBtn && pwdBtn.textContent === "ON");
     const pwEl = document.getElementById("onlineRoomPassword");
     onlineSessionState.onlineRoomPwd = pwdOn && pwEl ? (pwEl.value || "").trim() : "";
+    const visibility = chosenVisibility();
     for (const kind of backendKindsToTry()) {
       const draft = newRoomDraft();
       const made = await backendOfKind(kind).create({
         ...roomRequestBase(draft.roomId),
         settings: draft.settings,
         password: onlineSessionState.onlineRoomPwd,
+        visibility,
       });
       if (!made.ok) continue;
       if (kind === "supabase") enterCreatedSupabaseRoom(made);
-      else if (kind === "server") enterCreatedServerRoom(made);
+      else if (kind === "server") enterCreatedServerRoom(made, visibility);
       else enterCreatedRelayRoom(made);
       return;
     }

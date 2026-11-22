@@ -115,7 +115,7 @@ Both are public (through Caddy) and reveal nothing else. `/metrics` is never rou
 ## Monitoring
 
 The Overview dashboard shows today's players, sessions, play time, games by mode and errors, and the database
-against its budget; Live shows connections, rooms, refusals, message rates, heartbeat round trip, event loop and
+against its budget; Live shows connections, rooms (how many exist, how many are public, how many private and how many have a password), refusals, message rates, heartbeat round trip, event loop and
 the server's log; Health shows the machine, the maintenance job, notifications, firing alerts and warnings in the
 logs. They are files in `deploy/grafana/dashboards` and are read-only in Grafana: change one in the editor, use
 Export, and put the JSON back in the file.

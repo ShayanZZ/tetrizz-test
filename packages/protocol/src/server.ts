@@ -34,6 +34,33 @@ export const SERVER_MAX_NAME = 16;
 export const SERVER_MAX_ROOM_CODE = 12;
 export const SERVER_MAX_PASSWORD = 16;
 
+/** Longest list the server answers with; `total` in the answer says how many public rooms exist. */
+export const SERVER_LIST_LIMIT = 50;
+
+/** The shortest time between two `list` requests of one connection, in milliseconds. */
+export const SERVER_LIST_COOLDOWN_MS = 1000;
+
+/**
+ * Who can find a room. A public room is listed for every page that asks; a private room is only
+ * reachable by its code. Visibility is independent of the password: a public room may be locked
+ * (the list says so and the joining player is asked for the password).
+ */
+export type RoomVisibility = "public" | "private";
+
+/** One public room as the list shows it. Never carries a password, a key or a player id. */
+export interface PublicRoomInfo {
+  code: string;
+  /** The host's display name. */
+  host: string;
+  /** Seats taken by players, and by spectators, now. */
+  players: number;
+  spectators: number;
+  /** The rules' mode name (for example `battle`), empty when the host's rules carry none. */
+  mode: string;
+  /** Whether joining needs a password. */
+  locked: boolean;
+}
+
 /** A seat as the roster lists it. */
 export interface ServerSeat {
   id: string;
@@ -70,8 +97,11 @@ export type ClientToServer =
       name: string;
       settings: Record<string, unknown>;
       password: string;
+      /** Absent (older pages) means private. */
+      visibility?: RoomVisibility;
     }
   | { t: "join"; rid: number; room: string; name: string; password: string }
+  | { t: "list"; rid: number }
   | { t: "ev"; event: string; payload?: unknown }
   | { t: "settings"; settings: Record<string, unknown>; password?: string }
   | { t: "state"; state: Record<string, unknown> }
@@ -84,6 +114,7 @@ export type ServerToClient =
   | { t: "welcome"; v: number; grace?: number }
   | { t: "refused"; rid?: number; reason: ServerRefusal; v?: number }
   | { t: "created"; rid: number; room: string; host: string }
+  | { t: "rooms"; rid: number; rooms: PublicRoomInfo[]; total: number }
   | {
       t: "joined";
       rid: number;
@@ -103,6 +134,7 @@ const CLIENT_KINDS = new Set([
   "hello",
   "create",
   "join",
+  "list",
   "ev",
   "settings",
   "state",
@@ -114,6 +146,7 @@ const SERVER_KINDS = new Set([
   "welcome",
   "refused",
   "created",
+  "rooms",
   "joined",
   "ev",
   "roster",
@@ -165,9 +198,12 @@ export function parseClientMessage(text: unknown): ClientToServer | null {
         isText(m.room, SERVER_MAX_ROOM_CODE) &&
         isText(m.name, SERVER_MAX_NAME * 4) &&
         isRecord(m.settings) &&
-        isText(m.password, SERVER_MAX_PASSWORD)
+        isText(m.password, SERVER_MAX_PASSWORD) &&
+        (m.visibility === undefined || m.visibility === "public" || m.visibility === "private")
         ? (m as ClientToServer)
         : null;
+    case "list":
+      return Number.isInteger(m.rid) ? (m as ClientToServer) : null;
     case "join":
       return Number.isInteger(m.rid) &&
         isText(m.room, SERVER_MAX_ROOM_CODE) &&
@@ -208,6 +244,10 @@ export function parseServerMessage(text: unknown): ServerToClient | null {
       return Number.isInteger(m.rid) && typeof m.room === "string" && typeof m.host === "string"
         ? (m as ServerToClient)
         : null;
+    case "rooms":
+      return Number.isInteger(m.rid) && Array.isArray(m.rooms) && typeof m.total === "number"
+        ? (m as ServerToClient)
+        : null;
     case "joined":
       return Number.isInteger(m.rid) &&
         typeof m.room === "string" &&
@@ -228,4 +268,31 @@ export function parseServerMessage(text: unknown): ServerToClient | null {
     default:
       return m.t === "kicked" || m.t === "closed" ? ({ t: m.t } as ServerToClient) : null;
   }
+}
+
+/**
+ * The valid entries of a list a server sent. A page shows what comes out of here, never the raw
+ * answer: an entry with a missing or oversized field is left out, and counts are made whole numbers.
+ */
+export function readPublicRooms(value: unknown): PublicRoomInfo[] {
+  if (!Array.isArray(value)) return [];
+  const rooms: PublicRoomInfo[] = [];
+  for (const entry of value.slice(0, SERVER_LIST_LIMIT)) {
+    if (!isRecord(entry)) continue;
+    const { code, host, players, spectators, mode, locked } = entry;
+    if (!isText(code, SERVER_MAX_ROOM_CODE) || code.length === 0) continue;
+    if (!isText(host, SERVER_MAX_NAME * 4) || !isText(mode, 16) || typeof locked !== "boolean")
+      continue;
+    if (typeof players !== "number" || typeof spectators !== "number") continue;
+    if (!Number.isFinite(players) || !Number.isFinite(spectators)) continue;
+    rooms.push({
+      code,
+      host,
+      players: Math.max(0, Math.min(99, Math.floor(players))),
+      spectators: Math.max(0, Math.min(999, Math.floor(spectators))),
+      mode,
+      locked,
+    });
+  }
+  return rooms;
 }
