@@ -19,6 +19,12 @@ def summary(pw, target):
     return out
 
 
+def without_back_arrow(value):
+    """v1.2.0 had the arrow of BACK in the button's text. The stylesheet draws it now, so that
+    right-to-left languages can mirror it, and `innerText` never holds what a stylesheet draws."""
+    return value.replace("\u2039 ", "") if isinstance(value, str) else value
+
+
 if __name__ == "__main__":
     target = sys.argv[1]
     with sync_playwright() as pw:
@@ -30,6 +36,6 @@ if __name__ == "__main__":
         sys.exit(0)
     exp = json.loads(exp_path.read_text())
     got = json.loads(json.dumps(got, sort_keys=True))
-    bad = [k for k in exp if exp[k] != got.get(k)]
+    bad = [k for k in exp if without_back_arrow(exp[k]) != without_back_arrow(got.get(k))]
     print("fixture check:", "PASS" if not bad else f"FAIL {bad}")
     sys.exit(1 if bad else 0)

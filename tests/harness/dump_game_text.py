@@ -116,6 +116,9 @@ def record(target, pseudo=False):
             g.ev("()=>window.__h.i18n.pseudo()")
         g.ev("()=>{document.querySelector('.menu-screen.active [data-ghost]').click()}")
         g.run(200)
+        # GHOST PIECE is a drop-down: that click opens its list, and picking another entry is the change
+        g.ev("()=>{document.querySelector('.dd-opt:not([aria-selected=true])').click()}")
+        g.run(200)
         g.ev("()=>{document.querySelector('.menu-screen.active [data-back]').click()}")
         g.run(400)
         res["options unsaved confirm"] = g.ev("""() => {

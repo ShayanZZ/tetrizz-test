@@ -128,9 +128,12 @@ def setup_steps(pw, target, pseudo):
     g.ev(CLICK, '[data-bot-step][data-slot="1"][data-key="autoPps"] .tgl')
     g.run(100)
     res["setup: bot 2 off AUTO PPS"] = g.ev(READ_SETUP)
-    # the target strategy: five clicks go through every choice and back to the first
+    # the target strategy is a drop-down: open it and take each of its five entries in turn.
+    # Every setup screen has a copy of the button; only the one on screen can open the list.
     for i in range(5):
-        g.ev(CLICK, '[data-vtgl="target"]')
+        g.ev("""()=>[...document.querySelectorAll('[data-vtgl="target"]')].find((e)=>e.offsetParent).click()""")
+        g.run(80)
+        g.ev("(i)=>document.querySelectorAll('.dd-opt')[i].click()", i)
         g.run(80)
         res["setup: target after click %d" % (i + 1)] = g.ev("()=>document.querySelector('[data-vtgl=\"target\"]').textContent.trim()")
     # a toggle of the rules

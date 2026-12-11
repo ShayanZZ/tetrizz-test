@@ -78,9 +78,39 @@
 - **Phase 8g-3c-2 (jobs that run on one process at a time: a lease in the store for the janitor, a claim per day for the owner's digest): done, delivered as `TetriZZ_phase8g3c2.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** `LeaseStore` in the protocol package (memory and Redis-compatible implementations, one contract run on both), `apps/server/src/lease.ts` (the holder's side), the janitor runs only on the lease holder and takes over at once, one digest from a cluster, four lease metrics, setting `LEASE_SECONDS`. 10 deliberate breaks each caught. Details in "Phase 8g-3c-2".
 - **Phase 8g-3c-3 (cluster alerts; the janitor figures and the "maintenance stalled" rule made right for several processes; security patch releases of Node, Caddy, Prometheus, Alertmanager, Loki): done, delivered as `TetriZZ_phase8g3c3.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-3" below.
 - **Phase 8g-3c-4 (`compose.cluster.yaml` with three servers and Valkey, its monitoring files and alerts, tests that start, stop and kill real server processes, a `cluster` variant of `deploy-stack`): done, delivered as `TetriZZ_phase8g3c4.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-4" below.
+- **Phase 8g-3c-4a (the first CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`ShayanZZ/tetrizz-test`, `.../runs/48762963685`, 11 Dec 2026) failed in `check` at Prettier: Valkey had been built inside the checkout. Two harness checks that were stale for several phases were fixed as well. Detail: "Phase 8g-3c-4a".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4a - the first CI run of 8g-3c-4 (done)
+
+11 Dec 2026, from `TetriZZ_phase8g3c4.zip`. The page and the server are unchanged.
+
+### What the run showed
+
+- `check` failed at `npm run format:check`. The step that builds Valkey extracted and built `valkey-9.2.2/` in the checkout, so `prettier --check .` read about 500 of Valkey's files and one of its HTML files did not parse. Nothing after that step ran, and the jobs that need `check` (`regression`, `deploy-files`, `deploy-stack`) were skipped. The step had never run before: it came with 8g-2a.
+- This was the first CI run since Phase 8f (22 Nov), so everything in between met CI for the first time. Running the skipped steps here found three more faults, all in checks and not in the page.
+
+### What changed
+
+- `.github/workflows/ci.yml`: Valkey is fetched and built in `$RUNNER_TEMP` (and `curl -f`), so that the format and lint steps never see it.
+- `tests/harness/check_fixtures.py`: the saved texts are compared without the "‹ " of BACK. The stylesheet draws that arrow since Phase 10e-4, and `innerText` never holds what a stylesheet draws. This is not the sandbox's Chromium, as earlier notes here said: the check fails in any Chromium, and the `regression` job would have stopped at its first step.
+- `tests/harness/dump_game_text.py` and `dump_lobby_text.py` (read by `check_i18n.py`): GHOST PIECE and TARGET STRATEGY are lists now, so the old clicks only opened the list. The "leave Options" window never appeared and the strategy never changed. They now pick an entry from the list. The strategy button exists on every setup screen; the one on screen is clicked, because a list cannot open from a hidden button.
+
+### Verified here (Node 26.13.1, as the runner used; Valkey 9.2.2, Redis 7.0.15, PostgreSQL 18.7; Chromium and Playwright 1.63.0)
+
+- The Prettier failure reproduced first. The new install step ran as written, with `RUNNER_TEMP` set.
+- `check`: Prettier, ESLint (0 errors, 77 warnings), typecheck, 1280 tests in 85 files with `TEST_REQUIRE_STORE=1`, `REQUIRE_ANALYTICS_TESTS=1` and `TEST_POSTGRES_URL` (run as a user without root rights), both builds.
+- `regression`, every step but the screenshot comparison: `verify.py` fixtures, solo and vs on both builds; the network, offline, update, relay and backend checks on the multi-file build; ui smoke, settings, dialogs, keyboard, a11y, language picker, right-to-left (148) and Persian (129) on the single-file build; `check_i18n.py` in its 14 parts (409 checks, because the whole run is longer than the sandbox's 5 minutes).
+- `deploy-files`: `check_deploy.py` with Caddy 2.11.9, promtool 3.13.7, Loki 3.7.11, Alloy 1.21.2, amtool 0.35.1, Docker Compose 5.8.1 and ShellCheck 0.9.0, nothing skipped; `check_front_door.py` with the real Caddy.
+- The Valkey start command of `compose.cluster.yaml` run for real: it starts, the health check answers, `noeviction` and no saving are set.
+- Not run: `deploy-stack` (no Docker and no image registry here; the `cluster` variant has still never run as containers) and the screenshot comparison (informational in CI).
+
+### Seen
+
+- `npm audit`: 10 findings (9 moderate, 1 critical), all in the ESLint tooling (eslint, typescript-eslint, minimatch, cross-spawn). `npm audit --omit=dev` finds none. `npm audit fix` would change only `package-lock.json`; not done here, so that a CI fix stays a CI fix.
+- `check_dropdown.py` and `check_motion_setting.py` are not run by CI (not run here either).
 
 ## Phase 8g-3c-4 - several servers with Compose, real-process tests (done)
 

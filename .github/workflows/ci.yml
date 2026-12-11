@@ -40,14 +40,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Redis from apt; Valkey (apt has no current one) built from the release tag.
+      # Redis from apt; Valkey (apt has no current one) built from the release tag. It is built
+      # outside the checkout: the format and lint steps below read every file under it.
       - name: Install Redis and Valkey for the backplane tests
         run: |
           sudo apt-get update
           sudo apt-get install -y redis-server
-          curl -sSL https://codeload.github.com/valkey-io/valkey/tar.gz/refs/tags/9.2.2 | tar xz
-          make -C valkey-9.2.2 -j"$(nproc)" BUILD_TLS=no MALLOC=libc
-          echo "TEST_VALKEY_BIN=$PWD/valkey-9.2.2/src/valkey-server" >> "$GITHUB_ENV"
+          curl -fsSL https://codeload.github.com/valkey-io/valkey/tar.gz/refs/tags/9.2.2 | tar xz -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/valkey-9.2.2" -j"$(nproc)" BUILD_TLS=no MALLOC=libc
+          echo "TEST_VALKEY_BIN=$RUNNER_TEMP/valkey-9.2.2/src/valkey-server" >> "$GITHUB_ENV"
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
