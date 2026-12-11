@@ -7,7 +7,7 @@ evaluation_interval: 30s
 tests:
   - interval: 30s
     input_series:
-      - series: 'up{job="tetrizz"}'
+      - series: 'up{job="tetrizz",instance="server:8787"}'
         values: "1x4 0x10"
     alert_rule_test:
       - eval_time: 2m
@@ -19,9 +19,10 @@ tests:
           - exp_labels:
               severity: critical
               job: tetrizz
+              instance: server:8787
             exp_annotations:
               summary: The room server does not answer /metrics
-              description: Prometheus could not scrape the server for 2 minutes. Players cannot create or join server rooms.
+              description: Prometheus could not scrape server:8787 for 2 minutes. If it is the only server process, players cannot create or join server rooms.
 
   - interval: 1m
     input_series:
@@ -136,3 +137,136 @@ tests:
             exp_annotations:
               summary: Alertmanager cannot deliver to telegram
               description: More than 2 failed deliveries in 30 minutes. Check the bot token, chat id or webhook address in .env (docker compose logs alertmanager).
+
+  # Two processes: the one that ran the job before keeps its old time; only the newest counts.
+  - interval: 5m
+    input_series:
+      - series: 'tetrizz_janitor_last_ok_timestamp_seconds{exported_job="settle",job="tetrizz",instance="a:8787"}'
+        values: "0x60"
+      - series: 'tetrizz_janitor_last_ok_timestamp_seconds{exported_job="settle",job="tetrizz",instance="b:8787"}'
+        values: "0+300x60"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TetrizzMaintenanceStalled
+        exp_alerts: []
+
+  # One process loses the store, the other keeps it.
+  - interval: 30s
+    input_series:
+      - series: 'tetrizz_backplane_up{job="tetrizz",instance="a:8787"}'
+        values: "1x4 0x20"
+      - series: 'tetrizz_backplane_up{job="tetrizz",instance="b:8787"}'
+        values: "1x24"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TetrizzBackplaneDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TetrizzBackplaneDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: tetrizz
+              instance: a:8787
+            exp_annotations:
+              summary: a:8787 cannot reach the shared store
+              description: While the store is out of reach no room can be created or taken over, and the process answers 503 on /readyz. Check Redis or Valkey and the network to it.
+
+  # The janitor lease: one holder (quiet), then none, then two.
+  - interval: 30s
+    input_series:
+      - series: 'tetrizz_lease_held{job="tetrizz",instance="a:8787",lease="janitor"}'
+        values: "1x10 0x20 1x20"
+      - series: 'tetrizz_lease_held{job="tetrizz",instance="b:8787",lease="janitor"}'
+        values: "0x30 1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TetrizzNoJanitor
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TetrizzTwoJanitors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: TetrizzNoJanitor
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TetrizzNoJanitor
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tetrizz
+            exp_annotations:
+              summary: No server process runs the maintenance job
+              description: No process has held the janitor lease for 5 minutes, so rollups, purging and the size budget are paused. Look for lease warnings in the servers' logs.
+      - eval_time: 20m
+        alertname: TetrizzTwoJanitors
+        exp_alerts: []
+      - eval_time: 23m
+        alertname: TetrizzTwoJanitors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tetrizz
+            exp_annotations:
+              summary: More than one server process runs the maintenance job
+              description: 2 processes hold the janitor lease, so they do not see one shared store. Check that REDIS_URL and REDIS_KEY_PREFIX are the same on all of them.
+
+  - interval: 1m
+    input_series:
+      - series: 'tetrizz_lease_lost_total{job="tetrizz",instance="a:8787",lease="janitor"}'
+        values: "0x10 1 1 2 2 3 3 4 4 5x20"
+      - series: 'tetrizz_rooms_abandoned_total{job="tetrizz",instance="a:8787"}'
+        values: "0x10 3x30"
+      - series: 'tetrizz_connections_refused_total{job="tetrizz",instance="a:8787",reason="perIp"}'
+        values: "0x10 10+10x20"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: TetrizzLeaseLost
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TetrizzLeaseLost
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tetrizz
+            exp_annotations:
+              summary: The maintenance lease keeps changing hands
+              description: Processes lost it more than 3 times in 30 minutes. A slow store, or a process that stalls (CPU or memory limit), is the usual cause.
+      - eval_time: 5m
+        alertname: TetrizzRoomsAbandoned
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: TetrizzRoomsAbandoned
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tetrizz
+            exp_annotations:
+              summary: A server process was taken for stopped while it was running
+              description: Its rooms were taken over by another process and their players had to reconnect. A stall longer than POD_TTL_SECONDS, or a lost connection to the store, does this.
+      - eval_time: 30m
+        alertname: TetrizzRoomsAbandoned
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TetrizzConnectionsRefused
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tetrizz
+              instance: a:8787
+            exp_annotations:
+              summary: Many connections refused because of limits
+              description: More than 50 in 10 minutes on a:8787. Either it is full (MAX_CONNECTIONS) or one address is hammering it.
+
+  # A single process exports none of the cluster series: nothing there to fire on.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="tetrizz",instance="server:8787"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TetrizzBackplaneDown
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: TetrizzNoJanitor
+        exp_alerts: []

@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { PIECES } from "@tetrizz/core";
+import { escapeHtml } from "../core/escape";
 import { log } from "../core/logger";
+import { onLocaleChange, t, tPlain } from "../i18n";
 import { storage } from "../core/storage";
 import { HID, configState, gridScale } from "../core/config";
 import { themeState } from "../render/theme";
@@ -132,49 +134,48 @@ export function renderTouchPresets() {
     ? touchState.touchPresets
         .map((p) => {
           const active = JSON.stringify(p.order) === cur;
-          return `<span class="tp-chip${active ? " active" : ""}"><button type="button" class="tp-apply" data-name="${p.name}">${p.name}</button><button type="button" class="tp-del" data-name="${p.name}" title="Delete preset">×</button></span>`;
+          return `<span class="tp-chip${active ? " active" : ""}"><button type="button" class="tp-apply" data-name="${p.name}">${p.name}</button><button type="button" class="tp-del" data-name="${p.name}" title="${escapeHtml(tPlain("touch.deletePreset"))}">×</button></span>`;
         })
         .join("")
-    : '<span class="tp-empty">No saved presets yet — arrange the buttons above, then save.</span>';
+    : '<span class="tp-empty">' + t("touch.noPresets") + "</span>";
   document.querySelectorAll(".touch-preset-list").forEach((el) => {
     el.innerHTML = html;
   });
 }
 
+const TOUCH_ARIA_KEYS = {
+  r180: "touch.rotate180",
+  ccw: "a11y.rotateCcw",
+  cw: "a11y.rotateCw",
+  hold: "a11y.touchHold",
+  soft: "a11y.softDrop",
+  left: "a11y.moveLeft",
+  right: "a11y.moveRight",
+  hard: "a11y.hardDrop",
+};
+
+const TOUCH_SHORT_KEYS = {
+  r180: "touch.rotate180",
+  ccw: "touch.ccw",
+  cw: "touch.cw",
+  hold: "touch.hold",
+  soft: "touch.softDrop",
+  left: "touch.left",
+  right: "touch.right",
+  hard: "touch.hardDrop",
+};
+
 function touchLabel(a) {
-  const L = {
-    r180: "180°",
-    ccw: "Rotate CCW",
-    cw: "Rotate CW",
-    hold: "Hold",
-    soft: "Soft Drop",
-    left: "Move Left",
-    right: "Move Right",
-    hard: "Hard Drop",
-  };
-  return L[a] || a;
+  return TOUCH_ARIA_KEYS[a] ? tPlain(TOUCH_ARIA_KEYS[a]) : a;
 }
 
 function touchShortLabel(a) {
-  const L = {
-    r180: "180°",
-    ccw: "CCW",
-    cw: "CW",
-    hold: "HOLD",
-    soft: "SOFT",
-    left: "LEFT",
-    right: "RIGHT",
-    hard: "DROP",
-  };
-  return L[a] || a;
+  return TOUCH_SHORT_KEYS[a] ? tPlain(TOUCH_SHORT_KEYS[a]) : a;
 }
 
 function touchButtonContent(a) {
   if (TOUCH_ICON[a]) return TOUCH_ICON[a];
-  if (a === "r180") return "180°";
-  if (a === "hold") return "HOLD";
-  if (a === "soft") return "SOFT";
-  if (a === "hard") return "DROP";
+  if (a === "r180" || a === "hold" || a === "soft" || a === "hard") return t(TOUCH_SHORT_KEYS[a]);
   return a;
 }
 
@@ -183,7 +184,7 @@ function renderTouchBarEl(el) {
   el.innerHTML = touchState.touchOrder
     .map(
       (a) =>
-        `<button class="tbtn" data-a="${a}" aria-label="${touchLabel(a)}">${touchButtonContent(a)}</button>`,
+        `<button class="tbtn" data-a="${a}" aria-label="${escapeHtml(touchLabel(a))}">${touchButtonContent(a)}</button>`,
     )
     .join("");
   el.querySelectorAll(".tbtn").forEach((b) => {
@@ -220,7 +221,7 @@ export function renderTouchEditor() {
     grid.innerHTML = touchState.touchOrder
       .map(
         (a, i) =>
-          `<button type="button" class="touch-edit-btn${i === touchState.touchSel ? " sel" : ""}" data-idx="${i}" aria-label="${touchLabel(a)}">${touchButtonContent(a)}<span class="te-label">${touchShortLabel(a)}</span></button>`,
+          `<button type="button" class="touch-edit-btn${i === touchState.touchSel ? " sel" : ""}" data-idx="${i}" aria-label="${escapeHtml(touchLabel(a))}">${touchButtonContent(a)}<span class="te-label">${escapeHtml(touchShortLabel(a))}</span></button>`,
       )
       .join("");
   });
@@ -451,3 +452,13 @@ export function drawFieldTo(c, bd, pObj, parts, cellPx, cssW, cssH, danger, cfFn
   c.strokeStyle = danger ? "rgba(245,84,107,.75)" : themeState.cvTheme.border;
   c.stroke();
 }
+
+// The button names, the editor and the saved layouts are written by code: they are drawn again when
+// the language changes.
+onLocaleChange(() => {
+  renderTouchBars();
+  // The editor and the saved layouts are drawn when Options or Controls opens; only what has been
+  // drawn is drawn again.
+  if (document.querySelector(".touch-edit-grid .touch-edit-btn")) renderTouchEditor();
+  if (document.querySelector(".touch-preset-list > *")) renderTouchPresets();
+});

@@ -38,7 +38,7 @@ export const DEFAULT_MQTT_BROKERS: readonly RelayBroker[] = [
 
 /** Exact versions: a newer release is only used after it has been looked at and tested. */
 export const DEFAULT_SCRIPTS = {
-  supabase: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js",
+  supabase: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js",
   mqtt: "https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js",
 } as const;
 
@@ -202,8 +202,9 @@ const socketOrigin = (url: URL): string =>
   `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
 
 /** Hosts the page may open connections to, as Content Security Policy `connect-src` sources. */
-export function connectSources(cfg: NetworkConfig): string[] {
-  const out = new Set<string>(["'self'", CDN_ORIGIN]);
+export function connectSources(cfg: NetworkConfig, options: { cdn?: boolean } = {}): string[] {
+  const out = new Set<string>(["'self'"]);
+  if (options.cdn !== false) out.add(CDN_ORIGIN);
   if (cfg.supabase) {
     const url = new URL(cfg.supabase.url);
     out.add(url.origin);

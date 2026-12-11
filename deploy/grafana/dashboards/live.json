@@ -116,7 +116,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_connections",
+          "expr": "sum(tetrizz_connections)",
           "instant": true
         }
       ],
@@ -165,7 +165,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_rooms",
+          "expr": "sum(tetrizz_rooms)",
           "instant": true
         }
       ],
@@ -386,7 +386,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_rooms_by_visibility{visibility=\"public\"}",
+          "expr": "sum(tetrizz_rooms_by_visibility{visibility=\"public\"})",
           "instant": true
         }
       ],
@@ -436,7 +436,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_rooms_by_visibility{visibility=\"private\"}",
+          "expr": "sum(tetrizz_rooms_by_visibility{visibility=\"private\"})",
           "instant": true
         }
       ],
@@ -486,7 +486,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_rooms_locked",
+          "expr": "sum(tetrizz_rooms_locked)",
           "instant": true
         }
       ],
@@ -536,17 +536,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_connections",
+          "expr": "sum(tetrizz_connections)",
           "legendFormat": "connections"
         },
         {
           "refId": "B",
-          "expr": "tetrizz_rooms",
+          "expr": "sum(tetrizz_rooms)",
           "legendFormat": "rooms"
         },
         {
           "refId": "C",
-          "expr": "tetrizz_rooms_by_visibility",
+          "expr": "sum by (visibility) (tetrizz_rooms_by_visibility)",
           "legendFormat": "{{visibility}} rooms"
         }
       ],

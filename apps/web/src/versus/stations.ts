@@ -1,5 +1,7 @@
 // @ts-nocheck
 import { fxRandom } from "../core/random";
+import { formatFixed, formatInt, formatNumber, tPlain } from "../i18n";
+import { actionSubText, perfectClearText } from "../game/action-labels";
 import { PIECES, calcAttack, calcLockScore, tryRotateOn } from "@tetrizz/core";
 import {
   HID,
@@ -155,10 +157,10 @@ export function stBanner(st, txt, color, cls) {
   emitEvent("stBanner", { i: st.idx, txt: txt, color: color || "", cls: cls || "" });
   let t = txt,
     cc = cls;
-  if (txt === "PERFECT CLEAR") {
+  if (txt === tPlain("banner.perfectClear")) {
     cc = "pc";
     if (configState.COLS <= 4) {
-      t = "PERFECT\nCLEAR";
+      t = perfectClearText(true);
       cc = "pc2";
     }
   }
@@ -202,16 +204,18 @@ export function stUpdateChips(st) {
 }
 
 function apmFor(sent, t) {
-  return t < 1500 ? "0.0" : ((sent * 60000) / t).toFixed(1);
+  return t < 1500 ? formatFixed(0, 1) : formatFixed((sent * 60000) / t, 1);
 }
 
 export function stUpdateStats(st) {
   if (!st || !st.scoreEl) return;
   const battle = vsGarbageMode();
-  const scoreVal = battle ? String(st.sent) : st.score.toLocaleString("en-US");
-  const levelVal = battle ? apmFor(st.sent, st.timeMs) : String(st.level);
+  const scoreVal = battle ? formatInt(st.sent) : formatNumber(st.score);
+  const levelVal = battle ? apmFor(st.sent, st.timeMs) : formatInt(st.level);
   const linesVal =
-    versusLobbyState.vs.submode === "sprint" ? st.lines + "/" + SPRINT_LINES : String(st.lines);
+    versusLobbyState.vs.submode === "sprint"
+      ? formatInt(st.lines) + "/" + formatInt(SPRINT_LINES)
+      : formatInt(st.lines);
   updateStatsCore(
     st.scoreH3El,
     st.lvlKEl,
@@ -225,11 +229,11 @@ export function stUpdateStats(st) {
     scoreVal,
     levelVal,
     linesVal,
-    String(st.pieces),
+    formatInt(st.pieces),
     versusLobbyState.vs.submode === "ultra"
       ? fmtTime(Math.max(0, ULTRA_MS - st.timeMs))
       : fmtTime(st.timeMs),
-    st.timeMs > 500 ? (st.pieces / (st.timeMs / 1000)).toFixed(2) : "0.00",
+    st.timeMs > 500 ? formatFixed(st.pieces / (st.timeMs / 1000), 2) : formatFixed(0, 2),
     battle,
     versusLobbyState.vs.submode === "sprint",
     versusLobbyState.vs.submode === "ultra",
@@ -714,15 +718,16 @@ function stLock(st, fromHardDrop) {
   if (rows.length && st.combo >= 1) SFX.combo(st.combo);
   if (willPC && rows.length) {
     SFX.pc();
-    stBanner(st, "PERFECT CLEAR", "#ffd23f", null);
+    stBanner(st, tPlain("banner.perfectClear"), "#ffd23f", null);
   }
   if (label) {
     let sub = "";
     if (!vsGarbageMode()) {
-      const _p = ["+" + pts];
-      if (difficult && st.b2b >= 2) _p.push("B2B ×" + st.b2b);
-      if (comboPts) _p.push("COMBO ×" + st.combo);
-      sub = _p.join(" · ");
+      sub = actionSubText(
+        pts,
+        difficult && st.b2b >= 2 ? st.b2b : null,
+        comboPts ? st.combo : null,
+      );
     }
     showStAction(st, label, sub, cls, labelCol);
   }

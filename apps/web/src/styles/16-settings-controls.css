@@ -73,7 +73,7 @@ body.vsplay .bot-level .blv-v {
   align-items: center;
   gap: 10px;
   margin: min(1.1vh, 10px) 0;
-  padding-left: min(1.4vw, 15px);
+  padding-inline-start: min(1.4vw, 15px);
 }
 .step.disabled {
   opacity: 0.4;
@@ -83,7 +83,7 @@ body.vsplay .bot-level .blv-v {
   font-size: min(2.4vh, 4.2vw, 16px);
   letter-spacing: 0.1em;
   color: var(--mut2);
-  text-align: left;
+  text-align: start;
   cursor: help;
 }
 .ctl {
@@ -146,6 +146,44 @@ body.vsplay .bot-level .blv-v {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.lang-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: min(1.1vh, 10px) 0;
+  padding-inline-start: min(1.4vw, 15px);
+}
+.lang-row .lb {
+  font-size: min(2.4vh, 4.2vw, 16px);
+  letter-spacing: 0.1em;
+  color: var(--mut2);
+  text-align: start;
+  cursor: help;
+}
+.lang-select {
+  min-width: var(--tglW);
+  max-width: 100%;
+  height: min(4.4vh, 34px);
+  padding: 0 24px 0 0.7em;
+  font:
+    600 min(2.2vh, 3.6vw, 15px)/1 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.05em;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: #1a2130;
+  color: #dfe7f3;
+  cursor: pointer;
+}
+:root[data-theme="light"] .lang-select {
+  background-color: #fff;
+  color: #1b2434;
+}
 .step .tgl.off {
   color: var(--mut);
   background: var(--chip-bg);
@@ -168,13 +206,19 @@ body.vsplay .bot-level .blv-v {
   gap: calc(min(1.1vh, 10px) * 2);
 }
 .theme-steps .step {
+  grid-template-columns: minmax(0, 1fr) auto;
   margin: 0;
+}
+.theme-steps .step .lb {
+  padding-inline-end: calc(
+    3 * max(min(4.4vh, 34px), 3 * min(2.4vh, 4.2vw, 16px)) + 4 * min(1.1vh, 10px) + 6px
+  );
 }
 .theme-preview {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: calc(var(--tglW) + 12px);
+  inset-inline-end: calc(var(--ddW) + 12px);
   aspect-ratio: 1;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -310,7 +354,8 @@ body.vsplay .bot-level .blv-v {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 3px 2px 9px;
+  padding-block: 2px;
+  padding-inline: 9px 3px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--chip-bg);
@@ -391,4 +436,16 @@ body.vsplay .bot-level .blv-v {
   flex-wrap: wrap;
   gap: 5px 12px;
   padding: 3px 0;
+}
+.grp-reset {
+  margin-inline-start: auto;
+  font: 600 min(1.8vh, 3vw, 11px) / 1 "IBM Plex Mono";
+  letter-spacing: 0.1em;
+  text-shadow: none;
+  color: var(--mut2);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--chip-bg);
+  cursor: pointer;
 }

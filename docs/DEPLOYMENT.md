@@ -44,6 +44,26 @@ can be used. It is hidden while there is only one backend (a build without Supab
 the backends in that order for creating and for joining a room. The own server is `apps/server`
 (`docs/SERVER.md`); a build that names no server skips it.
 
+## Libraries, fonts and offline use
+
+The multi-file site (`npm run build`) is made to run with no outside host:
+
+- The three browser libraries (`mqtt`, `@supabase/supabase-js`, `tetris-fumen`) are part of the
+  build as separate files in `assets/`. A page loads one only when it is used (an online room, a
+  configured Supabase project, a fumen import), and none of them is asked from a CDN.
+- The fonts (Chakra Petch, IBM Plex Mono, Rubik Mono One, latin subset, OFL-1.1 licence) are files in
+  `assets/` too. The page's Content Security Policy lists no Google or CDN host, and `font-src` is
+  the page's own origin.
+- The service worker keeps every file of the build, so after the first visit the page starts, plays
+  solo, opens Practice and reaches the online screen with no network. Online play itself still needs
+  the network.
+- Because the libraries are bundled, the `scripts` entry of `config.json` (a replacement address
+  for a library) has no effect on this build. To use another library version, change the version
+  in `apps/web/package.json` and rebuild.
+
+The single-file build (`npm run build:single`) is for quick tests and keeps loading the Google Fonts
+stylesheet and the three libraries from the internet, so it needs a connection for those.
+
 ## What is and is not private
 
 The values are written into the built page, so **anyone who opens the deployed site can read
@@ -160,9 +180,27 @@ The current build can replace a live v1.2.0 site; later phases only add to it.
   above). Without them rooms use the public relay.
 - **Players keep their data.** The page stays on the same address, so saved options, scores, boards
   and replays stay in the browser. The recorded profile check covers all stored keys.
-- **Installed apps and open tabs update themselves.** The page is fetched from the network first and
-  the new service worker takes over at once, so players see the new version on their next open (a
-  tab that is already open needs one reload).
+- **Installed apps and open tabs update themselves, and never in the middle of a match.** On launch,
+  when the tab comes back to the foreground (at most once a minute) and when the connection returns,
+  the page asks the browser whether `sw.js` changed. A new version is downloaded in the background
+  into its own cache while the running version keeps working; a download that fails (a file answers
+  404, the connection drops) leaves the running version alone and is tried again at the next check.
+  When the player is at the start menu, with no match, replay, editor or online room open, no dialog
+  and nothing being typed, the page shows "Updating TetriZZ…", switches to the new version and
+  reloads, about three seconds later. A second open tab that is busy waits for its own menu. A room
+  that refuses the page because of its version also starts a check. Each build gets its own cache
+  name, made from the file names and the contents of `index.html`, the manifest, the icons and
+  `sw.js` itself, so any change to what is served counts as a new version. A player whose page
+  is still the version from before this update flow existed gets the new one the next time the app
+  is closed and opened.
+- **Cache headers.** Browsers fetch `sw.js` without their HTTP cache, and the worker downloads the
+  new files with `cache: "reload"`, so a host that answers with `max-age=600` (GitHub Pages) delays
+  nothing. Do not add a header that tells a CDN to keep `sw.js` or `index.html` for hours.
+- **Storage is requested as persistent.** Ten seconds after the page opens it calls
+  `navigator.storage.persist()` once (again after 14 days if refused). Chrome decides from how the
+  site is used, Firefox may ask the player, Safari grants it only to a page added to the Home Screen;
+  the iPhone install hint says why that matters (Safari deletes the data of a site not visited for
+  about a week).
 - **Old and new versions can share a room.** Join and acknowledgement messages carry a protocol
   version; a message without one counts as version 1, which is what every earlier build speaks. Only
   a future protocol break will refuse to mix versions, and the player then sees a message asking

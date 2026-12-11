@@ -4,6 +4,7 @@ import { fxRandom } from "../core/random";
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
 import { log } from "../core/logger";
+import { fmtSize, fmtStamp } from "../ui/format-text";
 import { storage } from "../core/storage";
 import { HID, configState, setDVH } from "../core/config";
 import { bindingsState } from "../input/bindings";
@@ -22,7 +23,22 @@ import {
 } from "../render/render";
 import { cancelGoText, hideAllOverlays, quitToMenu, showScreen, syncPad } from "../game/game";
 import { fmtTime, updateStats } from "../ui/menus";
-import { showGameAlert } from "../ui/settings";
+import { askConfirm, showGameAlert } from "../ui/confirm";
+import { toast } from "../ui/toast";
+import { roundLabelText } from "../versus/round-labels";
+import {
+  replayEmptyHtml,
+  replayListFullHtml,
+  replayPlayHtml,
+  replayProblemHtml,
+  replayRoundsText,
+  replaySaveOkLabel,
+  replaySaveReplayLabel,
+  replayStorageFullText,
+  replayTipAttr,
+  replayTitleText,
+  replayWatchOnlyLabel,
+} from "./replay-labels";
 import { render, scheduleVisibleFrame } from "../ui/screens";
 import { MP, buildMpChips, mpBuildStations, qCountIdx, versusLobbyState } from "../versus/lobby";
 import { setGaugeEl } from "../versus/garbage";
@@ -215,7 +231,7 @@ export function rpBeginRound() {
   if (sb) {
     sb.style.display = "none";
     const _sbl = sb.querySelector(".mm-label");
-    if (_sbl) _sbl.textContent = "SAVE REPLAY";
+    if (_sbl) _sbl.textContent = replaySaveReplayLabel(false);
     sb.style.opacity = "";
     sb.style.pointerEvents = "";
     sb.disabled = false;
@@ -795,7 +811,7 @@ function rpHandleEvents(round, fromT, toT, resetDone) {
 
 function rpShowRoundBanner() {
   if (!rpIsMulti()) return;
-  const txt = "ROUND " + (replayState.replayCurrentRound + 1);
+  const txt = roundLabelText(replayState.replayCurrentRound + 1);
   for (const st of MP.stations) stBanner(st, txt, "#2a93a8", "round");
 }
 
@@ -1080,7 +1096,7 @@ export function updateReplayUI() {
       sel.style.display = "";
       if (sel.options.length !== rounds.length)
         sel.innerHTML = rounds
-          .map((_, i) => '<option value="' + i + '">ROUND ' + (i + 1) + "</option>")
+          .map((_, i) => '<option value="' + i + '">' + roundLabelText(i + 1) + "</option>")
           .join("");
       if (sel.value !== String(replayState.replayCurrentRound))
         sel.value = String(replayState.replayCurrentRound);
@@ -1096,41 +1112,6 @@ export function updateReplayUI() {
   }
   const rt = $("replayTime");
   if (rt) rt.textContent = fmtTime(replayState.replayTime) + " / " + fmtTime(maxT);
-}
-
-export function replayTitle(meta) {
-  meta = meta || {};
-  if (meta.multi) {
-    let t =
-      "MULTIPLAYER · " +
-      (meta.online ? "ONLINE" : "LOCAL") +
-      " · " +
-      (meta.modeName || "BATTLE") +
-      " · " +
-      (meta.players || 2) +
-      "P";
-    const bots = (meta.stations || []).filter((s) => s.bot).length;
-    if (bots) t += " · " + bots + " BOT" + (bots > 1 ? "S" : "");
-    return t;
-  }
-  return "SINGLE · " + (meta.modeName || String(meta.mode || "").toUpperCase());
-}
-
-function fmtReplayDate(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return "—";
-  const p = (n) => String(n).padStart(2, "0");
-  return (
-    d.getFullYear() +
-    "/" +
-    p(d.getMonth() + 1) +
-    "/" +
-    p(d.getDate()) +
-    "  " +
-    p(d.getHours()) +
-    ":" +
-    p(d.getMinutes())
-  );
 }
 
 function rpB64FromBytes(u8) {
@@ -1179,10 +1160,44 @@ export async function rpEntryData(r) {
   return r ? r.data : null;
 }
 
-function fmtSize(b) {
-  if (b < 1024) return b + " B";
-  if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
-  return (b / 1048576).toFixed(2) + " MB";
+/** How many replays the saved list keeps; saving one more drops the oldest. */
+export const MAX_SAVED_REPLAYS = 12;
+
+/**
+ * The display title of the replay that saving one more would drop (the oldest), or null while the
+ * list still has room.
+ */
+export function replayThatSaveWouldDrop() {
+  let replays = [];
+  try {
+    replays = JSON.parse(storage.get("tetris_replays") || "[]");
+  } catch (_) {
+    log.debug("replay/replay.replayThatSaveWouldDrop", _);
+  }
+  if (!Array.isArray(replays) || replays.length < MAX_SAVED_REPLAYS) return null;
+  const oldest = replays[replays.length - 1] || {};
+  return oldest.name && oldest.name.trim() ? oldest.name : replayTitleText(oldest.meta);
+}
+
+/**
+ * Saves `data` to the replay list. When the list is full the player is asked first, because the
+ * oldest replay would be deleted. `onDone` runs after the save was started, `onSkip` when the
+ * player declined; `skipLabel` renames the decline button (default CANCEL).
+ */
+export function saveReplayAsking(data, { onDone, onSkip, skipLabel } = {}) {
+  const dropped = replayThatSaveWouldDrop();
+  const save = () => {
+    saveReplayToStorage(data);
+    if (onDone) onDone();
+  };
+  if (dropped === null) {
+    save();
+    return;
+  }
+  askConfirm(replayListFullHtml(MAX_SAVED_REPLAYS, dropped), replaySaveOkLabel(), save, {
+    cancelLabel: skipLabel,
+    onCancel: onSkip,
+  });
 }
 
 export async function saveReplayToStorage(data) {
@@ -1207,11 +1222,12 @@ export async function saveReplayToStorage(data) {
     ? { id: id, name: "", meta: data.meta, gz: 1, dur: dur, size: size, nR: nR, data: b64 }
     : { id: id, name: "", meta: data.meta, dur: dur, size: size, nR: nR, data: data };
   replays.unshift(entry);
-  while (replays.length > 12) replays.pop();
+  while (replays.length > MAX_SAVED_REPLAYS) replays.pop();
   try {
     storage.set("tetris_replays", JSON.stringify(replays));
   } catch (e) {
     replays.pop();
+    toast(replayStorageFullText());
     try {
       storage.set("tetris_replays", JSON.stringify(replays));
     } catch (_) {
@@ -1267,7 +1283,7 @@ export function renderReplaysList() {
   if (!list) return;
   if (!replays.length) {
     list.innerHTML =
-      '<div class="dev-note" style="text-align:center">No saved replays yet. Finish a game and tap SAVE REPLAY.</div>';
+      '<div class="dev-note" style="text-align:center">' + replayEmptyHtml() + "</div>";
     return;
   }
   list.innerHTML = replays
@@ -1284,14 +1300,12 @@ export function renderReplaysList() {
         '<div class="replay-card">' +
         '<div class="replay-card-info">' +
         '<div class="replay-card-title">' +
-        (r.name && r.name.trim() ? escapeHtml(r.name) : escapeHtml(replayTitle(r.meta))) +
+        (r.name && r.name.trim() ? escapeHtml(r.name) : escapeHtml(replayTitleText(r.meta))) +
         "</div>" +
         '<div class="replay-card-meta">' +
-        escapeHtml(fmtReplayDate(r.meta.date)) +
+        escapeHtml(fmtStamp(r.meta.date, "/")) +
         " · " +
-        nR +
-        " ROUND" +
-        (nR > 1 ? "S" : "") +
+        escapeHtml(replayRoundsText(nR)) +
         " · " +
         fmtTime(dur) +
         " · " +
@@ -1301,16 +1315,24 @@ export function renderReplaysList() {
         '<div class="replay-card-actions">' +
         '<button class="rp-btn play" data-replay-id="' +
         escapeHtml(r.id) +
-        '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>PLAY</button>' +
+        '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' +
+        replayPlayHtml() +
+        "</button>" +
         '<button class="rp-btn icon" data-replay-edit="' +
         escapeHtml(r.id) +
-        '" title="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' +
+        '" title="' +
+        replayTipAttr("rename") +
+        '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' +
         '<button class="rp-btn icon" data-replay-dl="' +
         escapeHtml(r.id) +
-        '" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M5 21h14"/></svg></button>' +
+        '" title="' +
+        replayTipAttr("download") +
+        '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M5 21h14"/></svg></button>' +
         '<button class="rp-btn icon danger" data-replay-del="' +
         escapeHtml(r.id) +
-        '" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>' +
+        '" title="' +
+        replayTipAttr("delete") +
+        '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>' +
         "</div></div>"
       );
     })
@@ -1354,7 +1376,7 @@ export async function downloadReplayFile(data) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (_) {
-    showGameAlert("Could not export the replay.");
+    showGameAlert(replayProblemHtml("exportFailed"));
   }
 }
 
@@ -1366,7 +1388,7 @@ export function loadReplayFromFile(file) {
       let txt = null;
       if (u8.length > 2 && u8[0] === 0x1f && u8[1] === 0x8b) {
         if (typeof DecompressionStream === "undefined") {
-          showGameAlert("This replay is compressed and this browser can't open it.");
+          showGameAlert(replayProblemHtml("noDecompress"));
           return;
         }
         txt = await new Response(
@@ -1377,11 +1399,14 @@ export function loadReplayFromFile(file) {
       }
       const data = JSON.parse(txt);
       if (data && data.meta && data.rounds) {
-        saveReplayToStorage(data);
-        startReplay(data);
-      } else showGameAlert("Invalid replay file.");
+        saveReplayAsking(data, {
+          onDone: () => startReplay(data),
+          onSkip: () => startReplay(data),
+          skipLabel: replayWatchOnlyLabel(),
+        });
+      } else showGameAlert(replayProblemHtml("invalidFile"));
     } catch (err) {
-      showGameAlert("Failed to parse replay file.");
+      showGameAlert(replayProblemHtml("parseFailed"));
     }
   };
   reader.readAsArrayBuffer(file);

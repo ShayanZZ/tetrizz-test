@@ -77,6 +77,52 @@ latest Node **LTS** rather than the newest release, and let the `deploy-stack` C
 and that the stack comes up. PostgreSQL major versions (18 to 19) need a dump and restore or `pg_upgrade`; the
 data folder is `data/postgres/<major>/docker`, so the old one stays beside the new.
 
+## Several servers
+
+`compose.cluster.yaml` runs three room servers instead of one. A Valkey container holds which server runs which
+room and carries the messages between them, so players of one room may be connected to different servers. The
+rooms of a server that stops or crashes are taken over by the others.
+
+It needs PostgreSQL (SQLite is one file for one server) and one password more in `.env`:
+
+```sh
+# .env
+COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml
+POSTGRES_PASSWORD=...        # openssl rand -hex 24
+VALKEY_PASSWORD=...          # openssl rand -hex 24
+```
+
+```sh
+docker compose up -d --build
+docker compose ps                 # server three times, all healthy
+```
+
+With monitoring, list its two files after the cluster file, in this order:
+
+```
+COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml:compose.monitoring.yaml:compose.cluster.monitoring.yaml
+```
+
+The second one is needed: it makes Prometheus ask each server by itself and adds the alerts `TetrizzFewerServers`
+(fewer than three answer for 5 minutes) and `TetrizzNoServer`. Without it Prometheus asks one of the three at
+random and the figures are wrong.
+
+What to expect:
+
+- A server that is stopped (`docker stop`) hands its rooms over as it goes; its players are back in a moment. A
+  server that crashes is noticed when its heartbeat runs out, so its players wait about 10 to 15 seconds
+  (`POD_TTL_SECONDS`).
+- `docker compose up -d --build` replaces all three servers together; Compose has no rolling update. The rooms
+  wait in Valkey while the new ones start, and pages take their seats again. A start slower than the 30 seconds a
+  seat is held ends the matches. Updating without that gap comes with the Kubernetes work.
+- If Valkey stops, servers report not ready and no new rooms can be made until it is back. It keeps nothing on
+  disk: the servers write their rooms back when it returns.
+- The limits per address (`MAX_CONNECTIONS_PER_IP` and the like) and `MAX_ROOMS` count per server.
+- Memory: three times `SERVER_MEMORY`, plus `VALKEY_MEMORY`.
+- Everything is on one machine. This covers the loss of a server process, not of the machine.
+
+Leave `POD_ID` unset: each container needs its own id at every start.
+
 ## Backups
 
 ```sh
@@ -123,6 +169,14 @@ Export, and put the JSON back in the file.
 The alert rules are in `deploy/prometheus/rules/tetrizz.yml` with unit tests next to them. Prometheus evaluates
 them, shows them (Alerts page, and the "Alerts firing" tile and table on the Health dashboard) and sends the firing
 ones to Alertmanager, which delivers them (next section).
+
+The group `tetrizz-cluster` is for several server processes sharing one store (`BACKPLANE=redis`, see
+`docs/SERVER.md`); with one process its series do not exist and it stays silent. It fires when a process cannot
+reach the store (`TetrizzBackplaneDown`), when no process or more than one runs the maintenance job
+(`TetrizzNoJanitor`, `TetrizzTwoJanitors`), when the job keeps changing hands (`TetrizzLeaseLost`) and when a
+running process was taken for stopped and lost its rooms (`TetrizzRoomsAbandoned`). Rooms taken over from a
+stopped process raise nothing, because every planned restart hands its rooms over. The stack in these compose files
+runs one server and Prometheus scrapes that one.
 
 ## Business dashboards
 
@@ -177,7 +231,8 @@ After changing `.env`: `docker compose up -d alertmanager`.
 How alerts are sent: one message per problem, grouped by alert name (the first one after 30 seconds, then at most
 every 5 minutes while it changes, and again every 4 hours while it lasts, every hour for critical ones); a cause
 silences what follows from it (`HostDiskCritical` over `HostDiskLow`, `TetrizzDatabaseOverBudget` over
-`TetrizzDatabaseNearBudget`, `TetrizzServerDown` over the server's other alerts); resolved alerts send a message too.
+`TetrizzDatabaseNearBudget`, `TetrizzServerDown` over the other alerts of that same server process,
+`TetrizzBackplaneDown` over the missing maintenance job); resolved alerts send a message too.
 To mute something for a while: `docker compose exec alertmanager amtool silence add alertname=HostDiskLow --duration=2h
 --comment="moving data" --alertmanager.url=http://127.0.0.1:9093`.
 
@@ -205,11 +260,17 @@ Things to know:
 
 ## What has and has not been run
 
+Several servers (11 Dec 2026): Docker Compose 5.8.1 renders the cluster files and refuses them without the
+PostgreSQL file or `VALKEY_PASSWORD`; the Valkey service's start command was run with Valkey 9.2.2; the player check
+of `check_stack.sh` passed against three server processes behind Caddy 2.11.9 while the one holding the room was
+stopped and then killed. No cluster container has been started: the `cluster` variant of `deploy-stack` in CI does
+that, and is also the first to show how Docker's name server shares connections between the three.
+
 Run, with the real tools (Docker was not available to the author's sandbox): Docker Compose 5.7.1 renders all four
-combinations and refuses to start without the passwords; Caddy 2.11.7 validates the Caddyfile and ran in front of the
+combinations and refuses to start without the passwords; Caddy 2.11.9 validates the Caddyfile and ran in front of the
 built server and page (headers, caching, `/metrics` blocked, WebSocket upgrade accepted from the site's own origin and
-refused with 403 from another); promtool 3.13.5 checks the Prometheus configuration and the rules and ran their unit
-tests; Loki 3.7.9 and Alloy 1.21.2 validate their files; Alertmanager 0.35.0 and amtool check the rendered configuration for
+refused with 403 from another); promtool 3.13.7 checks the Prometheus configuration and the rules and ran their unit
+tests; Loki 3.7.11 and Alloy 1.21.2 validate their files; Alertmanager 0.35.1 and amtool check the rendered configuration for
 three settings and the routes, and a real Alertmanager sent the Watchdog alert to a local webhook and suppressed an alert
 that a cause inhibits; the Dockerfile's steps were replayed without Docker in a clean
 copy that holds only the files it copies (production install, both builds, the runtime layout started, its health check

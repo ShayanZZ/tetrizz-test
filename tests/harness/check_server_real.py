@@ -272,8 +272,8 @@ def main(dist, server_js):
 
         # D. kick
         host, guest, code = room_of_two()
-        host.wait_for_selector('button[data-kick=GUESTY_ID]', state="attached", timeout=6000)
-        host.evaluate("() => document.querySelector('button[data-kick=\"111a296b37f4ee803aed12a70ba15ac3\"]').click()")
+        host.wait_for_selector(f'button[data-kick="{GUESTY_ID}"]', state="attached", timeout=6000)
+        host.evaluate("(id) => document.querySelector(`button[data-kick=\"${id}\"]`).click()", GUESTY_ID)
         confirm(host)
         wait_for(guest, "() => !(document.getElementById('onlineLobby') || {}).offsetParent", 5000)
         wait_for(host, "() => !/GUESTY/i.test(document.getElementById('onlinePlayerList').innerText)", 5000)

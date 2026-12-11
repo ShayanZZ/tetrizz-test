@@ -41,6 +41,7 @@ Work is split into phases and milestones (section 15). The repo zip plus docs/PR
 | Engine | One shared implementation in packages/core for solo, versus, bots, replay, worker and server; parity-tested |
 | Database | Selectable driver: SQLite (default, lightest) or PostgreSQL 18 |
 | Compose | Base file runs the game alone; add-on files for PostgreSQL and monitoring |
+| Kubernetes | Production deployment (Phase 8g, section 13.1): a server that runs as several pods (rooms owned by one pod each, a Redis-compatible backplane between pods), a Helm chart as the source, Kustomize overlays, Argo CD and Flux examples, PostgreSQL when there is more than one pod |
 | Monitoring | Prometheus + Grafana as optional add-on; built-in Telegram/Discord alerts and daily digest without Grafana |
 | Identity | Anonymous random player ID, no IP storage; opt-out switch for analytics |
 | Offline | Everything precached; bots run in a Web Worker (still offline); queued analytics sync later |
@@ -94,6 +95,7 @@ Rules: core imports nothing; bot imports only core; protocol imports nothing; ap
 | Client libs | qrcode-generator 2.0.4 (verify with a QR encode/decode round trip against jsqr), jsqr 1.4.0, tetris-fumen 1.1.3, mqtt 5.16.1, @supabase/supabase-js 2.119.0, idb 8.0.4 (offline queue), bowser 2.15.0 (MIT; server-side UA parsing), @fontsource packages 5.3.0 for Chakra Petch, IBM Plex Mono, Rubik Mono One |
 | Avoid | ua-parser-js 2.x (AGPL-3.0); 1.x is MIT but old |
 | Docker images | Caddy, Prometheus, Grafana, PostgreSQL tags to be looked up live when writing compose files (GitHub API was rate-limited when this plan was made) |
+| Kubernetes (Phase 8g) | Helm, kubeconform, kube-linter or Kubescape, chart-testing, kind, cert-manager, Gateway API, CloudNativePG and the Prometheus Operator CRDs: none chosen yet; every version is looked up live when the part is written |
 
 No Docker is installed in the sandbox: compose files cannot be run there. They are written carefully, YAML-validated, and shipped with a smoke-test checklist; the Node server is tested directly, SQLite adapter locally, PostgreSQL adapter against a locally installed PostgreSQL if the sandbox allows.
 
@@ -134,6 +136,7 @@ Baseline performance (original, headless Chromium without GPU, CPU throttling ap
 | 10 | Handling presets and settings import/export, first-run onboarding, UX consistency (toasts, confirmations, per-section reset), keyboard and gamepad menu navigation, accessibility (I10), i18n string table (I11) | Visual diff review |
 | 11 | New comments, docs, guides, README, CONTRIBUTING, license placeholder, CSS tokens and `!important` cleanup (screenshot-gated, no visual change) | Visual identical |
 | 12 | Full verification, bundle sizes, delivery of repo zip and single file | Full run |
+| 8g | Kubernetes production deployment (added 3 Dec 2026, section 13.1): the server made to run as several pods, image publishing, Helm chart, Kustomize overlays, GitOps examples, validation in CI, guide. Scheduled after Phase 10 and before Phase 11, so the docs of 11 and the verification of 12 include it | Unit and integration tests with several server processes here; kind-cluster install, rolling update, rollback and pod-kill test in CI |
 
 Optional later: shareable replays by link (data in the URL fragment, only after replays become seed plus inputs and small), short replay links (VPS only), accounts, profile and stats pages, leaderboards, guided Training mode.
 
@@ -187,8 +190,60 @@ Single-file note: a classic (IIFE) Blob worker works from file:// in Chromium; a
 | Vercel | vercel.json: headers, sw.js and index.html no-cache, CSP |
 | Cloudflare Pages | public/\_headers with the same rules |
 | VPS + Docker | full stack above; client can also be hosted statically and point to the VPS (CORS, runtime config.json so one build serves any server) |
+| Kubernetes | Helm chart (section 13.1): server, web, database choice, Ingress or Gateway API, monitoring and backups as options |
 
-Guides in docs/deploy: github-pages, vercel, cloudflare-pages, vps-docker (lite, postgres, monitoring), backups-and-migration, retention, monitoring-and-alerts, updating-and-versioning. CSP generated per target; CDNs removed once libraries are bundled.
+Guides in docs/deploy: github-pages, vercel, cloudflare-pages, vps-docker (lite, postgres, monitoring), kubernetes, backups-and-migration, retention, monitoring-and-alerts, updating-and-versioning. CSP generated per target; CDNs removed once libraries are bundled.
+
+### 13.1 Kubernetes (Phase 8g, added 3 Dec 2026)
+
+Goal: a production deployment, not a demo. The server runs as several pods behind one address, a pod can die or be replaced during an update without the service going down, and anyone with a cluster installs it with one command. Packaging follows what maintained projects ship: a Helm chart as the source of truth, Kustomize overlays for the three usual environments, and Argo CD and Flux examples. Nothing depends on one cloud.
+
+**Why the server changes first.** Today one process holds every room (`rooms`, `byId` and `heldIn` in `createReferenceServer`, `packages/protocol/src/server-room.ts`), so two pods would let a player reach a pod that does not have the room. Running one pod would give Kubernetes none of what it is used for in production (availability, updates without downtime, scale), so the server is changed to run as several pods. The room model is already small and transport-independent (`connect(send)` and `receive(text)`), which makes this a bounded change.
+
+**Design (decisions are mine; the owner can overrule them).**
+
+- **Each room has one owner pod.** The room rules stay single-writer, so there are no distributed locks and no races between pods. A page may connect to any pod; the pod forwards that page's frames to the room's owner and writes the owner's frames back. The server stays a relay.
+- **A backplane between pods.** A Redis-compatible store (Valkey or Redis; license, version and client library looked up live) holds a directory (room code, owner pod, visibility, seat count, expiry) and carries the forwarded frames. A small interface with two implementations: `memory` (one process; the default of the lite compose stack, behaviour unchanged) and `redis` (several pods).
+- **A pod dies.** The owner writes a snapshot of each room it owns (code, host, seed, settings, stored password form, visibility, seat roster) to the backplane with an expiry on every change. Another pod adopts the rooms of a pod whose heartbeat stopped. The seat-hold grace period (Phase 8a) lets players rejoin, and match state lives in the pages, so a match can go on. A pod failure costs a reconnect, not the rooms.
+- **A pod is replaced (rolling update, node drain).** On SIGTERM the pod fails its readiness check, stops taking new rooms, hands the rooms it owns to other pods (snapshot, adoption) and exits within `terminationGracePeriodSeconds`. Players see a reconnect of a few seconds.
+- **Things that were per process.** Per-IP rate limits and the room cap (`DEFAULT_MAX_ROOMS`) become shared in the backplane or are documented as per pod. The janitor, retention jobs, rollups and the daily digest run on one pod at a time (a lease in the backplane or a PostgreSQL advisory lock), so nothing runs or alerts twice. The public room list is read from the directory. Metrics stay per pod and Prometheus adds them up.
+- **The database.** SQLite is a single-writer file and stays only for the one-process lite stack. Several pods require PostgreSQL, and the chart's schema rejects the other combination.
+- **Local proof.** `compose.cluster.yaml` runs three server containers, a Redis-compatible store and Caddy, so the multi-pod behaviour is tested without a cluster. Tests start several real server processes and kill one: the room is adopted, the list stays right, a duplicate job never runs.
+
+**Packaging.** The Helm chart in `deploy/helm/tetrizz` (documented `values.yaml`, `values.schema.json`, values table generated by helm-docs; `appVersion` follows the root version) is the source. Kustomize: a base rendered from the chart by CI (and checked for drift) with overlays `dev`, `staging` and `production`. GitOps: an Argo CD `Application` and `ApplicationSet`, and a Flux `HelmRelease`, as documented examples.
+
+**Workloads.** `server` as a Deployment with at least two replicas by default in the production values (rolling update with `maxUnavailable: 0`, a PodDisruptionBudget, topology spread across nodes and zones, anti-affinity); `web` (the existing image, changed to run non-root with a read-only root filesystem on an unprivileged port); an optional backup CronJob. Scaling: a HorizontalPodAutoscaler on CPU and memory, and an optional KEDA `ScaledObject` on the players-online metric; scale-down drains first.
+
+**Data services.** PostgreSQL: an existing Secret holding `DATABASE_URL` (managed or self-run), or a CloudNativePG `Cluster` that the chart can create. Backplane: an existing Redis-compatible endpoint, or an in-chart Valkey/Redis for small installs; the guide states which to use when. No hand-written StatefulSets for either. Backups: PostgreSQL by the operator or provider (a tested restore procedure in the guide); SQLite in the one-pod lite mode by a CronJob with the checks of `scripts/backup.sh`.
+
+**Exposure.** Ingress and Gateway API `HTTPRoute`, both templated, one switched on by values. `/` goes to `web`; `/ws`, `/api/v1` and `/healthz` go to `server`; `/metrics` and `/readyz` are never exposed. WebSocket idle and read timeouts are set per controller with the annotations documented. TLS through cert-manager is an example. Which ingress controllers are still maintained is looked up live.
+
+**Security.** Restricted Pod Security profile (non-root, read-only root filesystem with an `emptyDir`, capabilities dropped, seccomp `RuntimeDefault`, no service account token), resource requests and limits, a NetworkPolicy that denies by default (allowing the ingress, DNS, PostgreSQL, the backplane, and outbound HTTPS for Telegram and Discord), secrets only by reference (`existingSecret`; External Secrets and Sealed Secrets documented), images pinned by digest, a checksum annotation so a configuration change restarts the pods.
+
+**Observability.** `ServiceMonitor` and `PrometheusRule` (generated from the same `deploy/prometheus` rule files the compose stack uses, one source), Grafana dashboard ConfigMaps (the operations and business dashboards, with the sidecar label), plus pod-level alerts (restarts, rooms adopted, backplane errors, heartbeats missed), each off unless its CRD exists.
+
+**Images.** A workflow publishes multi-architecture (amd64, arm64) `server` and `web` images to GHCR on a version tag with an SBOM and build provenance; the chart is published as an OCI artifact.
+
+**Validation.** The sandbox has no cluster (as it has no Docker), so here: unit and integration tests with several server processes and a real Redis-compatible store, `helm lint --strict`, `helm template` for every values combination, `kubeconform` against the Kubernetes and CRD schemas, a policy scan (kube-linter or Kubescape, failing on high findings). In CI: chart-testing and a multi-node kind job that installs the chart, runs the game's server check through the ingress, performs a rolling update and a rollback while a WebSocket client stays connected, and kills the pod that owns a room. Like `deploy-stack`, that job can only be proved by CI. Every tool and image version is looked up live when its part starts.
+
+**Parts.**
+
+| Part | Work |
+| --- | --- |
+| 8g-1 | Decisions confirmed; the room model moved behind a backplane interface with the `memory` implementation; every existing server test still passes unchanged. **Done 7 Dec 2026**: the interface is the room directory only; the frame bus, the one-connection-per-id rule and held-seat release across pods join in 8g-2 (see PROGRESS, "Phase 8g-1") |
+| 8g-2a | The room model routes between processes: a `FrameBus` next to the directory, owner routing (front links, `open` / `frame` / `close` / `back` / `seated` / `left` / `drop`), one live connection per player id and held-seat release across processes (`evict`, `release`), an in-process `createMemoryCluster`, differential and case tests. **Done 8 Dec 2026** (see PROGRESS, "Phase 8g-2a") |
+| 8g-2b | The Redis-compatible implementation of `Backplane` and `FrameBus` (directory with expiry, public list across processes, pub/sub bus), the server's settings and wiring (`BACKPLANE`, `REDIS_URL`, `POD_ID`), `/readyz` with the backplane, the shared-limits decision, contract tests against Valkey and Redis, several server instances on real sockets. **Done 8 Dec 2026** (see PROGRESS, "Phase 8g-2b"); a graceful stop also ends the pages linked to its rooms (`endAttached`), which 8g-3 builds on |
+| 8g-3a | Failure handling in the room model (**done 8 Dec 2026**): a `Failover` side of the backplane (room snapshots, dead-process detection, orphan listing, atomic adoption, `onLost`), `sweep()` and `failoverStats()` on the room model, adoption on a join that meets a stopped owner, split-brain handling, `kill` / `revive` in the in-process cluster; no Redis code yet |
+| 8g-3b | The Redis implementation of `Failover` (**done 9 Dec 2026**): a heartbeat key per process (`POD_TTL_SECONDS`), a registry of processes, an index of each process's rooms, snapshot keys, one adopt script, the server's sweep timer (`FAILOVER_SWEEP_SECONDS`) and wiring, metrics (`tetrizz_rooms_adopted_total` and the two others), tests against real Valkey and Redis with a crashed process |
+| 8g-3c-1 | Drain on SIGTERM: rooms handed to other processes (**done 9 Dec 2026**): `RedisBackplane.handOver()`, `HANDOVER_ON_STOP` |
+| 8g-3c-2 | Jobs that run on one process at a time (a lease in the store): the janitor and the evaluation of the owner's alerts |
+| 8g-3c-3 | Cluster alerts (Prometheus rules for the new metrics) (**done 10 Dec 2026**, see PROGRESS, "Phase 8g-3c-3") |
+| 8g-3c-4 | `compose.cluster.yaml`, tests that start and kill real server processes (**done 11 Dec 2026**, see PROGRESS, "Phase 8g-3c-4") |
+| 8g-4 | Image publishing; the `web` image non-root and read-only; chart skeleton (server Deployment, Service, ConfigMap, Secret references, probes, security context, resources, PodDisruptionBudget, spread, values and schema); lint and schema checks in CI |
+| 8g-5 | `web` workload; Ingress and Gateway API routes with WebSocket timeouts; NetworkPolicy; TLS example; autoscaling |
+| 8g-6 | Data services: PostgreSQL (Secret or CloudNativePG), the backplane (external or in-chart), SQLite for the lite mode; backups and the tested restore procedure |
+| 8g-7 | Monitoring: ServiceMonitor, PrometheusRule, dashboards, pod alerts, notifier settings |
+| 8g-8 | Kustomize base and overlays, Argo CD and Flux examples; the kind job (install, rolling update, rollback, pod kill); chart publishing; `docs/KUBERNETES.md`; links from `docs/DEPLOYMENT.md` and the README; changelog |
 
 ## 14. Improvements and features
 
@@ -202,7 +257,7 @@ Features included: handling presets (DAS/ARR/SDF) with import/export of all sett
 | --- | --- | --- |
 | M1 GitHub-ready modular client | 0-5, 11 | 1.3.0 |
 | M2 Performance and offline | 6, 9 | 1.4.0 |
-| M3 Server, Docker, monitoring | 7, 8 | 1.5.0 |
+| M3 Server, Docker, Kubernetes, monitoring | 7, 8 (including the 8g parts) | 1.5.0 |
 | M4 Features and polish | 10, 12 | 1.6.0 |
 
 Suggested chats: one for Phases 0-1, one for 2-3, one for 4, one for 5, one for 6, and so on, each starting from the repo zip plus docs/PROGRESS.md. Heavy phases (4, 5, 6, 8) may need their own chat.
@@ -214,3 +269,4 @@ Suggested chats: one for Phases 0-1, one for 2-3, one for 4, one for 5, one for 
 - Look up Docker image tags (Caddy, Prometheus, Grafana, PostgreSQL) live when writing compose files.
 - Replay size measurement and the replay-saving harness step (Phase 0).
 - Confirm later whether to build replay share links after deterministic replays exist.
+- Kubernetes (8g): my defaults, which the owner may change before 8g-2 (8g-1 is built on them and the owner said nothing against them): a Redis-compatible backplane (Valkey or Redis, license and client looked up live), room ownership by one pod with adoption by another when its pod dies, PostgreSQL required when there is more than one pod, GHCR as the image registry.

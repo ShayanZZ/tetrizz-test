@@ -7,7 +7,8 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(var(--hu) * 0.22) calc(var(--hu) * 0.6) calc(var(--hu) * 0.22) calc(var(--hu) * 0.3);
+  padding-block: calc(var(--hu) * 0.22);
+  padding-inline: calc(var(--hu) * 0.3) calc(var(--hu) * 0.6);
   background: transparent;
   pointer-events: none;
 }

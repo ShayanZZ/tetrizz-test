@@ -1,4 +1,5 @@
 // @ts-nocheck
+import "./i18n/boot";
 import "./core/config";
 import "./core/events";
 import "./render/theme";
@@ -56,6 +57,10 @@ import "./boot/35-replay";
 import "./boot/36-install";
 import "./boot/36-public-rooms";
 import "./boot/37-telemetry";
+import "./boot/38-update";
+import "./boot/39-persistent-storage";
+import "./boot/40-a11y";
+import "./boot/41-arabic-space";
 import { showAppVersion } from "./core/version";
 import { installHarnessHook } from "./testing/harness-hook";
 import { initPerfOverlay } from "./ui/perf-overlay";

@@ -1,0 +1,74 @@
+/* Confirm window (ui/confirm.ts) and toast (ui/toast.ts). */
+.cf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 7, 12, 0.6);
+}
+.cf-modal[hidden] {
+  display: none;
+}
+.cf-box {
+  width: min(460px, 94vw);
+  background: var(--cf-g);
+  border: 1px solid rgba(66, 87, 184, 0.7);
+  border-radius: 16px;
+  padding: clamp(22px, 5vw, 30px);
+  text-align: center;
+}
+.cf-text {
+  font: 500 clamp(14px, 3.6vw, 16.5px)/1.55 "IBM Plex Mono";
+  color: var(--cf-text);
+  margin-bottom: clamp(16px, 4vw, 22px);
+}
+.cf-text b {
+  color: var(--txt);
+}
+.cf-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.cf-btn {
+  font: 700 clamp(12px, 3vw, 14px)/1 "IBM Plex Mono";
+  padding: clamp(12px, 3vw, 15px) clamp(16px, 4vw, 22px);
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--chip-bg);
+  color: var(--txt);
+}
+.cf-btn[data-cf="ok"] {
+  border-color: rgba(66, 87, 184, 0.75);
+  color: #8fa3ec;
+  background: rgba(66, 87, 184, 0.14);
+}
+/* Transient message shown by ui/toast.ts. */
+.tz-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 120;
+  max-width: 86vw;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(18, 24, 38, 0.96);
+  color: #fff;
+  font:
+    600 13px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.05em;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.tz-toast.show {
+  opacity: 1;
+}

@@ -31,7 +31,7 @@
     <meta name="apple-mobile-web-app-title" content="TetriZZ" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src __CONNECT_SRC__; media-src 'self' blob:; worker-src 'self' blob:;"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src __CONNECT_SRC__; media-src 'self' blob:; worker-src 'self' blob:;"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
@@ -63,12 +63,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     <link rel="stylesheet" href="./src/styles/main.css" />
   </head>
   <body>
+    <div id="srPolite" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="srAlert" class="sr-only" role="alert" aria-atomic="true"></div>
     <header>
+      <h1 class="sr-only">TetriZZ</h1>
       <div class="brand">
         <div class="tiles"></div>
       </div>
       <div class="hbtns">
-        <button class="hbtn icon-btn" id="themeBtn" title="Switch theme" aria-label="Switch theme">
+        <button
+          class="hbtn icon-btn"
+          id="themeBtn"
+          data-i18n-attr="title:a11y.switchTheme;aria-label:a11y.switchTheme"
+        >
           <svg
             class="ic ic-sun"
             viewBox="0 0 24 24"
@@ -86,7 +93,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             <path d="M20.6 14.2A8.6 8.6 0 0 1 9.8 3.4a8.6 8.6 0 1 0 10.8 10.8z" />
           </svg>
         </button>
-        <button class="hbtn icon-btn" id="sndBtn" title="Mute" aria-label="Toggle sound">
+        <button class="hbtn icon-btn" id="sndBtn" data-i18n-attr="aria-label:a11y.toggleSound">
           <svg
             class="ic"
             viewBox="0 0 24 24"
@@ -105,38 +112,48 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             </g>
           </svg>
         </button>
-        <button class="hbtn icon-btn" id="pauseBtn" title="Pause" aria-label="Pause">
+        <button
+          class="hbtn icon-btn"
+          id="pauseBtn"
+          data-i18n-attr="title:a11y.pause;aria-label:a11y.pause"
+        >
           <svg class="ic" viewBox="0 0 24 24" fill="currentColor">
             <rect class="pb pb1" x="6.2" y="5" width="4" height="14" rx="1.3" />
             <rect class="pb pb2" x="13.8" y="5" width="4" height="14" rx="1.3" />
           </svg>
         </button>
-        <button class="hbtn" id="replayExitBtn" type="button" style="display: none">✕ EXIT</button>
+        <button
+          class="hbtn"
+          id="replayExitBtn"
+          type="button"
+          style="display: none"
+          data-i18n="replay.exit"
+        ></button>
       </div>
     </header>
     <main>
-      <aside class="col col-left">
+      <aside class="col col-left" data-i18n-attr="aria-label:a11y.holdAndScore">
         <div class="panel">
-          <h3 id="scoreH3">Hold</h3>
-          <canvas id="holdCv"></canvas>
+          <h3 aria-level="2" id="scoreH3" data-i18n="hud.hold"></h3>
+          <canvas id="holdCv" role="img" data-i18n-attr="aria-label:a11y.holdPiece"></canvas>
         </div>
         <div class="spacer"></div>
         <div class="actionWrap"><div class="action" id="actionLine"></div></div>
         <div class="chips">
           <div class="chip" id="comboChip"></div>
-          <div class="chip" id="b2bChip">B2B</div>
+          <div class="chip" id="b2bChip" data-i18n="hud.b2b"></div>
         </div>
         <div class="panel score-panel">
-          <h3 id="pScoreH3">Score</h3>
+          <h3 aria-level="2" id="pScoreH3" data-i18n="hud.score"></h3>
           <div class="score" id="score">0</div>
           <div class="duo" style="margin-top: calc(var(--u) * 0.36)">
             <div class="mini">
               <div class="v" id="level">1</div>
-              <div class="k" id="lvlK">LEVEL</div>
+              <div class="k" id="lvlK" data-i18n="stat.level"></div>
             </div>
             <div class="mini">
               <div class="v" id="lines">0</div>
-              <div class="k" id="lnK">LINES</div>
+              <div class="k" id="lnK" data-i18n="stat.lines"></div>
             </div>
           </div>
         </div>
@@ -144,99 +161,153 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <div class="trio">
             <div>
               <div class="v" id="stTime">0:00</div>
-              <div class="k">TIME</div>
+              <div class="k" data-i18n="stat.time"></div>
             </div>
             <div>
               <div class="v" id="stPieces">0</div>
-              <div class="k">PIECES</div>
+              <div class="k" data-i18n="stat.pieces"></div>
             </div>
             <div>
               <div class="v" id="stPps">0.00</div>
-              <div class="k">PPS</div>
+              <div class="k" data-i18n="stat.pps"></div>
             </div>
           </div>
         </div>
       </aside>
       <section class="stage">
         <div id="wrap">
-          <canvas id="board"></canvas>
+          <canvas id="board" role="img" data-i18n-attr="aria-label:a11y.playfield"></canvas>
           <div id="banner"></div>
           <div class="vgauge vgs" id="gP"><i class="gv-t"></i><i class="gv-p"></i></div>
         </div>
       </section>
-      <aside class="col col-right">
+      <aside class="col col-right" data-i18n-attr="aria-label:a11y.nextPieces">
         <div class="panel next-panel">
-          <h3>Next</h3>
+          <h3 aria-level="2" data-i18n="hud.next"></h3>
           <div class="nextList">
-            <div class="nextItem"><canvas id="nextCv0"></canvas></div>
-            <div class="nextItem"><canvas id="nextCv1"></canvas></div>
-            <div class="nextItem"><canvas id="nextCv2"></canvas></div>
-            <div class="nextItem"><canvas id="nextCv3"></canvas></div>
-            <div class="nextItem"><canvas id="nextCv4"></canvas></div>
+            <div class="nextItem">
+              <canvas
+                id="nextCv0"
+                role="img"
+                data-i18n-attr="aria-label:a11y.nextPiece"
+                data-i18n-args='{"n":1}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="nextCv1"
+                role="img"
+                data-i18n-attr="aria-label:a11y.nextPiece"
+                data-i18n-args='{"n":2}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="nextCv2"
+                role="img"
+                data-i18n-attr="aria-label:a11y.nextPiece"
+                data-i18n-args='{"n":3}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="nextCv3"
+                role="img"
+                data-i18n-attr="aria-label:a11y.nextPiece"
+                data-i18n-args='{"n":4}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="nextCv4"
+                role="img"
+                data-i18n-attr="aria-label:a11y.nextPiece"
+                data-i18n-args='{"n":5}'
+              ></canvas>
+            </div>
           </div>
         </div>
         <div class="panel ping-panel">
-          <h3>PING</h3>
+          <h3 aria-level="2" data-i18n="hud.ping"></h3>
           <div class="ping-val" id="st0Ping">--</div>
         </div>
         <div class="panel bot-level" id="st0LvlP" style="display: none">
-          <h3>CPU LEVEL</h3>
+          <h3 aria-level="2" data-i18n="hud.cpuLevel"></h3>
           <div class="blv-v" id="st0LvlV">1</div>
         </div>
         <div class="practice-panel">
           <div class="practice-row">
-            <button class="practice-btn" id="undoBtn" type="button">UNDO</button
-            ><button class="practice-btn" id="redoBtn" type="button">REDO</button>
+            <button class="practice-btn" id="undoBtn" type="button" data-i18n="edit.undo"></button
+            ><button class="practice-btn" id="redoBtn" type="button" data-i18n="edit.redo"></button>
           </div>
-          <button class="practice-btn" id="editBtn" type="button">EDIT</button>
+          <button class="practice-btn" id="editBtn" type="button" data-i18n="edit.edit"></button>
           <div class="practice-tools">
             <div class="practice-tools-inner">
-              <button class="practice-btn" id="paintBtn" type="button">PAINT</button
-              ><button class="practice-btn" id="eraseBtn" type="button">ERASE</button
+              <button
+                class="practice-btn"
+                id="paintBtn"
+                type="button"
+                data-i18n="edit.paint"
+              ></button
+              ><button
+                class="practice-btn"
+                id="eraseBtn"
+                type="button"
+                data-i18n="edit.erase"
+              ></button
               ><button
                 class="practice-btn"
                 id="saveBoardBtn"
                 type="button"
-                title="Save this board, hold and queue to the Board Library"
-              >
-                SAVE BOARD</button
-              ><button class="practice-btn" id="mirrorBtn" type="button">MIRROR</button>
+                data-i18n-attr="title:edit.saveBoardHint"
+                data-i18n="edit.saveBoard"
+              ></button
+              ><button
+                class="practice-btn"
+                id="mirrorBtn"
+                type="button"
+                data-i18n="edit.mirror"
+              ></button>
             </div>
           </div>
         </div>
       </aside>
     </main>
-    <div id="vsHud">
-      <div class="vs-round" id="vsRoundLbl">ROUND 1</div>
+    <div id="vsHud" role="region" data-i18n-attr="aria-label:a11y.matchStatus">
+      <div class="vs-round" id="vsRoundLbl" data-i18n="round.label" data-i18n-args='{"n":1}'></div>
       <div class="mp-chips" id="mpChips"></div>
     </div>
-    <div id="vsHud2">
-      <div class="vs-round" id="vsRoundLbl2">ROUND 1</div>
+    <div id="vsHud2" role="region" data-i18n-attr="aria-label:a11y.opponentMatchStatus">
+      <div class="vs-round" id="vsRoundLbl2" data-i18n="round.label" data-i18n-args='{"n":1}'></div>
       <div class="mp-chips" id="mpChips2"></div>
     </div>
-    <div id="botArena" class="arenaBot">
-      <aside class="col bot-col-left">
+    <div id="botArena" class="arenaBot" role="region" data-i18n-attr="aria-label:a11y.opponent">
+      <aside class="col bot-col-left" data-i18n-attr="aria-label:a11y.opponentHoldAndScore">
         <div class="panel">
-          <h3>Hold</h3>
-          <canvas id="botHold"></canvas>
+          <h3 aria-level="2" data-i18n="hud.hold"></h3>
+          <canvas
+            id="botHold"
+            role="img"
+            data-i18n-attr="aria-label:a11y.opponentHoldPiece"
+          ></canvas>
         </div>
         <div class="spacer"></div>
         <div class="actionWrap"><div class="action" id="botActionLine"></div></div>
         <div class="chips">
           <div class="chip" id="botComboChip"></div>
-          <div class="chip b2bChipX" id="botB2bChip">B2B</div>
+          <div class="chip b2bChipX" id="botB2bChip" data-i18n="hud.b2b"></div>
         </div>
         <div class="panel score-panel">
-          <h3 id="botScoreH3">Score</h3>
+          <h3 aria-level="2" id="botScoreH3" data-i18n="hud.score"></h3>
           <div class="score" id="botScore">0</div>
           <div class="duo" style="margin-top: calc(var(--u) * 0.36)">
             <div class="mini">
               <div class="v" id="botLevel">1</div>
-              <div class="k" id="bLvlK">LEVEL</div>
+              <div class="k" id="bLvlK" data-i18n="stat.level"></div>
             </div>
             <div class="mini">
               <div class="v" id="botLines">0</div>
-              <div class="k" id="bLnK">LINES</div>
+              <div class="k" id="bLnK" data-i18n="stat.lines"></div>
             </div>
           </div>
         </div>
@@ -244,50 +315,95 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <div class="trio">
             <div>
               <div class="v" id="botTime">0:00</div>
-              <div class="k">TIME</div>
+              <div class="k" data-i18n="stat.time"></div>
             </div>
             <div>
               <div class="v" id="botPieces">0</div>
-              <div class="k">PIECES</div>
+              <div class="k" data-i18n="stat.pieces"></div>
             </div>
             <div>
               <div class="v" id="botPps">0.00</div>
-              <div class="k">PPS</div>
+              <div class="k" data-i18n="stat.pps"></div>
             </div>
           </div>
         </div>
       </aside>
       <section class="stage bot-stage">
         <div id="botWrap">
-          <canvas id="botBoard"></canvas>
+          <canvas
+            id="botBoard"
+            role="img"
+            data-i18n-attr="aria-label:a11y.opponentPlayfield"
+          ></canvas>
           <div id="botBanner"></div>
           <div class="vgauge vgs" id="gB"><i class="gv-t"></i><i class="gv-p"></i></div>
         </div>
       </section>
-      <aside class="col bot-col-right">
+      <aside class="col bot-col-right" data-i18n-attr="aria-label:a11y.opponentNextPieces">
         <div class="panel next-panel">
-          <h3>Next</h3>
+          <h3 aria-level="2" data-i18n="hud.next"></h3>
           <div class="nextList">
-            <div class="nextItem"><canvas id="botNext0"></canvas></div>
-            <div class="nextItem"><canvas id="botNext1"></canvas></div>
-            <div class="nextItem"><canvas id="botNext2"></canvas></div>
-            <div class="nextItem"><canvas id="botNext3"></canvas></div>
-            <div class="nextItem"><canvas id="botNext4"></canvas></div>
+            <div class="nextItem">
+              <canvas
+                id="botNext0"
+                role="img"
+                data-i18n-attr="aria-label:a11y.opponentNextPiece"
+                data-i18n-args='{"n":1}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="botNext1"
+                role="img"
+                data-i18n-attr="aria-label:a11y.opponentNextPiece"
+                data-i18n-args='{"n":2}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="botNext2"
+                role="img"
+                data-i18n-attr="aria-label:a11y.opponentNextPiece"
+                data-i18n-args='{"n":3}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="botNext3"
+                role="img"
+                data-i18n-attr="aria-label:a11y.opponentNextPiece"
+                data-i18n-args='{"n":4}'
+              ></canvas>
+            </div>
+            <div class="nextItem">
+              <canvas
+                id="botNext4"
+                role="img"
+                data-i18n-attr="aria-label:a11y.opponentNextPiece"
+                data-i18n-args='{"n":5}'
+              ></canvas>
+            </div>
           </div>
         </div>
         <div class="panel ping-panel">
-          <h3>PING</h3>
+          <h3 aria-level="2" data-i18n="hud.ping"></h3>
           <div class="ping-val" id="st1Ping">--</div>
         </div>
         <div class="panel bot-level" id="st1LvlP" style="display: none">
-          <h3>CPU LEVEL</h3>
+          <h3 aria-level="2" data-i18n="hud.cpuLevel"></h3>
           <div class="blv-v" id="st1LvlV">1</div>
         </div>
       </aside>
     </div>
     <div id="restartHold"><i></i></div>
-    <div id="goText"><span></span></div>
-    <div class="overlay" id="ovStart">
+    <div id="goText" aria-hidden="true"><span></span></div>
+    <div
+      class="overlay"
+      id="ovStart"
+      role="dialog"
+      aria-modal="true"
+      data-i18n-attr="aria-label:a11y.menu"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen" data-screen="main">
@@ -298,7 +414,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
               <button class="mm-continue" id="continueBtn" style="display: none" type="button">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M7 4.5v15l13-7.5z" /></svg
-                >CONTINUE GAME
+                ><span data-i18n="menu.continueGame"></span>
               </button>
               <div class="mm-grid">
                 <button class="mm-card mm-single" data-nav="singleplayer" type="button">
@@ -313,7 +429,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     >
                       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                       <circle cx="12" cy="7" r="4" /></svg></span
-                  ><span class="mm-label">SINGLE <br class="mm-br" />PLAYER</span></button
+                  ><span class="mm-label" data-i18n="menu.singlePlayer"></span></button
                 ><button class="mm-card mm-multi" data-nav="multiplayer" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -328,7 +444,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <circle cx="9" cy="7" r="4" />
                       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                       <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg></span
-                  ><span class="mm-label">MULTI <br class="mm-br" />PLAYER</span>
+                  ><span class="mm-label" data-i18n="menu.multiPlayer"></span>
                 </button>
               </div>
               <div class="mm-grid mm-grid-sm">
@@ -345,7 +461,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"
                       /></svg></span
-                  ><span class="mm-label">OPTIONS</span></button
+                  ><span class="mm-label" data-i18n="menu.options"></span></button
                 ><button class="mm-card mm-mini mm-controls" data-nav="controls" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -360,7 +476,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"
                       /></svg></span
-                  ><span class="mm-label">CONTROLS</span></button
+                  ><span class="mm-label" data-i18n="menu.controls"></span></button
                 ><button class="mm-card mm-mini mm-scores" data-nav="scores" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -377,7 +493,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
                       <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
                       <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></svg></span
-                  ><span class="mm-label">SCORES</span></button
+                  ><span class="mm-label" data-i18n="menu.scores"></span></button
                 ><button class="mm-card mm-mini mm-replays" data-nav="replays" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -391,7 +507,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
                       <path d="M3 3v5h5" />
                       <path d="M12 7v5l4 2" /></svg></span
-                  ><span class="mm-label">REPLAYS</span>
+                  ><span class="mm-label" data-i18n="menu.replays"></span>
                 </button>
               </div>
               <button class="mm-install" id="installBtn" style="display: none" type="button">
@@ -407,7 +523,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                   <path d="M12 3v12" />
                   <path d="m6 11 6 6 6-6" />
                   <path d="M5 21h14" /></svg
-                >INSTALL APP
+                ><span data-i18n="menu.installApp"></span>
               </button>
             </div>
             <div class="mm-version" id="appVersion"></div>
@@ -425,18 +541,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovPause">
+    <div
+      class="overlay hidden"
+      id="ovPause"
+      role="dialog"
+      aria-modal="true"
+      data-i18n-attr="aria-label:a11y.paused"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active" data-screen="main">
             <div class="main-body">
               <div class="m-hero">
-                <div class="m-title" style="font-size: min(7vh, 11vw, 48px)">PAUSED</div>
+                <div
+                  class="m-title"
+                  style="font-size: min(7vh, 11vw, 48px)"
+                  data-i18n="pause.title"
+                ></div>
               </div>
               <button class="mm-continue" data-nav="resume" type="button">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M7 4.5v15l13-7.5z" /></svg
-                >RESUME</button
+                ><span data-i18n="pause.resume"></span></button
               ><button
                 class="mm-bar mm-bar-practice"
                 id="pausePracticeBtn"
@@ -455,7 +581,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     <circle cx="12" cy="12" r="9" />
                     <circle cx="12" cy="12" r="5" />
                     <circle cx="12" cy="12" r="1" /></svg></span
-                >PRACTICE SETTINGS</button
+                ><span data-i18n="menu.practiceSettings"></span></button
               ><button
                 class="mm-bar mm-bar-lobby"
                 id="pauseVsBtn"
@@ -476,7 +602,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     <circle cx="9" cy="7" r="4" />
                     <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                     <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg></span
-                ><span class="mm-bar-tx">VERSUS SETTINGS</span>
+                ><span class="mm-bar-tx" data-i18n="menu.backToLobby"></span>
               </button>
               <div class="mm-grid">
                 <button class="mm-card mm-restart" data-nav="restart" type="button">
@@ -491,7 +617,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     >
                       <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                       <path d="M21 3v5h-5" /></svg></span
-                  ><span class="mm-label">RESTART</span></button
+                  ><span class="mm-label" data-i18n="pause.restart"></span></button
                 ><button class="mm-card mm-home" data-nav="menu" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -504,7 +630,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     >
                       <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                       <path d="M9 22V12h6v10" /></svg></span
-                  ><span class="mm-label">MAIN MENU</span>
+                  ><span class="mm-label" data-i18n="menu.mainMenu"></span>
                 </button>
               </div>
               <div class="mm-grid mm-grid-md">
@@ -521,7 +647,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"
                       /></svg></span
-                  ><span class="mm-label">OPTIONS</span></button
+                  ><span class="mm-label" data-i18n="menu.options"></span></button
                 ><button class="mm-card mm-mini mm-controls" data-nav="controls" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -536,7 +662,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"
                       /></svg></span
-                  ><span class="mm-label">CONTROLS</span></button
+                  ><span class="mm-label" data-i18n="menu.controls"></span></button
                 ><button class="mm-card mm-mini mm-scores" data-nav="scores" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -553,7 +679,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
                       <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
                       <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></svg></span
-                  ><span class="mm-label">SCORES</span>
+                  ><span class="mm-label" data-i18n="menu.scores"></span>
                 </button>
               </div>
             </div>
@@ -567,15 +693,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovOnlinePause">
+    <div
+      class="overlay hidden"
+      id="ovOnlinePause"
+      role="dialog"
+      aria-modal="true"
+      data-i18n-attr="aria-label:a11y.onlineMenu"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active" data-screen="main">
             <div class="main-body">
               <div class="m-hero">
-                <div class="m-title" style="font-size: min(7vh, 11vw, 48px); color: var(--gold)">
-                  GAME IN PROGRESS
-                </div>
+                <div
+                  class="m-title"
+                  style="font-size: min(7vh, 11vw, 48px); color: var(--gold)"
+                  data-i18n="onlinePause.title"
+                ></div>
                 <div
                   class="dev-note warn"
                   style="
@@ -586,14 +720,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     padding: 0 8px;
                     max-width: 90vw;
                   "
-                >
-                  The game is NOT paused and still playing!
-                </div>
+                  data-i18n="onlinePause.warning"
+                ></div>
               </div>
               <button class="mm-continue" id="onlinePauseResumeBtn" type="button">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M7 4.5v15l13-7.5z" /></svg
-                >BACK TO GAME
+                ><span data-i18n="onlinePause.back"></span>
               </button>
               <div class="mm-grid op-row">
                 <button class="mm-card mm-mini mm-options" data-nav="options" type="button">
@@ -611,7 +744,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M4 18h7" />
                       <circle cx="18" cy="12" r="2" />
                       <circle cx="14" cy="18" r="2" /></svg></span
-                  ><span class="mm-label">OPTIONS</span></button
+                  ><span class="mm-label" data-i18n="menu.options"></span></button
                 ><button class="mm-card mm-mini mm-controls" data-nav="controls" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -627,7 +760,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M5 12h4" />
                       <path d="M15 10h.01" />
                       <path d="M18 13h.01" /></svg></span
-                  ><span class="mm-label">CONTROLS</span></button
+                  ><span class="mm-label" data-i18n="menu.controls"></span></button
                 ><button
                   class="mm-card mm-mini mm-vsset"
                   id="onlinePauseLobbyBtn"
@@ -647,7 +780,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <circle cx="9" cy="7" r="4" />
                       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                       <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg></span
-                  ><span class="mm-label">BACK TO LOBBY</span></button
+                  ><span class="mm-label" data-i18n="menu.backToLobby"></span></button
                 ><button class="mm-card mm-mini mm-home" id="onlinePauseLeaveBtn" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -661,7 +794,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
                       <path d="M10 17l-5-5 5-5" />
                       <path d="M5 12h12" /></svg></span
-                  ><span class="mm-label">LEAVE MATCH</span>
+                  ><span class="mm-label" data-i18n="onlinePause.leave"></span>
                 </button>
               </div>
             </div>
@@ -671,7 +804,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovOver">
+    <div
+      class="overlay hidden"
+      id="ovOver"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="overTitle"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active" data-screen="main">
@@ -688,9 +827,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     text-shadow: 0 0 30px rgba(245, 84, 107, 0.4);
                     font-size: min(7vh, 11vw, 48px);
                   "
-                >
-                  GAME OVER
-                </div>
+                  data-i18n="over.title"
+                ></div>
               </div>
               <div class="final-score" id="finalScore">0</div>
               <div class="m-best" id="bestLine">BEST 0</div>
@@ -698,27 +836,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
               <div class="gstats">
                 <div class="gs">
                   <div class="v" id="fLevel">1</div>
-                  <div class="k" id="fLevelK">LEVEL</div>
+                  <div class="k" id="fLevelK" data-i18n="stat.level"></div>
                 </div>
                 <div class="gs">
                   <div class="v" id="fLines">0</div>
-                  <div class="k" id="fLinesK">LINES</div>
+                  <div class="k" id="fLinesK" data-i18n="stat.lines"></div>
                 </div>
                 <div class="gs">
                   <div class="v" id="fCombo">0</div>
-                  <div class="k" id="fComboK">MAX COMBO</div>
+                  <div class="k" id="fComboK" data-i18n="stat.maxCombo"></div>
                 </div>
                 <div class="gs">
                   <div class="v" id="fTime">0:00</div>
-                  <div class="k" id="fTimeK">TIME</div>
+                  <div class="k" id="fTimeK" data-i18n="stat.time"></div>
                 </div>
                 <div class="gs">
                   <div class="v" id="fPieces">0</div>
-                  <div class="k" id="fPiecesK">PIECES</div>
+                  <div class="k" id="fPiecesK" data-i18n="stat.pieces"></div>
                 </div>
                 <div class="gs">
                   <div class="v" id="fPps">0</div>
-                  <div class="k" id="fPpsK">PPS</div>
+                  <div class="k" id="fPpsK" data-i18n="stat.pps"></div>
                 </div>
                 <div class="gs" id="gsX1" style="display: none">
                   <div class="v" id="fX1">0</div>
@@ -746,7 +884,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     >
                       <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                       <path d="M21 3v5h-5" /></svg></span
-                  ><span class="mm-label">PLAY AGAIN</span></button
+                  ><span class="mm-label" data-i18n="over.playAgain"></span></button
                 ><button class="mm-card mm-mini mm-home" data-nav="menu" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -759,7 +897,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     >
                       <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                       <path d="M9 22V12h6v10" /></svg></span
-                  ><span class="mm-label">MAIN MENU</span></button
+                  ><span class="mm-label" data-i18n="menu.mainMenu"></span></button
                 ><button
                   class="mm-card mm-mini mm-replays"
                   id="saveReplayBtn"
@@ -778,7 +916,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M12 3v10" />
                       <path d="m8 9 4 4 4-4" />
                       <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg></span
-                  ><span class="mm-label">SAVE REPLAY</span></button
+                  ><span class="mm-label" data-i18n="over.saveReplay"></span></button
                 ><button
                   class="mm-card mm-mini mm-practice"
                   id="overPracticeBtn"
@@ -797,7 +935,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <circle cx="12" cy="12" r="9" />
                       <circle cx="12" cy="12" r="5" />
                       <circle cx="12" cy="12" r="1" /></svg></span
-                  ><span class="mm-label">PRACTICE SETTINGS</span></button
+                  ><span class="mm-label" data-i18n="menu.practiceSettings"></span></button
                 ><button
                   class="mm-card mm-mini mm-vsset"
                   id="overVsBtn"
@@ -818,7 +956,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <circle cx="9" cy="7" r="4" />
                       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                       <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg></span
-                  ><span class="mm-label">VERSUS SETTINGS</span>
+                  ><span class="mm-label" data-i18n="menu.backToLobby"></span>
                 </button>
               </div>
               <div class="mm-grid mm-grid-md">
@@ -835,7 +973,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"
                       /></svg></span
-                  ><span class="mm-label">OPTIONS</span></button
+                  ><span class="mm-label" data-i18n="menu.options"></span></button
                 ><button class="mm-card mm-mini mm-controls" data-nav="controls" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -850,7 +988,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path
                         d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"
                       /></svg></span
-                  ><span class="mm-label">CONTROLS</span></button
+                  ><span class="mm-label" data-i18n="menu.controls"></span></button
                 ><button class="mm-card mm-mini mm-scores" data-nav="scores" type="button">
                   <span class="mm-icon"
                     ><svg
@@ -867,7 +1005,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                       <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
                       <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
                       <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></svg></span
-                  ><span class="mm-label">SCORES</span>
+                  ><span class="mm-label" data-i18n="menu.scores"></span>
                 </button>
               </div>
             </div>
@@ -881,7 +1019,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="cf-modal" id="cfModal" hidden>
+    <div
+      class="cf-modal"
+      id="cfModal"
+      hidden
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="cfText"
+    >
       <div class="cf-box">
         <div class="cf-text" id="cfText"></div>
         <div class="cf-actions">
@@ -892,62 +1037,90 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="cf-modal" id="pieceModal" hidden>
+    <div
+      class="cf-modal"
+      id="pieceModal"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pieceTitle"
+    >
       <div class="cf-box">
-        <div class="cf-text">SELECT PIECE</div>
+        <div class="cf-text" id="pieceTitle" data-i18n="piece.title"></div>
         <div class="piece-grid" id="pieceGrid"></div>
         <div class="cf-actions">
-          <button class="cf-btn piece-cancel" type="button">CANCEL</button>
+          <button class="cf-btn piece-cancel" type="button" data-i18n="common.cancel"></button>
         </div>
       </div>
     </div>
-    <div class="ipop-wrap hidden" id="installPop">
+    <div
+      class="ipop-wrap hidden"
+      id="installPop"
+      inert
+      role="dialog"
+      aria-labelledby="ipopTitle"
+      aria-describedby="ipopSub"
+    >
       <div class="ipop">
         <div class="ipop-icon"></div>
-        <div class="ipop-title">INSTALL TETRI<span class="zz">ZZ</span></div>
-        <div class="ipop-sub" id="ipopSub">
-          Install the app for full screen, offline play and its own home-screen icon.
-        </div>
+        <div class="ipop-title" id="ipopTitle" data-i18n="install.title"></div>
+        <div class="ipop-sub" id="ipopSub" data-i18n="install.subtitle"></div>
         <div class="ipop-steps" id="ipopSteps"></div>
         <div class="ipop-actions">
-          <button class="ipop-btn primary" id="ipopInstall" type="button">INSTALL APP</button>
+          <button
+            class="ipop-btn primary"
+            id="ipopInstall"
+            type="button"
+            data-i18n="install.button"
+          ></button>
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovCapture" inert>
+    <div
+      class="overlay hidden"
+      id="ovCapture"
+      inert
+      role="dialog"
+      aria-modal="true"
+      data-i18n-attr="aria-label:library.title"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active">
             <div class="sticky-bar">
-              <button class="back-btn" id="capBackBtn" type="button">‹ BACK</button
-              ><span class="bar-title">Board Library</span>
+              <button
+                class="back-btn"
+                id="capBackBtn"
+                type="button"
+                data-i18n="common.back"
+              ></button
+              ><span class="bar-title" data-i18n="library.title"></span>
             </div>
             <div class="screen-body">
               <div class="settings">
-                <div class="grp-title">Image Source</div>
+                <div class="grp-title" data-i18n="library.imageSource"></div>
                 <div class="start-wrap" style="display: flex; gap: 8px; flex-wrap: wrap">
                   <button
                     class="menu-btn primary"
                     id="capFileBtn"
                     type="button"
                     style="flex: 1; min-width: 140px"
-                  >
-                    FROM FILE</button
+                    data-i18n="library.fromFile"
+                  ></button
                   ><button
                     class="menu-btn primary cap-desktop"
                     id="capScreenBtn"
                     type="button"
                     style="flex: 1; min-width: 140px"
-                  >
-                    CAPTURE SCREEN</button
+                    data-i18n="library.captureScreen"
+                  ></button
                   ><button
                     class="menu-btn primary cap-mobile"
                     id="capCamBtn"
                     type="button"
                     style="flex: 1; min-width: 140px"
-                  >
-                    USE CAMERA
-                  </button>
+                    data-i18n="library.useCamera"
+                  ></button>
                 </div>
                 <input type="file" id="capFileInput" accept="image/*" style="display: none" /><input
                   type="file"
@@ -957,21 +1130,45 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                   style="display: none"
                 />
                 <div id="capWork" style="display: none">
-                  <div id="capStage"><canvas id="capCanvas"></canvas></div>
+                  <div id="capStage">
+                    <canvas
+                      id="capCanvas"
+                      role="img"
+                      data-i18n-attr="aria-label:a11y.imageSource"
+                    ></canvas>
+                  </div>
                   <video id="capVideo" playsinline muted style="display: none"></video>
                   <div id="capLiveUI" class="start-wrap" style="display: none; gap: 8px">
-                    <button class="menu-btn primary" id="capSnapBtn" type="button" style="flex: 1">
-                      CAPTURE FRAME</button
-                    ><button class="menu-btn" id="capCancelLiveBtn" type="button" style="flex: 1">
-                      CANCEL
-                    </button>
+                    <button
+                      class="menu-btn primary"
+                      id="capSnapBtn"
+                      type="button"
+                      style="flex: 1"
+                      data-i18n="library.captureFrame"
+                    ></button
+                    ><button
+                      class="menu-btn"
+                      id="capCancelLiveBtn"
+                      type="button"
+                      style="flex: 1"
+                      data-i18n="common.cancel"
+                    ></button>
                   </div>
                   <div id="capSelectUI" class="start-wrap" style="display: none; gap: 8px">
-                    <button class="menu-btn primary" id="capApplyBtn" type="button" style="flex: 1">
-                      READ BOARD</button
-                    ><button class="menu-btn" id="capRetakeBtn" type="button" style="flex: 1">
-                      RETAKE
-                    </button>
+                    <button
+                      class="menu-btn primary"
+                      id="capApplyBtn"
+                      type="button"
+                      style="flex: 1"
+                      data-i18n="library.readBoard"
+                    ></button
+                    ><button
+                      class="menu-btn"
+                      id="capRetakeBtn"
+                      type="button"
+                      style="flex: 1"
+                      data-i18n="library.retake"
+                    ></button>
                   </div>
                 </div>
                 <div class="dev-note warn" id="capNote"></div>
@@ -980,64 +1177,102 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                   <div style="display: flex; justify-content: center">
                     <canvas
                       id="capPrev"
+                      role="img"
                       style="
                         border: 1px solid var(--line-strong);
                         border-radius: 8px;
                         background: #05070c;
                         max-width: 100%;
                       "
+                      data-i18n-attr="aria-label:a11y.detectedBoard"
                     ></canvas>
                   </div>
                   <div class="bv-toolbar" id="capPrevTools">
-                    <button class="bv-btn" id="capTUndo" type="button" disabled>UNDO</button
-                    ><button class="bv-btn" id="capTRedo" type="button" disabled>REDO</button
-                    ><button class="bv-btn active" id="capTPaint" type="button">PAINT</button
-                    ><button class="bv-btn" id="capTErase" type="button">ERASE</button
-                    ><button class="bv-btn" id="capTMirror" type="button">MIRROR</button>
+                    <button
+                      class="bv-btn"
+                      id="capTUndo"
+                      type="button"
+                      disabled
+                      data-i18n="edit.undo"
+                    ></button
+                    ><button
+                      class="bv-btn"
+                      id="capTRedo"
+                      type="button"
+                      disabled
+                      data-i18n="edit.redo"
+                    ></button
+                    ><button
+                      class="bv-btn active"
+                      id="capTPaint"
+                      type="button"
+                      data-i18n="edit.paint"
+                    ></button
+                    ><button
+                      class="bv-btn"
+                      id="capTErase"
+                      type="button"
+                      data-i18n="edit.erase"
+                    ></button
+                    ><button
+                      class="bv-btn"
+                      id="capTMirror"
+                      type="button"
+                      data-i18n="edit.mirror"
+                    ></button>
                   </div>
                   <div class="cap-adj">
                     <div class="cap-adj-row">
-                      <span class="lb">COLUMNS</span
+                      <span class="lb" data-i18n="library.columns"></span
                       ><button class="cap-st" id="capPcM" type="button">−</button
                       ><span class="cap-v" id="capPcV">10</span
                       ><button class="cap-st" id="capPcP" type="button">+</button>
                     </div>
                     <div class="cap-adj-row">
-                      <span class="lb">ROWS</span
+                      <span class="lb" data-i18n="library.rows"></span
                       ><button class="cap-st" id="capPrM" type="button">−</button
                       ><span class="cap-v" id="capPrV">20</span
                       ><button class="cap-st" id="capPrP" type="button">+</button>
                     </div>
                     <div class="cap-adj-row">
-                      <span class="lb">MOVE</span
+                      <span class="lb" data-i18n="library.move"></span
                       ><button class="cap-st" id="capPsL" type="button">◀</button
                       ><button
                         class="cap-st"
                         id="capPAuto"
                         type="button"
                         style="width: auto; padding: 0 14px; font-size: 11px; letter-spacing: 0.1em"
-                      >
-                        AUTO</button
+                        data-i18n="library.auto"
+                      ></button
                       ><button class="cap-st" id="capPsR" type="button">▶</button>
                     </div>
                   </div>
                   <div id="capPrevQ"></div>
                   <div class="start-wrap lib-row">
-                    <button class="menu-btn primary" id="capPrevSave" type="button">
-                      <span class="w">SAVE</span> <span class="w">BOARD</span></button
-                    ><button class="menu-btn" id="capPrevBack" type="button">CANCEL</button>
+                    <button
+                      class="menu-btn primary"
+                      id="capPrevSave"
+                      type="button"
+                      data-i18n-words="edit.saveBoard"
+                    ></button
+                    ><button
+                      class="menu-btn"
+                      id="capPrevBack"
+                      type="button"
+                      data-i18n="common.cancel"
+                    ></button>
                   </div>
                 </div>
-                <div class="grp-title">New Board</div>
+                <div class="grp-title" data-i18n="library.newBoard"></div>
                 <div class="step nb-step">
-                  <span class="lb">SIZE</span
+                  <span class="lb" data-i18n="library.size"></span
                   ><span class="ctl nb-row"
                     ><span class="nb-grp"
                       ><button
                         class="cap-st"
                         data-nbstep="W:-1"
                         type="button"
-                        aria-label="Decrease width"
+                        data-i18n-attr="aria-label:a11y.decreaseWidth"
                       >
                         −</button
                       ><input
@@ -1048,22 +1283,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         min="4"
                         max="20"
                         value="10"
-                        aria-label="Board width"
+                        data-i18n-attr="aria-label:a11y.boardWidth"
                       /><button
                         class="cap-st"
                         data-nbstep="W:1"
                         type="button"
-                        aria-label="Increase width"
+                        data-i18n-attr="aria-label:a11y.increaseWidth"
                       >
                         +
                       </button></span
-                    ><span class="nb-cap">WIDTH</span><span class="nb-x">×</span
+                    ><span class="nb-cap" data-i18n="library.width"></span
+                    ><span class="nb-x">×</span
                     ><span class="nb-grp"
                       ><button
                         class="cap-st"
                         data-nbstep="H:-1"
                         type="button"
-                        aria-label="Decrease height"
+                        data-i18n-attr="aria-label:a11y.decreaseHeight"
                       >
                         −</button
                       ><input
@@ -1074,78 +1310,108 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         min="4"
                         max="40"
                         value="20"
-                        aria-label="Board height"
+                        data-i18n-attr="aria-label:a11y.boardHeight"
                       /><button
                         class="cap-st"
                         data-nbstep="H:1"
                         type="button"
-                        aria-label="Increase height"
+                        data-i18n-attr="aria-label:a11y.increaseHeight"
                       >
                         +
                       </button></span
-                    ><span class="nb-cap">HEIGHT</span></span
-                  >
+                    ><span class="nb-cap" data-i18n="library.height"></span
+                  ></span>
                 </div>
                 <div class="step nb-step">
-                  <span class="lb">TEMPLATE</span
+                  <span class="lb" data-i18n="library.template"></span
                   ><span class="ctl nb-row"
                     ><button class="nb-t" id="nbStd" type="button">10×20</button
-                    ><span class="nb-cap">STANDARD</span><span class="nb-x"></span
+                    ><span class="nb-cap" data-i18n="library.templateStandard"></span
+                    ><span class="nb-x"></span
                     ><button class="nb-t" id="nbWide" type="button">4×26</button
-                    ><span class="nb-cap">4 WIDE</span></span
-                  >
+                    ><span class="nb-cap" data-i18n="library.template4Wide"></span
+                  ></span>
                 </div>
                 <div class="start-wrap" style="margin-top: 14px">
-                  <button class="menu-btn primary" id="nbCreate" type="button">
-                    CREATE EMPTY BOARD
-                  </button>
+                  <button
+                    class="menu-btn primary"
+                    id="nbCreate"
+                    type="button"
+                    data-i18n="library.createEmpty"
+                  ></button>
                 </div>
-                <div class="grp-title">Board Codes (Fumen)</div>
-                <div class="dev-note">
-                  IMPORT adds the code as a new saved board (queue/hold are read from a fumen quiz
-                  comment, #Q=). EXPORT gives the code of the board you have selected in the list
-                  above.
-                </div>
+                <div class="grp-title" data-i18n="library.fumenTitle"></div>
+                <div class="dev-note" data-i18n="library.fumenNote"></div>
                 <div class="step">
-                  <span class="lb" title="Paste a fumen code (v115@…) or a fumen link."
-                    >FUMEN CODE</span
+                  <span
+                    class="lb"
+                    data-i18n-attr="title:library.fumenHint"
+                    data-i18n="library.fumenCode"
+                  ></span
                   ><span class="ctl"
                     ><input
                       type="text"
                       id="fumenInput"
                       class="tp-name"
                       style="width: min(56vw, 340px); text-transform: none"
-                      placeholder="v115@…"
                       maxlength="6000"
                       autocomplete="off"
+                      data-i18n-attr="placeholder:library.fumenPlaceholder"
                   /></span>
                 </div>
                 <div class="start-wrap lib-row">
-                  <button class="menu-btn primary" id="fumenImportBtn" type="button">
-                    <span class="w">IMPORT</span> <span class="w">FUMEN</span></button
-                  ><button class="menu-btn primary" id="fumenExportBtn" type="button">
-                    <span class="w">EXPORT</span> <span class="w">SELECTED</span>
-                  </button>
+                  <button
+                    class="menu-btn primary"
+                    id="fumenImportBtn"
+                    type="button"
+                    data-i18n-words="library.importFumen"
+                  ></button
+                  ><button
+                    class="menu-btn primary"
+                    id="fumenExportBtn"
+                    type="button"
+                    data-i18n-words="library.exportSelected"
+                  ></button>
                 </div>
                 <div class="dev-note warn" data-editnote></div>
-                <div class="grp-title">Saved Boards</div>
-                <div class="dev-note" style="margin: 0 0 calc(12 * var(--k))">
-                  Tap a board to select it and practice from it, or press SELECT NONE to start with
-                  an empty board.
-                </div>
+                <div class="grp-title" data-i18n="library.saved"></div>
+                <div
+                  class="dev-note"
+                  style="margin: 0 0 calc(12 * var(--k))"
+                  data-i18n="library.savedNote"
+                ></div>
                 <div class="start-wrap lib-actions">
-                  <button class="menu-btn" id="capPresetsBtn" type="button">LOAD PRESETS</button
-                  ><button class="menu-btn" id="capImportFileBtn" type="button">IMPORT FILE</button
-                  ><button class="menu-btn" id="capExportFileBtn" type="button">EXPORT FILE</button
-                  ><button class="menu-btn" id="capSelNoneBtn" type="button">SELECT NONE</button
+                  <button
+                    class="menu-btn"
+                    id="capPresetsBtn"
+                    type="button"
+                    data-i18n="library.addPresets"
+                  ></button
+                  ><button
+                    class="menu-btn"
+                    id="capImportFileBtn"
+                    type="button"
+                    data-i18n="library.importFile"
+                  ></button
+                  ><button
+                    class="menu-btn"
+                    id="capExportFileBtn"
+                    type="button"
+                    data-i18n="library.exportFile"
+                  ></button
+                  ><button
+                    class="menu-btn"
+                    id="capSelNoneBtn"
+                    type="button"
+                    data-i18n="library.selectNone"
+                  ></button
                   ><button
                     class="menu-btn"
                     id="capRemoveAllBtn"
                     type="button"
                     style="color: #f5546b; border-color: rgba(245, 84, 107, 0.4)"
-                  >
-                    REMOVE ALL
-                  </button>
+                    data-i18n="library.removeAll"
+                  ></button>
                 </div>
                 <div
                   id="capBoardList"
@@ -1165,16 +1431,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovBoardView" inert>
+    <div
+      class="overlay hidden"
+      id="ovBoardView"
+      inert
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bvTitle"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active">
             <div class="sticky-bar">
-              <button class="back-btn" id="bvBackBtn" type="button">‹ BACK</button
-              ><span class="bar-title" id="bvTitle">BOARD</span
+              <button class="back-btn" id="bvBackBtn" type="button" data-i18n="common.back"></button
+              ><span class="bar-title" id="bvTitle" data-i18n="view.title"></span
               ><span class="bar-right"
-                ><button class="save-btn" id="bvSaveBtn" type="button">SAVE</button></span
-              >
+                ><button
+                  class="save-btn"
+                  id="bvSaveBtn"
+                  type="button"
+                  data-i18n="view.save"
+                ></button
+              ></span>
             </div>
             <div class="screen-body" style="align-items: center; gap: 10px">
               <input
@@ -1182,78 +1460,117 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 id="bvName"
                 class="tp-name"
                 maxlength="18"
-                placeholder="BOARD NAME"
                 autocomplete="off"
                 style="width: calc(300 * var(--k)); text-align: center"
+                data-i18n-attr="placeholder:library.boardNamePlaceholder"
               />
               <div class="bv-toolbar">
-                <button class="bv-btn" id="bvUndoBtn" type="button">UNDO</button
-                ><button class="bv-btn" id="bvRedoBtn" type="button">REDO</button
-                ><button class="bv-btn active" id="bvPaintBtn" type="button">PAINT</button
-                ><button class="bv-btn" id="bvEraseBtn" type="button">ERASE</button
-                ><button class="bv-btn" id="bvMirrorBtn" type="button">MIRROR</button>
+                <button class="bv-btn" id="bvUndoBtn" type="button" data-i18n="edit.undo"></button
+                ><button class="bv-btn" id="bvRedoBtn" type="button" data-i18n="edit.redo"></button
+                ><button
+                  class="bv-btn active"
+                  id="bvPaintBtn"
+                  type="button"
+                  data-i18n="edit.paint"
+                ></button
+                ><button
+                  class="bv-btn"
+                  id="bvEraseBtn"
+                  type="button"
+                  data-i18n="edit.erase"
+                ></button
+                ><button
+                  class="bv-btn"
+                  id="bvMirrorBtn"
+                  type="button"
+                  data-i18n="edit.mirror"
+                ></button>
               </div>
               <div class="dev-note">
-                LEFT-CLICK / DRAG = PAINT · RIGHT-CLICK = ERASE ·
-                <span id="bvSize">BOARD SIZE</span>
+                <span data-i18n="view.mouseHint"></span>
+                <span id="bvSize" data-i18n="view.boardSize"></span>
               </div>
               <canvas
                 id="bvCanvas"
+                role="img"
                 style="
                   touch-action: none;
                   border: 1px solid var(--line-strong);
                   border-radius: 8px;
                   background: #05070c;
                 "
+                data-i18n-attr="aria-label:a11y.boardEditor"
               ></canvas
               ><span id="bvqMark"></span>
               <div class="bvq" id="bvq">
-                <div class="bvq-t">QUEUE &amp; HOLD · SAVED WITH THIS BOARD</div>
+                <div class="bvq-t" data-i18n="view.queueTitle"></div>
                 <div class="bvq-line">
-                  <span class="bvq-lb">HOLD</span>
+                  <span class="bvq-lb" data-i18n="queue.hold"></span>
                   <div class="bvq-chips" id="bvqHold"></div>
                 </div>
                 <div class="bvq-line">
-                  <span class="bvq-lb">LEFTOVER</span>
+                  <span class="bvq-lb" data-i18n="queue.leftover"></span>
                   <div class="bvq-chips" id="bvqNext"></div>
                 </div>
                 <div class="bvq-line">
-                  <span class="bvq-lb">THEN</span>
+                  <span class="bvq-lb" data-i18n="queue.then"></span>
                   <div class="bvq-chips" id="bvqThen"></div>
                 </div>
                 <div class="bvq-line">
-                  <span class="bvq-lb">ADD</span>
+                  <span class="bvq-lb" data-i18n="queue.add"></span>
                   <div class="bvq-chips" id="bvqPal"></div>
                 </div>
                 <div class="bvq-line">
-                  <span class="bvq-lb">TO</span>
+                  <span class="bvq-lb" data-i18n="queue.to"></span>
                   <div class="bvq-chips">
-                    <button class="bv-btn active" id="bvqTgtQ" data-bvtgt="q" type="button">
-                      THEN</button
-                    ><button class="bv-btn" id="bvqTgtR" data-bvtgt="rem" type="button">
-                      LEFTOVER</button
-                    ><button class="bv-btn" data-bvclr="1" type="button">CLEAR ALL</button>
+                    <button
+                      class="bv-btn active"
+                      id="bvqTgtQ"
+                      data-bvtgt="q"
+                      type="button"
+                      data-i18n="queue.targetThen"
+                    ></button
+                    ><button
+                      class="bv-btn"
+                      id="bvqTgtR"
+                      data-bvtgt="rem"
+                      type="button"
+                      data-i18n="queue.targetLeftover"
+                    ></button
+                    ><button
+                      class="bv-btn"
+                      data-bvclr="1"
+                      type="button"
+                      data-i18n="queue.clearAll"
+                    ></button>
                   </div>
                 </div>
-                <div class="dev-note">
-                  LEFTOVER = what is left of the bag your setup was built from — given first, in
-                  random order · THEN = exact pieces after that, in the order shown (the first one
-                  is your current piece if LEFTOVER is empty) · after that, fresh random bags. Tap a
-                  piece to remove it.
-                </div>
+                <div class="dev-note" data-i18n="view.queueNote"></div>
               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-    <div class="overlay hidden" id="ovSnap" inert>
+    <div
+      class="overlay hidden"
+      id="ovSnap"
+      inert
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="snapTitle"
+    >
       <div class="menu-full">
         <div class="menu-scroll">
           <div class="menu-screen active">
             <div class="sticky-bar">
-              <button class="back-btn" id="snapBackBtn" type="button">‹ BACK</button
-              ><span class="bar-title" id="snapTitle">Practice position</span>
+              <button
+                class="back-btn"
+                id="snapBackBtn"
+                type="button"
+                data-i18n="common.back"
+              ></button
+              ><span class="bar-title" id="snapTitle" data-i18n="snapshot.title"></span>
             </div>
             <div class="screen-body"><div class="settings" id="snapBody"></div></div>
           </div>
@@ -1267,7 +1584,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           id="replayPlayPause"
           class="replay-pp"
           type="button"
-          aria-label="Play / Pause"
+          data-i18n-attr="aria-label:a11y.playPause"
         ></button>
         <div class="replay-speeds">
           <button class="replay-speed" data-speed="0.1">0.1×</button>
@@ -1281,25 +1598,34 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           id="replayRoundSel"
           class="replay-roundsel"
           style="display: none"
-          aria-label="Round"
+          data-i18n-attr="aria-label:a11y.round"
         ></select>
         <button
           id="rpToPracticeBtn"
           class="rp-btn"
           type="button"
-          title="Practice from this exact moment (pauses the replay)"
-        >
-          PRACTICE
-        </button>
+          data-i18n-attr="title:replay.practiceHint"
+          data-i18n="replay.practice"
+        ></button>
         <div class="replay-seekrow">
-          <input type="range" id="replaySeek" class="replay-seek" min="0" max="1000" value="0" />
+          <input
+            type="range"
+            id="replaySeek"
+            class="replay-seek"
+            min="0"
+            max="1000"
+            value="0"
+            data-i18n-attr="aria-label:a11y.replayPosition"
+          />
           <span id="replayTime" class="replay-time">0:00 / 0:00</span>
         </div>
       </div>
     </div>
-    <div id="dropZone" class="drop-zone"><div class="drop-zone-inner">DROP REPLAY FILE</div></div>
+    <div id="dropZone" class="drop-zone" aria-hidden="true">
+      <div class="drop-zone-inner" data-i18n="replay.dropFile"></div>
+    </div>
     <div id="touch">
-      <button class="tbtn" data-a="hold">HOLD</button>
+      <button class="tbtn" data-a="hold" data-i18n="touch.hold"></button>
       <button class="tbtn" data-a="ccw">
         <svg
           viewBox="0 0 24 24"
@@ -1328,7 +1654,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         </svg>
       </button>
       <button class="tbtn" data-a="r180">180°</button>
-      <button class="tbtn" data-a="soft">SOFT</button>
+      <button class="tbtn" data-a="soft" data-i18n="touch.softDrop"></button>
       <button class="tbtn" data-a="left">
         <svg
           viewBox="0 0 24 24"
@@ -1353,7 +1679,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <path d="M9 5l7 7-7 7" />
         </svg>
       </button>
-      <button class="tbtn" data-a="hard">DROP</button>
+      <button class="tbtn" data-a="hard" data-i18n="touch.hardDrop"></button>
     </div>
     <div id="touch2"></div>
     <script type="module" src="./src/main.ts"></script>

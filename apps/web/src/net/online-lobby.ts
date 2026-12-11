@@ -22,7 +22,8 @@ import {
 import { $, applyGeometry, layout, layoutSoon } from "../ui/layout";
 import { spawnXFor } from "../render/render";
 import { hideAllOverlays, quitToMenu, showScreen, syncPad } from "../game/game";
-import { askConfirm, showEditNote, showGameAlert } from "../ui/settings";
+import { showEditNote } from "../ui/settings";
+import { askConfirm, showGameAlert } from "../ui/confirm";
 import { rndHole } from "../ui/screens";
 import { PLAYER_COLORS } from "../ui/brand";
 import {
@@ -62,6 +63,29 @@ import { MQ, loadScriptWithSri, mqTopicBase, relayPushRoster } from "./relay";
 import { hostProgressDecision, markOnlineLeft, onlineSyncState } from "./online-sync";
 import { attemptRejoin } from "../replay/replay";
 import { netConfig, networkConfigReady } from "./net-config";
+import { loadMqtt, loadSupabase, type VendorDeps } from "./vendor-libs";
+import { currentLocale, tPlain } from "../i18n";
+import { pingText } from "../ui/format-text";
+import {
+  allReadyHtml,
+  changePasswordPromptHtml,
+  couldNotJoinHtml,
+  defaultPlayerName,
+  joinPasswordPromptHtml,
+  matchInProgressHtml,
+  needTwoHtml,
+  nowHostText,
+  playerRowLabels,
+  playersHeadingHtml,
+  reconnectCouldNotReachHtml,
+  reconnectNotFoundHtml,
+  reconnectProtectedHtml,
+  reconnectRoomPrefixHtml,
+  reconnectSubHtml,
+  spectatorsHeadingHtml,
+  versionMismatchHtml,
+  wrongPasswordForHtml,
+} from "./online-labels";
 
 export const onlineLobbyState = {
   _lastRoomAction: 0,
@@ -71,23 +95,27 @@ export const onlineLobbyState = {
   _userActT: undefined,
 };
 
-async function ensureSupabaseLoaded() {
-  if (window.supabase) return;
-  try {
-    await loadScriptWithSri(netConfig.current.scripts.supabase, null, null);
-  } catch (_) {
-    log.debug("net/online-lobby.ensureSupabaseLoaded", _);
-  }
-}
+/**
+ * The two browser libraries come from the bundle in the multi-file site and from the CDN in the
+ * single file. The `__BUNDLED_LIBS__` ternaries are folded at build time, so the single file does
+ * not contain either library.
+ */
+const vendorDeps = (): VendorDeps => ({
+  bundled: __BUNDLED_LIBS__,
+  win: window,
+  scripts: () => netConfig.current.scripts,
+  loadScript: (src) => loadScriptWithSri(src, null, null),
+  importMqtt: __BUNDLED_LIBS__
+    ? () => import("mqtt")
+    : () => Promise.reject(new Error("not bundled")),
+  importSupabase: __BUNDLED_LIBS__
+    ? () => import("@supabase/supabase-js")
+    : () => Promise.reject(new Error("not bundled")),
+});
 
-export async function ensureMqttLoaded() {
-  if (window.mqtt) return;
-  try {
-    await loadScriptWithSri(netConfig.current.scripts.mqtt, null, null);
-  } catch (_) {
-    log.debug("net/online-lobby.ensureMqttLoaded", _);
-  }
-}
+const ensureSupabaseLoaded = () => loadSupabase(vendorDeps());
+
+export const ensureMqttLoaded = () => loadMqtt(vendorDeps());
 
 export async function initSupabase() {
   if (onlineSessionState.sb) return;
@@ -106,7 +134,7 @@ export async function initSupabase() {
 const olName = () => {
   const el = document.getElementById("onlineUsername");
   const v = el && el.value.trim();
-  return v || storage.get("tetris_username") || "PLAYER";
+  return v || storage.get("tetris_username") || defaultPlayerName();
 };
 
 export function genCode() {
@@ -226,7 +254,7 @@ function chosenVisibility() {
   const step = document.getElementById("stepOnlineVis");
   const button = document.getElementById("tglOnlineVis");
   const shown = !!step && step.style.display !== "none";
-  return shown && button && button.textContent === "PUBLIC" ? "public" : "private";
+  return shown && button && !button.classList.contains("off") ? "public" : "private";
 }
 
 export async function createOnlineRoom() {
@@ -235,17 +263,17 @@ export async function createOnlineRoom() {
     return;
   }
   if (clock.wall() - onlineLobbyState._lastRoomAction < 3000) {
-    showEditNote("Please wait before creating another room");
+    showEditNote(tPlain("online.waitBeforeCreate"));
     return;
   }
   onlineLobbyState._lastRoomAction = clock.wall();
   olNote("");
-  olBusy("btnCreateRoom", true, "CREATING ROOM…");
+  olBusy("btnCreateRoom", true, tPlain("online.creating"));
   try {
     onlineSessionState.onlineMyName = olName();
     storage.set("tetris_username", onlineSessionState.onlineMyName);
     const pwdBtn = document.getElementById("tglOnlinePwd");
-    const pwdOn = !!(pwdBtn && pwdBtn.textContent === "ON");
+    const pwdOn = !!(pwdBtn && !pwdBtn.classList.contains("off"));
     const pwEl = document.getElementById("onlineRoomPassword");
     onlineSessionState.onlineRoomPwd = pwdOn && pwEl ? (pwEl.value || "").trim() : "";
     const visibility = chosenVisibility();
@@ -263,26 +291,19 @@ export async function createOnlineRoom() {
       else enterCreatedRelayRoom(made);
       return;
     }
-    olNote("Failed to create the room. Please try again.", true);
+    olNote(tPlain("online.createFailed"), true);
   } catch (_) {
-    olNote("Failed to create the room. Please try again.", true);
+    olNote(tPlain("online.createFailed"), true);
   } finally {
     olBusy("btnCreateRoom", false);
   }
 }
 
-function askRoomPassword(roomId, header, onSubmit) {
-  askConfirm(
-    header +
-      "Room <b>" +
-      roomId +
-      '</b> is protected.<br><input id="cfPwd" type="password" maxlength="16" class="tp-name" style="margin-top:10px;text-align:center;letter-spacing:2px" placeholder="PASSWORD">',
-    "JOIN",
-    () => {
-      const i = document.getElementById("cfPwd");
-      onSubmit(i ? i.value : "");
-    },
-  );
+function askRoomPassword(roomId, wrong, onSubmit) {
+  askConfirm(joinPasswordPromptHtml(roomId, wrong), tPlain("online.join"), () => {
+    const i = document.getElementById("cfPwd");
+    onSubmit(i ? i.value : "");
+  });
 }
 
 /** Shows why a join ended, for the backend that was tried last (or whose answer is final). */
@@ -290,28 +311,21 @@ function showJoinRefusal(roomId, joined, retryWithPassword) {
   olBusy("btnConfirmJoin", false);
   switch (joined.reason) {
     case "unavailable":
-      showEditNote("Room not found");
+      showEditNote(tPlain("online.roomNotFound"));
       break;
     case "unreachable":
-      olNote("Could not reach any server. Check your connection and try again.", true);
+      olNote(tPlain("online.unreachable"), true);
       break;
     case "password":
-      askRoomPassword(
-        roomId,
-        joined.wrongPassword ? '<b style="color:#f5546b">Wrong password!</b><br>' : "",
-        (typed) => {
-          if (!typed.trim()) return;
-          olBusy("btnConfirmJoin", true, "JOINING ROOM…");
-          retryWithPassword(typed, joined);
-        },
-      );
+      askRoomPassword(roomId, !!joined.wrongPassword, (typed) => {
+        if (!typed.trim()) return;
+        olBusy("btnConfirmJoin", true, tPlain("online.joining"));
+        retryWithPassword(typed, joined);
+      });
       break;
     case "version":
-      showGameAlert(
-        "Room <b>" +
-          roomId +
-          "</b> runs a different version of TetriZZ.<br>Reload the page to update, then try again.",
-      );
+      emitEvent("updateCheckWanted");
+      showGameAlert(versionMismatchHtml(roomId));
       break;
     case "not-found":
       clearLastRoom();
@@ -319,20 +333,18 @@ function showJoinRefusal(roomId, joined, retryWithPassword) {
         onlineLobbyState._autoReconnecting = false;
         clearRejoinWatchdog();
         showReconnectPanel(
-          "RECONNECT FAILED",
-          'Room <b style="color:var(--acchi);letter-spacing:.2em">' +
-            escapeHtml(roomId || "") +
-            "</b> was not found.",
+          tPlain("online.rcFailed"),
+          reconnectNotFoundHtml(roomId || ""),
           roomId,
           true,
-          "The room was probably closed. " + RECONNECT_NOTE_CANCEL,
+          tPlain("online.rcClosedNote"),
           true,
           true,
         );
-      } else olNote("Room not found. Check the code and try again.", true);
+      } else olNote(tPlain("online.notFoundNote"), true);
       break;
     default:
-      showGameAlert("Could not join room <b>" + roomId + "</b>.");
+      showGameAlert(couldNotJoinHtml(roomId));
   }
 }
 
@@ -405,8 +417,8 @@ async function joinRoomOn(kinds, roomId, password, pwdOk) {
     const last = i === kinds.length - 1;
     if (kind === "relay" && onlineLobbyState._autoReconnecting)
       showReconnectPanel(
-        "RECONNECTING…",
-        "Room not found on the main server — trying the fallback relay…",
+        tPlain("online.reconnecting"),
+        reconnectSubHtml("tryingRelay"),
         roomId,
         true,
         "",
@@ -429,19 +441,17 @@ async function joinRoomOn(kinds, roomId, password, pwdOk) {
       olBusy("btnConfirmJoin", false);
       if (onlineLobbyState._autoReconnecting)
         showReconnectPanel(
-          "PASSWORD REQUIRED",
-          'Room <b style="color:var(--acchi);letter-spacing:.2em">' +
-            escapeHtml(roomId) +
-            "</b> is protected.",
+          tPlain("online.rcPasswordRequired"),
+          reconnectProtectedHtml(roomId),
           roomId,
           true,
-          "Enter the password to rejoin.",
+          tPlain("online.rcEnterPassword"),
           false,
           false,
         );
-      askRoomPassword(roomId, "", (typed) => {
+      askRoomPassword(roomId, false, (typed) => {
         if (pwdHashOf(typed) === joined.pwdH) joinRoomOn(kinds.slice(i), roomId, "", true);
-        else showGameAlert("Wrong password for room <b>" + roomId + "</b>");
+        else showGameAlert(wrongPasswordForHtml(roomId));
       });
       return;
     }
@@ -455,7 +465,7 @@ async function joinRoomOn(kinds, roomId, password, pwdOk) {
     }
     console.info("[TetriZZ net] " + kind + " join incomplete — trying the next backend");
   }
-  olNote("Online play is not available here.", true);
+  olNote(tPlain("online.notAvailable"), true);
   olBusy("btnConfirmJoin", false);
 }
 
@@ -465,19 +475,19 @@ export async function joinOnlineRoom(code, pwdOk) {
     return;
   }
   if (clock.wall() - onlineLobbyState._lastRoomAction < 3000) {
-    showEditNote("Please wait before joining another room");
+    showEditNote(tPlain("online.waitBeforeJoin"));
     return;
   }
   const roomId = String(code || "")
     .toUpperCase()
     .trim();
   if (!roomId) {
-    olNote("Enter a room code first.", true);
+    olNote(tPlain("online.enterCode"), true);
     return;
   }
   onlineLobbyState._lastRoomAction = clock.wall();
   olNote("");
-  olBusy("btnConfirmJoin", true, "JOINING ROOM…");
+  olBusy("btnConfirmJoin", true, tPlain("online.joining"));
   onlineSessionState.onlineMyName = olName();
   storage.set("tetris_username", onlineSessionState.onlineMyName);
   await joinRoomOn(backendKindsToTry(), roomId, "", pwdOk);
@@ -490,7 +500,7 @@ export function olBusy(id, busy, label) {
   b.disabled = busy;
   if (busy) {
     if (!b.dataset.orig) b.dataset.orig = b.textContent;
-    b.textContent = label || "PLEASE WAIT…";
+    b.textContent = label || tPlain("online.pleaseWait");
   } else if (b.dataset.orig) {
     b.textContent = b.dataset.orig;
     delete b.dataset.orig;
@@ -504,8 +514,6 @@ export function olNote(msg, err) {
   n.classList.toggle("err", !!err);
 }
 
-export const RECONNECT_NOTE_CANCEL = "You can rejoin manually from MULTI PLAYER → ONLINE.";
-
 export function showReconnectPanel(title, sub, room, showCancel, note, noteErr, showRetry) {
   const rc = document.getElementById("onlineReconnecting");
   if (!rc) return;
@@ -514,12 +522,8 @@ export function showReconnectPanel(title, sub, room, showCancel, note, noteErr, 
     n = document.getElementById("rcNote");
   const retry = document.getElementById("btnRetryReconnect"),
     cancel = document.getElementById("btnCancelReconnect");
-  if (t) t.textContent = title || "RECONNECTING…";
-  if (s)
-    s.innerHTML =
-      (room
-        ? 'ROOM <b style="color:var(--acchi);letter-spacing:.2em">' + escapeHtml(room) + "</b><br>"
-        : "") + (sub || "");
+  if (t) t.textContent = title || tPlain("online.reconnecting");
+  if (s) s.innerHTML = (room ? reconnectRoomPrefixHtml(room) : "") + (sub || "");
   if (n) {
     n.textContent = note || "";
     n.classList.toggle("err", !!noteErr);
@@ -547,13 +551,11 @@ export function clearRejoinWatchdog() {
 
 function showReconnectFailed(room) {
   showReconnectPanel(
-    "RECONNECT FAILED",
-    'Could not reach room <b style="color:var(--acchi);letter-spacing:.2em">' +
-      escapeHtml(room || "") +
-      "</b>.<br>It may be closed, or the others need a moment.",
+    tPlain("online.rcFailed"),
+    reconnectCouldNotReachHtml(room || ""),
     room,
     true,
-    "The others may still be connecting — retry in a few seconds.",
+    tPlain("online.rcRetryNote"),
     true,
     true,
   );
@@ -575,8 +577,8 @@ export function beginReconnectUI(room, sub) {
   onlineLobbyState._autoReconnecting = true;
   onlineLobbyState._rejoinAbort = false;
   showReconnectPanel(
-    "RECONNECTING…",
-    sub || "Restoring your match — please wait.",
+    tPlain("online.reconnecting"),
+    sub || reconnectSubHtml("restoring"),
     room,
     true,
     "",
@@ -619,7 +621,7 @@ export function retryReconnect() {
       : onlineSessionState.onlineRoomId;
   olBusy("btnConfirmJoin", false);
   olBusy("btnCreateRoom", false);
-  beginReconnectUI(room, "Trying again — restoring your match…");
+  beginReconnectUI(room, reconnectSubHtml("tryingAgain"));
   if (onlineSessionState.netMode === "server" && room) {
     keepRejoiningServerRoom(room);
     return;
@@ -761,7 +763,7 @@ export function applyHostXferLocal(nh) {
     } catch (_) {
       log.debug("net/online-lobby.applyHostXferLocal", _);
     }
-    showEditNote("You are now the HOST");
+    showEditNote(nowHostText());
     if (viaBroker) relayPushRoster();
     else renderOnlineLists();
     if (game.state === "vsround" && !versusLobbyState.vsMatchOver) {
@@ -914,10 +916,8 @@ export function resetOnlineReady() {
 export function changeOnlinePwd() {
   if (!onlineSessionState.isOnlineHost || !onlineSessionState.onlineRoomId) return;
   askConfirm(
-    'Set a new room password.<br>Leave empty to <b>remove</b> it.<br><input id="cfNewPwd" type="text" maxlength="16" class="tp-name" style="margin-top:10px;text-align:center;letter-spacing:2px" placeholder="PASSWORD" value="' +
-      (onlineSessionState.onlineRoomPwd || "") +
-      '">',
-    "SAVE",
+    changePasswordPromptHtml(onlineSessionState.onlineRoomPwd || ""),
+    tPlain("online.save"),
     function () {
       const i = document.getElementById("cfNewPwd");
       onlineSessionState.onlineRoomPwd = i ? (i.value || "").trim() : "";
@@ -946,7 +946,11 @@ export function changeOnlinePwd() {
           settings,
         });
       } else netSend("settings", settings);
-      showEditNote(onlineSessionState.onlineRoomPwd ? "Password updated" : "Password removed");
+      showEditNote(
+        tPlain(
+          onlineSessionState.onlineRoomPwd ? "online.passwordUpdated" : "online.passwordRemoved",
+        ),
+      );
       renderOnlineLists();
     },
   );
@@ -969,10 +973,8 @@ export function showOnlineLobbyUI() {
     if (_rs)
       _rs.innerHTML =
         (onlineSessionState.onlineRoomId
-          ? 'ROOM <b style="color:var(--acchi);letter-spacing:.2em">' +
-            onlineSessionState.onlineRoomId +
-            "</b><br>"
-          : "") + "Waiting for the match state…";
+          ? reconnectRoomPrefixHtml(onlineSessionState.onlineRoomId)
+          : "") + reconnectSubHtml("waitingState");
     if (!showOnlineLobbyUI._fbT) {
       showOnlineLobbyUI._fbT = setTimeout(function () {
         showOnlineLobbyUI._fbT = null;
@@ -1016,6 +1018,7 @@ export function renderOnlineLists() {
     onlineSessionState.isOnlineGame !== undefined &&
     onlineSessionState.isOnlineGame;
   const _rlSig = [
+    currentLocale(),
     onlineSessionState.onlineHostId || "",
     onlineSessionState.isOnlineHost ? 1 : 0,
     _rlGL ? 1 : 0,
@@ -1057,18 +1060,14 @@ export function renderOnlineLists() {
       (onlineSessionState.onlineGameActive && !onlineSessionState.isOnlineGame)
     ) {
       progressBox.style.display = "block";
-      progressBox.innerHTML =
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:10px">' +
-        "<div style=\"color:var(--gold);font:700 15px/1.3 'Chakra Petch',sans-serif;letter-spacing:.12em;text-shadow:0 0 12px rgba(255,210,63,.4)\">⚡ MATCH IN PROGRESS</div>" +
-        "<div style=\"color:var(--mut2);font:500 12px/1.5 'IBM Plex Mono',monospace;text-align:center\">A game is currently being played.<br>You can watch it live as a spectator.</div>" +
-        '<button class="menu-btn primary" id="btnWatchNow" type="button" style="width:auto;padding:12px 28px;font-size:13px;margin-top:4px">▶ WATCH MATCH</button>' +
-        "</div>";
+      progressBox.innerHTML = matchInProgressHtml();
     } else {
       progressBox.style.display = "none";
       progressBox.innerHTML = "";
     }
   }
 
+  const L = playerRowLabels();
   const row = (p, isSpectatorRow) => {
     const me = p.id === onlineSessionState.myPlayerId;
     const isHost = p.id === onlineSessionState.onlineHostId;
@@ -1085,10 +1084,14 @@ export function renderOnlineLists() {
     let connDot = "";
     if (conn === "lost")
       connDot =
-        '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff9f43;margin-right:6px;box-shadow:0 0 8px #ff9f43;animation:lpulse 1s ease-in-out infinite" title="Reconnecting…"></span>';
+        '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff9f43;margin-right:6px;box-shadow:0 0 8px #ff9f43;animation:lpulse 1s ease-in-out infinite" title="' +
+        L.reconnectingTip +
+        '"></span>';
     else if (conn === "gone")
       connDot =
-        '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5546b;margin-right:6px;box-shadow:0 0 8px #f5546b" title="Disconnected"></span>';
+        '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5546b;margin-right:6px;box-shadow:0 0 8px #f5546b" title="' +
+        L.disconnectedTip +
+        '"></span>';
 
     const nameStyle = slotColor
       ? "color:" +
@@ -1098,10 +1101,14 @@ export function renderOnlineLists() {
         "55;"
       : "color:var(--txt);font-weight:600;";
     const youTag = me
-      ? '<span style="color:var(--mut2);font-weight:500;margin-left:6px;font-size:10px;letter-spacing:.12em">(YOU)</span>'
+      ? '<span style="color:var(--mut2);font-weight:500;margin-left:6px;font-size:10px;letter-spacing:.12em">' +
+        L.you +
+        "</span>"
       : "";
     const hostTag = isHost
-      ? '<span class="bchip" style="color:var(--gold);border-color:rgba(255,210,63,.5);padding:2px 8px;font-size:10px;letter-spacing:.1em;line-height:1;margin-left:6px">★ HOST</span>'
+      ? '<span class="bchip" style="color:var(--gold);border-color:rgba(255,210,63,.5);padding:2px 8px;font-size:10px;letter-spacing:.1em;line-height:1;margin-left:6px">' +
+        L.hostChip +
+        "</span>"
       : "";
 
     const pingChip =
@@ -1111,8 +1118,8 @@ export function renderOnlineLists() {
           '" data-pingid="' +
           escapeHtml(p.id) +
           '" style="display:inline-flex;align-items:center;margin-left:6px;font-size:10px"> · ' +
-          Math.round(onlineSessionState.onlinePing[p.id]) +
-          "ms</span>"
+          escapeHtml(pingText(Math.round(onlineSessionState.onlinePing[p.id]))) +
+          "</span>"
         : "";
 
     let statusChip = "";
@@ -1124,16 +1131,22 @@ export function renderOnlineLists() {
           : isHost || !me);
       if (_rowLive) {
         statusChip =
-          '<span class="bchip" style="color:#2a93a8;border-color:rgba(42,147,168,.5);padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">IN GAME</span>';
+          '<span class="bchip" style="color:#2a93a8;border-color:rgba(42,147,168,.5);padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">' +
+          L.inGame +
+          "</span>";
       } else if (
         !isHost &&
         ((p.state && p.state.ready) || onlineSessionState.onlineReadyFlags[p.id])
       ) {
         statusChip =
-          '<span class="bchip" style="color:var(--green);border-color:rgba(79,224,138,.5);padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">✓ READY</span>';
+          '<span class="bchip" style="color:var(--green);border-color:rgba(79,224,138,.5);padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">' +
+          L.readyOn +
+          "</span>";
       } else if (!isHost) {
         statusChip =
-          '<span class="bchip" style="color:var(--mut);border-style:dashed;padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">NOT READY</span>';
+          '<span class="bchip" style="color:var(--mut);border-style:dashed;padding:2px 9px;font-size:10px;letter-spacing:.1em;line-height:1">' +
+          L.notReady +
+          "</span>";
       }
     }
 
@@ -1142,11 +1155,15 @@ export function renderOnlineLists() {
       actions +=
         '<button class="swap-btn" data-hostxfer="' +
         escapeHtml(p.id) +
-        '" title="Transfer host">★</button>';
+        '" title="' +
+        L.transferTip +
+        '">★</button>';
       actions +=
         '<button class="kick-btn" data-kick="' +
         escapeHtml(p.id) +
-        '" title="Kick player">✕</button>';
+        '" title="' +
+        L.kickTip +
+        '">✕</button>';
     } else if (!onlineSessionState.isOnlineHost && me && !isSpectatorRow && !gameLive) {
       const isReady = !!((p.state && p.state.ready) || onlineSessionState.onlineReadyFlags[p.id]);
       actions +=
@@ -1157,7 +1174,7 @@ export function renderOnlineLists() {
         ";border-color:" +
         (isReady ? "var(--green)" : "var(--line)") +
         ';padding:6px 14px;font-weight:700;letter-spacing:.1em">' +
-        (isReady ? "✓ READY" : "READY") +
+        (isReady ? L.readyOn : L.ready) +
         "</button>";
     }
 
@@ -1170,7 +1187,7 @@ export function renderOnlineLists() {
       '<span style="' +
       nameStyle +
       '">' +
-      escapeHtml(p.username || "PLAYER") +
+      escapeHtml(p.username || defaultPlayerName()) +
       "</span>" +
       youTag +
       hostTag +
@@ -1185,17 +1202,19 @@ export function renderOnlineLists() {
   };
 
   pe.innerHTML =
-    '<div style="font:700 11px/1 "Chakra Petch",sans-serif;letter-spacing:.18em;color:var(--grp);text-transform:uppercase;margin:6px 0 8px;padding:0 4px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;border-radius:2px;background:var(--grp);box-shadow:0 0 8px var(--grp)"></span>PLAYERS (' +
-    players.length +
-    "/4)</div>" +
+    '<div style="font:700 11px/1 "Chakra Petch",sans-serif;letter-spacing:.18em;color:var(--grp);text-transform:uppercase;margin:6px 0 8px;padding:0 4px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;border-radius:2px;background:var(--grp);box-shadow:0 0 8px var(--grp)"></span>' +
+    playersHeadingHtml(players.length, 4) +
+    "</div>" +
     (players.map((p) => row(p, false)).join("") ||
       '<div class="dev-note" style="padding:8px 12px">—</div>');
   se.innerHTML =
-    '<div style="font:700 11px/1 "Chakra Petch",sans-serif;letter-spacing:.18em;color:var(--mut2);text-transform:uppercase;margin:14px 0 8px;padding:0 4px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;border-radius:2px;background:var(--mut2);box-shadow:0 0 6px var(--mut2)"></span>SPECTATORS (' +
-    specs.length +
-    ")</div>" +
+    '<div style="font:700 11px/1 "Chakra Petch",sans-serif;letter-spacing:.18em;color:var(--mut2);text-transform:uppercase;margin:14px 0 8px;padding:0 4px;display:flex;align-items:center;gap:8px"><span style="width:6px;height:6px;border-radius:2px;background:var(--mut2);box-shadow:0 0 6px var(--mut2)"></span>' +
+    spectatorsHeadingHtml(specs.length) +
+    "</div>" +
     (specs.map((p) => row(p, true)).join("") ||
-      '<div class="dev-note" style="padding:8px 12px;color:var(--mut)">No spectators</div>');
+      '<div class="dev-note" style="padding:8px 12px;color:var(--mut)">' +
+        L.noSpectators +
+        "</div>");
 
   const btp = document.getElementById("btnToPlayer");
   if (btp) {
@@ -1210,7 +1229,7 @@ export function renderOnlineLists() {
   const sb2 = document.getElementById("btnStartOnlineGame");
   if (sb2) {
     sb2.style.display = onlineSessionState.isOnlineHost ? "block" : "none";
-    sb2.textContent = "START MATCH";
+    sb2.textContent = tPlain("versus.startMatch");
     sb2.disabled =
       !onlineSessionState.isOnlineHost || _isReconnecting() || onlineSessionState.onlineGameActive;
   }
@@ -1220,6 +1239,8 @@ export function renderOnlineLists() {
   if (hc) {
     hc.style.display = "block";
     hc.classList.toggle("host-disabled", !onlineSessionState.isOnlineHost || _isReconnecting());
+    // The tag after the group titles is drawn by CSS (content), which cannot call t(), so it is handed over here.
+    hc.style.setProperty("--host-only", JSON.stringify(" " + tPlain("online.hostOnlyTag")));
   }
   const pwBox = document.getElementById("olPwdBox");
   if (pwBox) {
@@ -1235,7 +1256,7 @@ export function renderOnlineLists() {
         ? onlineSessionState.onlineRoomPwd
         : onlineSessionState.onlineRoomPwdH
           ? "••••••"
-          : "NONE";
+          : tPlain("online.none");
     const cpb = document.getElementById("btnChangePwd");
     if (cpb) cpb.style.display = onlineSessionState.isOnlineHost ? "" : "none";
   }
@@ -1803,7 +1824,7 @@ export function spectatorStartWatching() {
   document.body.classList.toggle("onlineMulti", MP.n > 2);
   document.body.classList.toggle("onlineMulti3", MP.n === 3);
   document.body.classList.toggle("onlineMulti4", MP.n === 4);
-  mpBannerAll("WATCHING", "var(--mut2)", "round");
+  mpBannerAll(tPlain("online.watchingBanner"), "var(--mut2)", "round");
   vsUpdateHud();
   setMpGauges();
   hideAllOverlays();
@@ -1949,18 +1970,18 @@ function applyOnlineIdentity() {
 
 export function hostStart() {
   if (_isReconnecting()) {
-    showEditNote("Still reconnecting…");
+    showEditNote(tPlain("online.stillReconnecting"));
     return;
   }
   if (onlineSessionState.onlineGameActive) {
-    showEditNote("A match is already in progress.");
+    showEditNote(tPlain("online.matchRunning"));
     return;
   }
   const players = onlineSessionState.onlinePlayersList.filter(
     (p) => !(p.state && p.state.role === "spec"),
   );
   if (players.length < 2) {
-    showGameAlert("Need at least <b>2 players</b> to start the match.");
+    showGameAlert(needTwoHtml());
     return;
   }
   const notReady = players.filter(
@@ -1971,11 +1992,7 @@ export function hostStart() {
         !(p.state && p.state.ready)),
   );
   if (notReady.length) {
-    showGameAlert(
-      "All players must be <b>READY</b> to start.<br>Waiting for: <b>" +
-        notReady.map((p) => p.username).join(", ") +
-        "</b>",
-    );
+    showGameAlert(allReadyHtml(notReady.map((p) => p.username)));
     return;
   }
   resetOnlineReady();
@@ -2041,7 +2058,7 @@ export async function swapRole() {
       (p) => !(p.state && p.state.role === "spec"),
     ).length;
     if (pc >= 4) {
-      showEditNote("Player slots full");
+      showEditNote(tPlain("online.slotsFull"));
       return;
     }
     if (onlineSessionState.netMode === "p2p") {

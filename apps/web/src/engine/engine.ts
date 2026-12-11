@@ -55,28 +55,20 @@ export function execGestureSt(st, k) {
   else if (a === "soft") stSoftInstant(st);
 }
 
-export function cycleGesture(k) {
-  const list = GESTURE_ACTS[k];
-  if (!list) return;
-  const cur = list.indexOf(game.gestures[k]);
-  for (let step = 1; step <= list.length; step++) {
-    const candidate = list[(cur + step) % list.length];
-    if (candidate === "none") {
-      game.gestures[k] = "none";
-      break;
-    }
-    let dup = false;
-    for (const ok in game.gestures) {
-      if (ok !== k && game.gestures[ok] === candidate) {
-        dup = true;
-        break;
-      }
-    }
-    if (!dup) {
-      game.gestures[k] = candidate;
-      break;
-    }
+/** True when another gesture already does `action`; "none" is never taken. */
+export function gestureTaken(k, action) {
+  if (action === "none") return false;
+  for (const other in game.gestures) {
+    if (other !== k && game.gestures[other] === action) return true;
   }
+  return false;
+}
+
+/** Sets what gesture `k` does. An action another gesture already does is refused. */
+export function setGesture(k, action) {
+  const list = GESTURE_ACTS[k];
+  if (!list || !list.includes(action) || gestureTaken(k, action)) return;
+  game.gestures[k] = action;
   syncToggles();
   saveOpts();
 }

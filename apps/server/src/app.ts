@@ -19,14 +19,18 @@ import {
   parseClientMessage,
   SERVER_MAX_FRAME_BYTES,
   SERVER_SOCKET_PATH,
+  type Backplane,
   type PasswordRules,
 } from "@tetrizz/protocol";
 import type { RawData, WebSocket } from "ws";
 import { createAlerts, type Alerts } from "./alerts";
 import { registerApi, type Api, type ApiStats } from "./api";
+import { createRedisBackplane, redactStoreError, type RedisBackplane } from "./backplane-redis";
 import type { DatabaseSettings, ServerConfig } from "./config";
 import { openRepository, type DatabaseOptions, type Repository } from "./db";
+import { DAY_MS } from "./db/days";
 import { createJanitor, type Janitor } from "./janitor";
+import { createLease, type Lease } from "./lease";
 import { createConnectionGate, createFloodGuard, createKeyedBuckets, ipKey } from "./limits";
 import { createMetrics, registerMetricsRoute, type Metrics } from "./metrics";
 import { createNotifier, type Notifier } from "./notifier";
@@ -68,6 +72,11 @@ export interface ServerDeps {
   fetch?: typeof fetch;
   /** Waits between a failed message and its one retry (tests pass an instant one). */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * The room directory and bus to use instead of the one the settings ask for (tests). The server
+   * then leaves closing it to the caller, and `/readyz` does not watch it.
+   */
+  backplane?: Backplane;
 }
 
 export interface ServerApp {
@@ -78,10 +87,16 @@ export interface ServerApp {
   apiStats(): ApiStats | null;
   /** The maintenance job, or null without a database. */
   janitor: Janitor | null;
+  /** The lease that says which process runs the janitor; null when this is the only process. */
+  janitorLease: Lease | null;
   /** The rules that decide what the owner is told. */
   alerts: Alerts;
   notifier: Notifier;
   metrics: Metrics;
+  /** The Redis-compatible backplane this server opened from its settings, or null. */
+  backplane: RedisBackplane | null;
+  /** Pages of this process whose room another process runs, and the other way round. */
+  links(): { remote: number; attached: number };
   /** Starts listening on the configured address and returns the port in use. */
   listen(): Promise<number>;
   stats(): ServerStats;
@@ -144,7 +159,7 @@ export async function createServerApp(
 
   // The alert rules need the database and the janitor, which are made after the first database
   // error could happen (the pool reports from the moment it opens), so they are reached through here.
-  const late: { alerts: Alerts | null } = { alerts: null };
+  const late: { alerts: Alerts | null; lease: Lease | null } = { alerts: null, lease: null };
   const onDbError = (scope: string, error: unknown): void => {
     fastify.log.error({ scope, err: error }, "database error");
     late.alerts?.dbError(scope, error);
@@ -165,7 +180,13 @@ export async function createServerApp(
     ? registerApi(fastify, { repository, config, now, clock, onDbError })
     : null;
 
-  const notifier = createNotifier(config.notify, {
+  // With several processes every message says which one it comes from.
+  const processName =
+    deps.backplane?.podId ?? (config.backplane.kind === "redis" ? config.backplane.podId : null);
+  const notifySettings = processName
+    ? { ...config.notify, serverName: `${config.notify.serverName} (${processName})` }
+    : config.notify;
+  const notifier = createNotifier(notifySettings, {
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
     ...(deps.sleep ? { sleep: deps.sleep } : {}),
     clock,
@@ -179,6 +200,8 @@ export async function createServerApp(
         dbMaxMb: config.dbMaxMb,
         clock,
         log: fastify.log,
+        // With several processes only the one that holds the janitor lease does the jobs.
+        mayRun: () => late.lease?.held() ?? true,
         onFailure: (job, error) => late.alerts?.janitorFailed(job, error),
         onBudget: (event) => late.alerts?.budget(event),
       })
@@ -205,11 +228,55 @@ export async function createServerApp(
     return () => clearTimeout(handle);
   };
 
+  // The store's address can hold a password, so only the text of a problem is ever logged.
+  let backplane: RedisBackplane | null = null;
+  if (!deps.backplane && config.backplane.kind === "redis") {
+    const { url, podId, keyPrefix } = config.backplane;
+    backplane = createRedisBackplane({
+      url,
+      podId,
+      keyPrefix,
+      ...(config.podTtlMs > 0
+        ? { podTtlMs: config.podTtlMs, beatMs: Math.max(250, Math.floor(config.podTtlMs / 3)) }
+        : {}),
+      onProblem: (what, message) => fastify.log.warn({ what }, `backplane: ${message}`),
+    });
+  }
+  const sharedBackplane = deps.backplane ?? backplane;
+  const leaseStore = sharedBackplane?.leases;
+  const storeProblem = (error: unknown): string =>
+    config.backplane.kind === "redis"
+      ? redactStoreError(error, config.backplane.url)
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  // The janitor runs on one process at a time: the one that holds this lease.
+  const janitorLease: Lease | null =
+    janitor && leaseStore && sharedBackplane
+      ? createLease({
+          name: "janitor",
+          store: leaseStore,
+          holder: sharedBackplane.podId,
+          ttlMs: config.leaseTtlMs,
+          onAcquire: () => {
+            fastify.log.info({ lease: "janitor" }, "this process runs the janitor now");
+            void janitor.takeOver();
+          },
+          onLose: () =>
+            fastify.log.info({ lease: "janitor" }, "this process no longer runs the janitor"),
+          onProblem: (error) =>
+            fastify.log.warn({ lease: "janitor" }, `lease: ${storeProblem(error)}`),
+        })
+      : null;
+  late.lease = janitorLease;
   const rooms = createReferenceServer({
     graceMs: config.seatGraceMs,
     maxRooms: config.maxRooms,
     later,
     passwords: deps.passwords ?? createScryptPasswords(),
+    ...(sharedBackplane ? { backplane: sharedBackplane } : {}),
+    onBackplaneError: (error, what) =>
+      fastify.log.warn({ what }, `backplane call failed: ${storeProblem(error)}`),
   });
   const gate = createConnectionGate({
     maxTotal: config.maxConnections,
@@ -230,6 +297,9 @@ export async function createServerApp(
   fastify.get("/healthz", async () => ({ status: "ok" }));
   fastify.get("/readyz", async (_request, reply) => {
     if (shuttingDown) return reply.code(503).send({ status: "shutting-down" });
+    // Without the store a page cannot be sent to the process that runs its room: the pod leaves
+    // the Service (its open pages stay) and comes back by itself.
+    if (backplane && !backplane.isUp()) return reply.code(503).send({ status: "backplane-down" });
     if (!repository) return { status: "ready" };
     // Rooms do not need the database, so a database that is down is reported, not fatal.
     const database = await repository.ping().then(
@@ -380,6 +450,24 @@ export async function createServerApp(
   heartbeat.unref();
   sweeper.unref();
 
+  // Another process's rooms are taken over by whoever looks first, so every process looks. The
+  // look is skipped while the store is out of reach (it would only fail), and never overlaps itself.
+  let failoverSweeper: ReturnType<typeof setInterval> | null = null;
+  if (sharedBackplane?.failover) {
+    let looking = false;
+    failoverSweeper = setInterval(
+      () => {
+        if (looking || shuttingDown || (backplane && !backplane.isUp())) return;
+        looking = true;
+        void rooms.sweep().finally(() => {
+          looking = false;
+        });
+      },
+      Math.max(500, config.failoverSweepMs || 3_000),
+    );
+    failoverSweeper.unref();
+  }
+
   const stats = (): ServerStats => {
     const held = rooms.roomStats();
     return {
@@ -400,6 +488,10 @@ export async function createServerApp(
       api: () => api?.stats() ?? null,
       janitor: () => janitor?.status() ?? null,
       notifier: () => notifier.stats(),
+      backplane: () =>
+        backplane ? { up: backplane.isUp(), held: backplane.held(), links: rooms.links() } : null,
+      failover: () => (sharedBackplane?.failover ? rooms.failoverStats() : null),
+      leases: () => (janitorLease ? [janitorLease.stats()] : []),
       database: async () =>
         repository
           ? repository.ping().then(
@@ -418,6 +510,13 @@ export async function createServerApp(
     clock,
     repository,
     janitor,
+    ...(leaseStore && sharedBackplane
+      ? {
+          // One digest per day for the owner, whichever process asks first.
+          claimDigest: async (day: string): Promise<boolean> =>
+            leaseStore.acquire(`digest:${day}`, sharedBackplane.podId, 2 * DAY_MS),
+        }
+      : {}),
     live: () => ({ connections: sockets.size, rooms: rooms.roomCount() }),
     version: deps.version ?? "dev",
   });
@@ -432,7 +531,9 @@ export async function createServerApp(
   fastify.addHook("onClose", async () => {
     clearInterval(heartbeat);
     clearInterval(sweeper);
+    if (failoverSweeper) clearInterval(failoverSweeper);
     if (summary) clearInterval(summary);
+    await janitorLease?.stop();
   });
 
   return {
@@ -440,13 +541,17 @@ export async function createServerApp(
     repository,
     apiStats: () => api?.stats() ?? null,
     janitor,
+    janitorLease,
     alerts,
     notifier,
     metrics,
+    backplane,
+    links: () => rooms.links(),
     async listen() {
       await fastify.listen({ host: config.host, port: config.port });
       const address = fastify.server.address();
       janitor?.start();
+      janitorLease?.start();
       alerts.start();
       void alerts.started();
       return typeof address === "object" && address ? address.port : config.port;
@@ -454,6 +559,20 @@ export async function createServerApp(
     stats,
     async shutdown() {
       shuttingDown = true;
+      // A process that is stopping must not take rooms over.
+      if (failoverSweeper) clearInterval(failoverSweeper);
+      // The janitor lease goes back at once, so another process takes the jobs over without waiting.
+      const leaseGivenBack = janitorLease?.stop();
+      // First of all: other processes must stop sending pages to the rooms this one is leaving.
+      // Either the rooms are left for them (the heartbeat goes first, so a page that rejoins at
+      // once finds a stopped owner and adopts the room), or they end here and their codes are free.
+      if (backplane && config.handoverOnStop) {
+        const left = await backplane.handOver();
+        if (left) fastify.log.info({ rooms: left }, "rooms left for the other processes");
+      } else await backplane?.drain();
+      await leaseGivenBack;
+      // Pages of other servers that are in this server's rooms are told to reconnect.
+      rooms.endAttached();
       alerts.stop();
       for (const socket of sockets.keys()) socket.close(CLOSE_GOING_AWAY, "server stopping");
       // A page that never answers the close is cut after the grace period.
@@ -467,6 +586,7 @@ export async function createServerApp(
         await notifier.idle();
       } finally {
         clearTimeout(cutoff);
+        await backplane?.close();
         if (ownsRepository && repository) await repository.close();
       }
     },

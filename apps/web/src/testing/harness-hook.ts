@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { PIECES } from "@tetrizz/core";
 import { configState } from "../core/config";
+import { emitEvent } from "../core/events";
 import { game } from "../game/state";
 import {
   hideAllOverlays,
@@ -11,14 +12,21 @@ import {
   showScreen,
   togglePause,
   gameOver,
+  quitToMenu,
 } from "../game/game";
 import { openInstallPop } from "../ui/install";
+import { pseudoMessage } from "../core/i18n";
+import { chooseLanguage } from "../ui/language-picker";
+import { availableLocales, currentLocale, i18nState, setLocale, useMessagesForTest } from "../i18n";
+import { messages as englishMessages } from "../i18n/locales/en";
+import { toast } from "../ui/toast";
 import { movePiece, tryRotate } from "../render/render";
 import { selectMode, snapOpts } from "../ui/settings";
 import { loadVs, versusLobbyState, MP } from "../versus/lobby";
-import { vsStartMatch } from "../versus/rounds";
+import { vsMatchEnd, vsRoundEnd, vsStartMatch, vsUpdateHud } from "../versus/rounds";
 import { $ } from "../ui/layout";
 import { rpEntryData } from "../replay/replay";
+import { calcLockLabel } from "../versus/garbage";
 
 /** The options snapshot as v1.2.0 produced it: without the settings added after that release. */
 function legacyOptsSnapshot(): string {
@@ -130,11 +138,100 @@ export function installHarnessHook() {
     openInstallPop() {
       openInstallPop();
     },
+    toast(message) {
+      toast(message);
+    },
+    /** The string table: a language made of changed English (`pseudo`), a given table, or back to English. */
+    i18n: {
+      pseudo() {
+        const table = {};
+        for (const [key, text] of Object.entries(englishMessages)) table[key] = pseudoMessage(text);
+        useMessagesForTest(table, { id: "xx", dir: "ltr" });
+      },
+      use(table, meta) {
+        useMessagesForTest(table, meta);
+      },
+      reset() {
+        useMessagesForTest(null);
+      },
+      set(id) {
+        return setLocale(id, true);
+      },
+      /** The language list's own choose step: a failed load shows the note and keeps the language. */
+      pick(id) {
+        return chooseLanguage(id);
+      },
+      available() {
+        return availableLocales().map((meta) => meta.id);
+      },
+      locale() {
+        return {
+          id: currentLocale(),
+          dir: i18nState.meta.dir,
+          lang: document.documentElement.lang,
+          htmlDir: document.documentElement.dir,
+        };
+      },
+      keys() {
+        return Object.keys(englishMessages);
+      },
+      english() {
+        return { ...englishMessages };
+      },
+    },
+    /** In-game text (Phase 10e-3a): set game fields, set board cells, name a lock. */
+    text: {
+      setGame(fields) {
+        Object.assign(game, fields);
+      },
+      setCells(cells) {
+        for (const [r, c, v] of cells) game.board[r][c] = v;
+      },
+      lockLabel(nRows, spin, type) {
+        return calcLockLabel(nRows, spin, type).label;
+      },
+      /** The words of a versus match (Phase 10e-3b): end a round or the match on demand, set the numbers shown. */
+      vs: {
+        roundEnd(slot) {
+          vsRoundEnd(slot);
+        },
+        matchEnd(gi) {
+          clearTimeout(versusLobbyState.vsRoundT);
+          vsMatchEnd(gi);
+        },
+        setCum(slot, fields) {
+          Object.assign(MP.cum[slot], fields);
+        },
+        setWins(list) {
+          list.forEach((w, i) => {
+            MP.wins[i] = w;
+          });
+        },
+        setRound(n) {
+          versusLobbyState.vsRound = n;
+          vsUpdateHud();
+        },
+        /** The banner elements, in board order (a test can watch them change). */
+        elements() {
+          return MP.stations.map((st) => st.bannerEl);
+        },
+        /** What each board's banner shows now, in board order. */
+        banners() {
+          return MP.stations.map((st) => (st.bannerEl ? st.bannerEl.textContent : null));
+        },
+      },
+    },
     togglePause() {
       togglePause();
     },
     gameOver() {
       gameOver();
+    },
+    quitToMenu() {
+      quitToMenu();
+    },
+    wantUpdateCheck() {
+      emitEvent("updateCheckWanted");
     },
     shapes() {
       return PIECES.map((p) => p.cells);

@@ -1,6 +1,7 @@
 // @ts-nocheck
+import { formatFixed, formatInt, formatNumber } from "../i18n";
+import { pingText } from "../ui/format-text";
 import { clock } from "../core/clock";
-import { escapeHtml } from "../core/escape";
 import {
   HID,
   LOCK_MS,
@@ -85,6 +86,15 @@ import {
   stUpdateLevelPanel,
   stUpdateStats,
 } from "./stations";
+import {
+  matchResultText,
+  playerRowNameHtml,
+  playerRowTip,
+  roundLabelText,
+  roundResultText,
+  vsStatLabel,
+  winnerTitleText,
+} from "./round-labels";
 import { botPull, botStep } from "../bot/bot-control";
 import { onlineSessionState } from "../net/online-session";
 import { resetOnlineReady, spectatorStartWatching } from "../net/online-lobby";
@@ -345,7 +355,7 @@ function vsBeginRoundBody() {
       drawStHold(st);
       drawStNexts(st);
     }
-    mpBannerAll("ROUND " + versusLobbyState.vsRound, "#2a93a8", "round");
+    mpBannerAll(roundLabelText(versusLobbyState.vsRound), "#2a93a8", "round");
     game.state = "countdown";
     setMpGauges();
     vsUpdateHud();
@@ -382,7 +392,7 @@ function vsBeginRoundBody() {
   game.countdownPhase = "";
   versusLobbyState.vsCountdownStarted = false;
   versusLobbyState.vsBannerUntil = clock.now() + 1150;
-  mpBannerAll("ROUND " + versusLobbyState.vsRound, "#2a93a8", "round");
+  mpBannerAll(roundLabelText(versusLobbyState.vsRound), "#2a93a8", "round");
   vsUpdateHud();
   setMpGauges();
   trackHdr(450);
@@ -422,7 +432,7 @@ function vsRoundEndBody(winnerSlot) {
   for (const st of MP.stations)
     stBanner(
       st,
-      st.slot === winnerSlot ? "ROUND WON" : "ROUND LOST",
+      roundResultText(st.slot === winnerSlot),
       st.slot === winnerSlot ? "#4fe08a" : "#f5546b",
       "round",
     );
@@ -466,13 +476,13 @@ function vsMatchEndBody(winnerGi) {
   const label = _wSt ? _wSt.label : (cfg.type === "bot" ? "B" : "P") + (slotWinner + 1);
   const color = _wSt ? _wSt.color : PLAYER_COLORS[slotWinner];
   const ot = $("overTitle");
-  ot.textContent = label + " WINS";
+  ot.textContent = winnerTitleText(label);
   ot.style.color = color;
   ot.style.webkitTextFillColor = color;
   ot.style.textShadow = "0 0 30px " + rgba(color, 0.45);
   for (const st of MP.stations) {
     const won = giOf(st) === winnerGi;
-    stBannerStay(st, won ? "VICTORY" : "DEFEAT", won ? "#4fe08a" : "#f5546b", "end");
+    stBannerStay(st, matchResultText(won), won ? "#4fe08a" : "#f5546b", "end");
   }
   $("bestLine").textContent = "";
   const vf = $("vsFinal");
@@ -487,26 +497,27 @@ function vsMatchEndBody(winnerGi) {
       .map((st) => {
         const isBot = !_on && st.isBot;
         const lv = isBot ? botLevelForSlot(st.slot) : 0;
-        const nameSuffix = isBot
-          ? " (LV " + lv + ")"
+        const nameKind = isBot
+          ? "bot"
           : _on
             ? !onlineSessionState.isSpectator && st.idx === 0
-              ? " · YOU"
-              : ""
+              ? "you"
+              : "plain"
             : st.isBot
-              ? ""
-              : " · HUMAN";
+              ? "plain"
+              : "human";
         const brief = vsBriefStats(st);
         return (
           '<div class="vfr' +
           (giOf(st) === winnerGi ? " win" : "") +
           '" data-slot="' +
           st.slot +
-          '" title="Tap to see this player\'s details"><span class="lb2" style="color:' +
+          '" title="' +
+          playerRowTip() +
+          '"><span class="lb2" style="color:' +
           st.color +
           '">' +
-          escapeHtml(st.label) +
-          nameSuffix +
+          playerRowNameHtml(st.label, nameKind, lv) +
           '</span><span class="st2">' +
           brief
             .map(
@@ -556,11 +567,11 @@ function vsCumOf(slot) {
 }
 
 function fmtPpsC(c) {
-  return c.ms > 0 ? (c.pieces / (c.ms / 1000)).toFixed(2) : "0.00";
+  return c.ms > 0 ? formatFixed(c.pieces / (c.ms / 1000), 2) : formatFixed(0, 2);
 }
 
 function fmtApmC(c) {
-  return c.ms > 0 ? ((c.atk * 60000) / c.ms).toFixed(1) : "0.0";
+  return c.ms > 0 ? formatFixed((c.atk * 60000) / c.ms, 1) : formatFixed(0, 1);
 }
 
 function vsBriefStats(st) {
@@ -569,26 +580,26 @@ function vsBriefStats(st) {
   const sub = versusLobbyState.vs.submode;
   if (sub === "battle" || sub === "wide")
     return [
-      { v: wins, k: "WINS" },
-      { v: Math.round(c.atk), k: "ATK SENT" },
-      { v: Math.round(c.recv), k: "ATK RECV" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatInt(Math.round(c.atk)), k: vsStatLabel("atkSent") },
+      { v: formatInt(Math.round(c.recv)), k: vsStatLabel("atkRecv") },
     ];
   if (sub === "sprint")
     return [
-      { v: wins, k: "WINS" },
-      { v: c.ms > 0 ? fmtTime(c.ms) : "—", k: "TIME" },
-      { v: fmtPpsC(c), k: "PPS" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: c.ms > 0 ? fmtTime(c.ms) : "—", k: vsStatLabel("time") },
+      { v: fmtPpsC(c), k: vsStatLabel("pps") },
     ];
   if (sub === "ultra")
     return [
-      { v: wins, k: "WINS" },
-      { v: Math.round(c.score).toLocaleString("en-US"), k: "SCORE" },
-      { v: c.lines, k: "LINES" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatNumber(Math.round(c.score)), k: vsStatLabel("score") },
+      { v: formatInt(c.lines), k: vsStatLabel("lines") },
     ];
   return [
-    { v: wins, k: "WINS" },
-    { v: fmtTime(c.ms), k: "TIME" },
-    { v: c.lvl, k: "LEVEL" },
+    { v: formatInt(wins), k: vsStatLabel("wins") },
+    { v: fmtTime(c.ms), k: vsStatLabel("time") },
+    { v: formatInt(c.lvl), k: vsStatLabel("level") },
   ];
 }
 
@@ -603,50 +614,50 @@ function vsDetailStats(slot) {
   const sub = versusLobbyState.vs.submode;
   let headline, stats;
   if (sub === "battle" || sub === "wide") {
-    headline = { v: Math.round(c.atk), k: "TOTAL ATTACK SENT" };
+    headline = { v: formatInt(Math.round(c.atk)), k: vsStatLabel("totalAttackSent") };
     stats = [
-      { v: Math.round(c.atk), k: "ATTACK SENT" },
-      { v: Math.round(c.recv), k: "ATTACK RECEIVED" },
-      { v: fmtApmC(c), k: "APM" },
-      { v: wins, k: "WINS" },
-      { v: c.lines, k: "LINES" },
-      { v: Math.max(c.combo, 0), k: "MAX COMBO" },
-      { v: fmtPpsC(c), k: "PPS" },
-      { v: c.pieces, k: "PIECES" },
-      { v: fmtTime(c.ms), k: "TIME" },
+      { v: formatInt(Math.round(c.atk)), k: vsStatLabel("attackSent") },
+      { v: formatInt(Math.round(c.recv)), k: vsStatLabel("attackReceived") },
+      { v: fmtApmC(c), k: vsStatLabel("apm") },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatInt(c.lines), k: vsStatLabel("lines") },
+      { v: formatInt(Math.max(c.combo, 0)), k: vsStatLabel("maxCombo") },
+      { v: fmtPpsC(c), k: vsStatLabel("pps") },
+      { v: formatInt(c.pieces), k: vsStatLabel("pieces") },
+      { v: fmtTime(c.ms), k: vsStatLabel("time") },
     ];
   } else if (sub === "sprint") {
-    headline = { v: c.ms > 0 ? fmtTimeP(c.ms) : "—", k: "CLEAR TIME" };
+    headline = { v: c.ms > 0 ? fmtTimeP(c.ms) : "—", k: vsStatLabel("clearTime") };
     stats = [
-      { v: wins, k: "WINS" },
-      { v: c.lines, k: "LINES" },
-      { v: c.pieces, k: "PIECES" },
-      { v: fmtPpsC(c), k: "PPS" },
-      { v: Math.max(c.combo, 0), k: "MAX COMBO" },
-      { v: Math.round(c.score).toLocaleString("en-US"), k: "SCORE" },
-      { v: c.lvl, k: "LEVEL" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatInt(c.lines), k: vsStatLabel("lines") },
+      { v: formatInt(c.pieces), k: vsStatLabel("pieces") },
+      { v: fmtPpsC(c), k: vsStatLabel("pps") },
+      { v: formatInt(Math.max(c.combo, 0)), k: vsStatLabel("maxCombo") },
+      { v: formatNumber(Math.round(c.score)), k: vsStatLabel("score") },
+      { v: formatInt(c.lvl), k: vsStatLabel("level") },
     ];
   } else if (sub === "ultra") {
-    headline = { v: Math.round(c.score).toLocaleString("en-US"), k: "FINAL SCORE" };
+    headline = { v: formatNumber(Math.round(c.score)), k: vsStatLabel("finalScore") };
     stats = [
-      { v: wins, k: "WINS" },
-      { v: c.lines, k: "LINES" },
-      { v: c.pieces, k: "PIECES" },
-      { v: fmtPpsC(c), k: "PPS" },
-      { v: Math.max(c.combo, 0), k: "MAX COMBO" },
-      { v: fmtTime(c.ms), k: "TIME" },
-      { v: c.lvl, k: "LEVEL" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatInt(c.lines), k: vsStatLabel("lines") },
+      { v: formatInt(c.pieces), k: vsStatLabel("pieces") },
+      { v: fmtPpsC(c), k: vsStatLabel("pps") },
+      { v: formatInt(Math.max(c.combo, 0)), k: vsStatLabel("maxCombo") },
+      { v: fmtTime(c.ms), k: vsStatLabel("time") },
+      { v: formatInt(c.lvl), k: vsStatLabel("level") },
     ];
   } else {
-    headline = { v: fmtTime(c.ms), k: "SURVIVAL TIME" };
+    headline = { v: fmtTime(c.ms), k: vsStatLabel("survivalTime") };
     stats = [
-      { v: wins, k: "WINS" },
-      { v: c.lvl, k: "LEVEL" },
-      { v: c.lines, k: "LINES" },
-      { v: c.pieces, k: "PIECES" },
-      { v: fmtPpsC(c), k: "PPS" },
-      { v: Math.round(c.score).toLocaleString("en-US"), k: "SCORE" },
-      { v: Math.max(c.combo, 0), k: "MAX COMBO" },
+      { v: formatInt(wins), k: vsStatLabel("wins") },
+      { v: formatInt(c.lvl), k: vsStatLabel("level") },
+      { v: formatInt(c.lines), k: vsStatLabel("lines") },
+      { v: formatInt(c.pieces), k: vsStatLabel("pieces") },
+      { v: fmtPpsC(c), k: vsStatLabel("pps") },
+      { v: formatNumber(Math.round(c.score)), k: vsStatLabel("score") },
+      { v: formatInt(Math.max(c.combo, 0)), k: vsStatLabel("maxCombo") },
     ];
   }
   return { headline: headline, stats: stats };
@@ -706,7 +717,7 @@ export function updatePings() {
     if (el) {
       if (ms != null) {
         const val = Math.round(ms);
-        el.textContent = val + "ms";
+        el.textContent = pingText(val);
         el.className = "ping-val " + pingClass(val);
       } else {
         el.textContent = "--";
@@ -722,7 +733,7 @@ export function updatePings() {
       const ms = onlineSessionState.onlinePing[p.id];
       if (ms != null) {
         const v = Math.round(ms);
-        lel.textContent = " · " + v + "ms";
+        lel.textContent = " · " + pingText(v);
         lel.className = "mpc-ping " + pingClass(v);
       } else {
         lel.textContent = "";
@@ -735,8 +746,8 @@ export function updatePings() {
 export function vsUpdateHud() {
   const rl = $("vsRoundLbl"),
     rl2 = $("vsRoundLbl2");
-  setText(rl, "ROUND " + versusLobbyState.vsRound);
-  if (rl2) setText(rl2, "ROUND " + versusLobbyState.vsRound);
+  setText(rl, roundLabelText(versusLobbyState.vsRound));
+  if (rl2) setText(rl2, roundLabelText(versusLobbyState.vsRound));
   for (const st of MP.stations) {
     stUpdateStats(st);
     const wt = String(MP.wins[giOf(st)]);

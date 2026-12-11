@@ -46,6 +46,41 @@ describe("server settings", () => {
     expect(config.statsLogMs).toBe(0);
   });
 
+  it("reads the failover timing, with defaults of 3 seconds to look and 10 to expire a heartbeat", () => {
+    const defaults = loadConfig({}).config;
+    expect(defaults.failoverSweepMs).toBe(3_000);
+    expect(defaults.podTtlMs).toBe(10_000);
+    const { config, problems } = loadConfig({
+      FAILOVER_SWEEP_SECONDS: "5",
+      POD_TTL_SECONDS: "30",
+    });
+    expect(problems).toEqual([]);
+    expect(config.failoverSweepMs).toBe(5_000);
+    expect(config.podTtlMs).toBe(30_000);
+    const bad = loadConfig({ FAILOVER_SWEEP_SECONDS: "0", POD_TTL_SECONDS: "2" });
+    expect(bad.problems).toHaveLength(2);
+    expect(bad.config.failoverSweepMs).toBe(3_000);
+    expect(bad.config.podTtlMs).toBe(10_000);
+  });
+
+  it("reads the lifetime of the leases in seconds, from 3 to 300", () => {
+    expect(loadConfig({}).config.leaseTtlMs).toBe(15_000);
+    expect(loadConfig({ LEASE_SECONDS: "30" }).config.leaseTtlMs).toBe(30_000);
+    const bad = loadConfig({ LEASE_SECONDS: "2" });
+    expect(bad.problems.join(" ")).toContain("LEASE_SECONDS");
+    expect(bad.config.leaseTtlMs).toBe(15_000);
+    expect(loadConfig({ LEASE_SECONDS: "301" }).config.leaseTtlMs).toBe(15_000);
+  });
+
+  it("hands the rooms of a stopping process over unless told not to", () => {
+    expect(loadConfig({}).config.handoverOnStop).toBe(true);
+    expect(loadConfig({ HANDOVER_ON_STOP: "off" }).config.handoverOnStop).toBe(false);
+    expect(loadConfig({ HANDOVER_ON_STOP: "true" }).config.handoverOnStop).toBe(true);
+    const bad = loadConfig({ HANDOVER_ON_STOP: "maybe" });
+    expect(bad.problems).toHaveLength(1);
+    expect(bad.config.handoverOnStop).toBe(true);
+  });
+
   it("lists every wrong value and keeps the default for it", () => {
     const { config, problems } = loadConfig({
       PORT: "99999",

@@ -36,6 +36,7 @@ body {
   --btnH: 64px;
   --barH: 0px;
   --tglW: clamp(82px, 23vw, 120px);
+  --ddW: clamp(94px, 25vw, 120px);
   background: var(--bg);
   color: var(--txt);
   font-family: "IBM Plex Mono", ui-monospace, monospace;

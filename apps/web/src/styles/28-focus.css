@@ -1,0 +1,15 @@
+/*
+ * The mark on the control that the keyboard or the gamepad has focused.
+ * `.kb-focus` is set by the page's own arrow-key and d-pad movement (ui/focus-layers.ts); the
+ * `:focus-visible` rule draws the same mark for Tab, and the browser shows it only for keyboard use.
+ */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a[href]:focus-visible,
+[role="button"]:focus-visible,
+.kb-focus {
+  outline: 2px solid var(--acchi);
+  outline-offset: 2px;
+}

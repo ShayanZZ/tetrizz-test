@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { log } from "../core/logger";
+import { formatTrimmed, readNumberText, tPlain } from "../i18n";
 import { MOBILE, configState, noop, softMs } from "../core/config";
 import { ACTION_MAP, PLAY_ONLY, bindingsState, heldSet } from "../input/bindings";
 import { game, input, recomputeSoft } from "../game/state";
@@ -151,7 +152,7 @@ export function openValueEditor(val, step) {
   const inp = document.createElement("input");
   inp.type = "text";
   inp.inputMode = "decimal";
-  inp.value = String(orig);
+  inp.value = formatTrimmed(orig, 4);
   val.textContent = "";
   val.appendChild(inp);
   let done = false;
@@ -160,11 +161,11 @@ export function openValueEditor(val, step) {
     done = true;
     game.activeValueFinish = null;
     if (inp.parentNode) inp.remove();
-    val.textContent = String(v);
+    val.textContent = formatTrimmed(v, 4);
     refresh();
   };
   const parse = () => {
-    const r = inp.value.trim();
+    const r = readNumberText(inp.value);
     const n = useFloat ? parseFloat(r) : parseInt(r, 10);
     return r !== "" && !isNaN(n) ? n : null;
   };
@@ -175,7 +176,9 @@ export function openValueEditor(val, step) {
       inp.classList.remove("bad");
       void inp.offsetWidth;
       inp.classList.add("bad");
-      showEditNote("Enter a number between " + min + " and " + max);
+      showEditNote(
+        tPlain("edit.numberRange", { min: formatTrimmed(min, 4), max: formatTrimmed(max, 4) }),
+      );
       return false;
     }
     apply(n);

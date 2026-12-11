@@ -3,7 +3,7 @@ import { log } from "../core/logger";
 import { bindingsState } from "../input/bindings";
 import { game } from "../game/state";
 import { togglePause } from "../game/game";
-import { cfIsOpen } from "../ui/settings";
+import { cfIsOpen } from "../ui/confirm";
 import { onlineSessionState } from "../net/online-session";
 
 window.addEventListener(

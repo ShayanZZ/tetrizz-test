@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { fxRandom } from "../core/random";
+import { tPlain } from "../i18n";
 import { PIECES, tryRotateOn } from "@tetrizz/core";
 import { HID, MAX_RESETS, MOBILE, clearScale, configState, dims } from "../core/config";
 import { emitEvent } from "../core/events";
@@ -494,7 +495,7 @@ export function updateChipsFor(cv, bv, ce, be) {
   if (!ce || !be) return;
   if (cv >= 1) {
     const _pc = ce.dataset.n || "";
-    ce.textContent = "COMBO ×" + cv;
+    ce.textContent = tPlain("chip.combo", { n: String(cv) });
     ce.classList.add("show");
     if (_pc !== String(cv)) {
       ce.dataset.n = String(cv);
@@ -516,7 +517,7 @@ export function updateChipsFor(cv, bv, ce, be) {
   }
   if (bv >= 2) {
     const prev = be.dataset.n || "";
-    be.textContent = "B2B ×" + bv;
+    be.textContent = tPlain("chip.b2b", { n: String(bv) });
     be.classList.toggle("hot", bv >= 4 && bv <= 5);
     be.classList.toggle("blaze", bv >= 6 && bv <= 7);
     be.classList.toggle("inferno", bv >= 8 && bv <= 9);

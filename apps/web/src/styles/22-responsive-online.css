@@ -13,7 +13,7 @@
   }
   #onlineLobby .swap-btn,
   #onlineLobby .kick-btn {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 @media (pointer: fine) {

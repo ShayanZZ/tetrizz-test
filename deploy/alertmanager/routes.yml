@@ -29,8 +29,14 @@ inhibit_rules:
     target_matchers: ['alertname="HostDiskLow"']
   - source_matchers: ['alertname="TetrizzDatabaseOverBudget"']
     target_matchers: ['alertname="TetrizzDatabaseNearBudget"']
+  # Only the same process's alerts: one server of several being down must not hide the others' problems.
   - source_matchers: ['alertname="TetrizzServerDown"']
     target_matchers:
       [
-        'alertname=~"Tetrizz(DatabaseDown|DatabaseErrors|MaintenanceStalled|EventLoopLag|ConnectionsRefused|NotificationsFailing)"',
+        'alertname=~"Tetrizz(DatabaseDown|DatabaseErrors|EventLoopLag|ConnectionsRefused|NotificationsFailing)"',
       ]
+    equal: [instance]
+  # Without the store no process can take the lease, so the missing janitor is the same problem.
+  - source_matchers: ['alertname="TetrizzBackplaneDown"']
+    target_matchers: ['alertname=~"Tetrizz(NoJanitor|LeaseLost)"']
+    equal: [job]

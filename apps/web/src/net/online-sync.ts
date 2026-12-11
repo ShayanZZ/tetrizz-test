@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
+import { forcedLeaveText, hostFallbackName, leftBannerText, nowHostText } from "./online-labels";
 import { log } from "../core/logger";
 import { storage } from "../core/storage";
 import { game } from "../game/state";
@@ -81,7 +82,7 @@ export function markOnlineLeft(pid, bannerTxt) {
   if (st && !st.left) {
     st.left = true;
     if (versusLobbyState.vsActive && st.alive) {
-      stBanner(st, bannerTxt || "LEFT", "#f5546b", "round");
+      stBanner(st, bannerTxt || leftBannerText(), "#f5546b", "round");
     }
   }
   updateOnlinePlayerList();
@@ -92,11 +93,11 @@ export function handleHostDeparture(msg) {
     const deadHost = (msg && msg.from) || onlineSessionState.onlineHostId;
     if (!deadHost || deadHost === onlineSessionState.myPlayerId) return;
     let present = false,
-      deadName = "HOST";
+      deadName = hostFallbackName();
     for (let i = 0; i < onlineSessionState.onlinePlayersList.length; i++) {
       if (onlineSessionState.onlinePlayersList[i].id === deadHost) {
         present = true;
-        deadName = onlineSessionState.onlinePlayersList[i].username || "HOST";
+        deadName = onlineSessionState.onlinePlayersList[i].username || hostFallbackName();
         break;
       }
     }
@@ -108,7 +109,7 @@ export function handleHostDeparture(msg) {
     );
     MQ.seen.delete(deadHost);
     MQ.dead.add(deadHost);
-    markOnlineLeft(deadHost, deadName + " LEFT");
+    markOnlineLeft(deadHost, leftBannerText(deadName));
     let successor = null;
     if (msg && msg.newHost) {
       for (let j = 0; j < onlineSessionState.onlinePlayersList.length; j++) {
@@ -125,7 +126,7 @@ export function handleHostDeparture(msg) {
       successor = players[0] || onlineSessionState.onlinePlayersList[0];
     }
     if (!successor) {
-      forcedLeave("The room was closed.");
+      forcedLeave(forcedLeaveText("closed"));
       return;
     }
     onlineSessionState.onlineHostId = successor.id;
@@ -144,7 +145,7 @@ export function handleHostDeparture(msg) {
       } catch (_) {
         log.debug("net/online-sync.handleHostDeparture", _);
       }
-      showEditNote("You are now the HOST");
+      showEditNote(nowHostText());
       relayPushRoster();
       if (game.state === "vsround" && !versusLobbyState.vsMatchOver) {
         clearTimeout(versusLobbyState.vsRoundT);

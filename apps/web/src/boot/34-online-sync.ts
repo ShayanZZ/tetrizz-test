@@ -1,7 +1,14 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { gameRandom } from "../core/random";
-import { escapeHtml } from "../core/escape";
+import { onLocaleChange, t as translate, tPlain } from "../i18n";
+import { onOff } from "../ui/option-labels";
+import {
+  defaultPlayerName,
+  kickConfirmHtml,
+  kickedBannerText,
+  transferConfirmHtml,
+} from "../net/online-labels";
 import { log, swallow } from "../core/logger";
 import { storage, tabStorage } from "../core/storage";
 import { intercept, onEvent, onBefore } from "../core/events";
@@ -10,7 +17,8 @@ import { game } from "../game/state";
 import { SFX } from "../engine/engine";
 import { $, layout } from "../ui/layout";
 import { openOverlay, saveSession } from "../game/game";
-import { askConfirm, syncOnlineBackendToggle } from "../ui/settings";
+import { syncOnlineBackendToggle } from "../ui/settings";
+import { askConfirm } from "../ui/confirm";
 import { networkConfigReady } from "../net/net-config";
 import { MP, giOfSlot, versusLobbyState, vsGarbageMode } from "../versus/lobby";
 import { setMpGauges } from "../versus/garbage";
@@ -193,7 +201,7 @@ intercept("togglePause", function () {
   const lb = document.getElementById("onlinePauseLeaveBtn");
   if (lb)
     lb.addEventListener("click", () => {
-      askConfirm("Leave this room and return to menu?", "LEAVE", () => leaveOnlineRoom(true));
+      askConfirm(tPlain("confirm.leaveRoom"), tPlain("confirm.leave"), () => leaveOnlineRoom(true));
     });
   const rb = document.getElementById("onlinePauseResumeBtn");
   if (rb)
@@ -206,7 +214,7 @@ intercept("togglePause", function () {
   const lob = document.getElementById("onlinePauseLobbyBtn");
   if (lob)
     lob.addEventListener("click", () => {
-      askConfirm("Stop watching and return to the <b>lobby</b>?", "TO LOBBY", () =>
+      askConfirm(translate("online.confirmStopWatching"), tPlain("online.toLobby"), () =>
         backToOnlineLobby(),
       );
     });
@@ -216,9 +224,9 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest ? e.target.closest("button") : null;
   if (!t) return;
   if (t.id === "tglOnlinePwd") {
-    const on = t.textContent === "OFF";
-    t.textContent = on ? "ON" : "OFF";
+    const on = t.classList.contains("off");
     t.classList.toggle("off", !on);
+    t.textContent = onOff(on);
     const step = document.getElementById("stepOnlinePwd");
     if (step) step.style.display = on ? "grid" : "none";
     const inp = document.getElementById("onlineRoomPassword");
@@ -236,7 +244,7 @@ document.addEventListener("click", (e) => {
   if (t.id === "onlineLeaveBtn") {
     e.preventDefault();
     if (onlineSessionState.onlineRoomId)
-      askConfirm("Leave this room and return to menu?", "LEAVE", () => leaveOnlineRoom(true));
+      askConfirm(tPlain("confirm.leaveRoom"), tPlain("confirm.leave"), () => leaveOnlineRoom(true));
     else cancelReconnect();
     return;
   }
@@ -271,7 +279,7 @@ document.addEventListener("click", (e) => {
   }
   if (t.id === "btnCopyCode") {
     copyText(onlineSessionState.onlineRoomId);
-    copyFlash(t, "COPIED ✓");
+    copyFlash(t, tPlain("online.copied"));
     return;
   }
   if (t.id === "btnShareLink") {
@@ -280,13 +288,13 @@ document.addEventListener("click", (e) => {
       navigator
         .share({
           title: "TetriZZ",
-          text: "Join my room " + onlineSessionState.onlineRoomId,
+          text: tPlain("online.shareText", { code: onlineSessionState.onlineRoomId }),
           url: url,
         })
         .catch(swallow("boot/online-sync.promise"));
     } else {
       copyText(url);
-      copyFlash(t, "COPIED ✓");
+      copyFlash(t, tPlain("online.copied"));
     }
     return;
   }
@@ -295,8 +303,8 @@ document.addEventListener("click", (e) => {
       (p) => p.id === t.dataset.hostxfer,
     );
     askConfirm(
-      "Make <b>" + escapeHtml((hp && hp.username) || "PLAYER") + "</b> the new <b>HOST</b>?",
-      "TRANSFER",
+      transferConfirmHtml((hp && hp.username) || defaultPlayerName()),
+      tPlain("online.transfer"),
       () => transferHostTo(t.dataset.hostxfer),
     );
     return;
@@ -308,12 +316,12 @@ document.addEventListener("click", (e) => {
   if (t.dataset.kick) {
     const kp = (onlineSessionState.onlinePlayersList || []).find((p) => p.id === t.dataset.kick);
     askConfirm(
-      "Kick <b>" + escapeHtml((kp && kp.username) || "PLAYER") + "</b> from the room?",
-      "KICK",
+      kickConfirmHtml((kp && kp.username) || defaultPlayerName()),
+      tPlain("online.kick"),
       () => {
         const kid = t.dataset.kick;
         netSend("kick", { target: kid });
-        markOnlineLeft(kid, "KICKED");
+        markOnlineLeft(kid, kickedBannerText());
         activeBackend().kick({
           roomId: onlineSessionState.onlineRoomId,
           myId: onlineSessionState.myPlayerId,
@@ -351,3 +359,8 @@ try {
 } catch (_) {
   log.debug("boot/34-online-sync#3", _);
 }
+
+onLocaleChange(() => {
+  const pwd = document.getElementById("tglOnlinePwd");
+  if (pwd) pwd.textContent = onOff(!pwd.classList.contains("off"));
+});

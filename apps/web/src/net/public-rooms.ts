@@ -6,6 +6,7 @@
  */
 import { SERVER_PLAYER_LIMIT, type ListRoomsResult, type PublicRoomInfo } from "@tetrizz/protocol";
 import { escapeHtml } from "../core/escape";
+import { t, tPlain, type MessageKey } from "../i18n";
 
 /** How often an open Online screen asks for the list. */
 export const ROOM_LIST_REFRESH_MS = 5000;
@@ -17,57 +18,79 @@ export const ROOM_LIST_WATCH_MS = 1000;
 export type RoomListState =
   { kind: "loading" } | { kind: "ok"; rooms: PublicRoomInfo[]; total: number } | { kind: "failed" };
 
-/** What a rule's mode name reads as on a row (`battle` becomes `BATTLE`). */
+/** The rule modes a room can play, by the id the server carries, as keys of the string table. */
+const MODE_KEYS: Readonly<Record<string, MessageKey>> = {
+  battle: "publicRooms.modeBattle",
+  wide: "publicRooms.modeWide",
+  endless: "publicRooms.modeEndless",
+  ultra: "publicRooms.modeUltra",
+  sprint: "publicRooms.modeSprint",
+};
+
+/**
+ * What a rule's mode reads as on a row: a mode the page knows by its id is named in the current
+ * language; an id it does not know (a newer server's mode) is read as a label (`wide-4` becomes
+ * `WIDE 4`), as it was before the names moved into the table.
+ */
 export function modeLabel(mode: string): string {
+  const key = Object.hasOwn(MODE_KEYS, mode) ? MODE_KEYS[mode] : undefined;
+  if (key) return tPlain(key);
   return mode
     .replace(/[^a-z0-9]+/gi, " ")
     .trim()
     .toUpperCase();
 }
 
-const LOCK_ICON =
-  '<svg class="pr-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Password needed" role="img"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+/** The padlock on a room that asks for a password; its name is read when the row is drawn. */
+function lockIcon(): string {
+  return (
+    '<svg class="pr-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="' +
+    escapeHtml(tPlain("publicRooms.lockTip")) +
+    '" role="img"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
+  );
+}
 
 function rowHtml(room: PublicRoomInfo): string {
   const full = room.players >= SERVER_PLAYER_LIMIT;
   const details = [
     room.host ? escapeHtml(room.host) : "",
     room.mode ? escapeHtml(modeLabel(room.mode)) : "",
-    room.spectators > 0 ? `${room.spectators} WATCHING` : "",
+    room.spectators > 0 ? t("publicRooms.watching", { n: String(room.spectators) }) : "",
   ].filter(Boolean);
   const code = escapeHtml(room.code);
   return (
     '<div class="pr-row">' +
     `<div class="pr-main"><span class="pr-code">${code}</span>` +
     `<span class="pr-sub">${details.join(" · ")}</span></div>` +
-    `<span class="pr-seats" title="Players seated">${room.players}/${SERVER_PLAYER_LIMIT}</span>` +
-    (room.locked ? LOCK_ICON : "") +
-    `<button class="copy-btn pr-join" type="button" data-pubjoin="${code}">${full ? "WATCH" : "JOIN"}</button>` +
+    `<span class="pr-seats" title="${escapeHtml(tPlain("publicRooms.seatsTip"))}">${room.players}/${SERVER_PLAYER_LIMIT}</span>` +
+    (room.locked ? lockIcon() : "") +
+    `<button class="copy-btn pr-join" type="button" data-pubjoin="${code}">${t(full ? "publicRooms.watch" : "publicRooms.join")}</button>` +
     "</div>"
   );
 }
 
 /** The count beside the title and the rows under it, for one state of the list. */
 export function renderRoomList(state: RoomListState): { count: string; html: string } {
-  if (state.kind === "loading") return { count: "", html: '<div class="pr-empty">LOADING…</div>' };
+  if (state.kind === "loading")
+    return { count: "", html: `<div class="pr-empty">${t("publicRooms.loading")}</div>` };
   if (state.kind === "failed") {
     return {
       count: "",
-      html: '<div class="pr-empty">Could not load the room list. Trying again soon.</div>',
+      html: `<div class="pr-empty">${t("publicRooms.failed")}</div>`,
     };
   }
   if (!state.rooms.length) {
     return {
-      count: "NONE OPEN",
-      html: '<div class="pr-empty">No public rooms right now. Create one and set it to PUBLIC.</div>',
+      count: tPlain("publicRooms.noneOpen"),
+      html: `<div class="pr-empty">${t("publicRooms.empty")}</div>`,
     };
   }
   const more = state.total - state.rooms.length;
   return {
-    count: `${state.total} OPEN`,
+    count: tPlain("publicRooms.open", { n: String(state.total) }),
     html:
       state.rooms.map(rowHtml).join("") +
-      (more > 0 ? `<div class="pr-empty">+ ${more} more not shown</div>` : ""),
+      (more > 0 ? `<div class="pr-empty">${t("publicRooms.more", { n: String(more) })}</div>` : ""),
   };
 }
 

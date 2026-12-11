@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { log, swallow } from "../core/logger";
 import { clamp, configState } from "../core/config";
+import { tPlain } from "../i18n";
 import { $, layoutState, savePractice } from "../ui/layout";
 import { selectMode } from "../ui/settings";
 import {
@@ -13,6 +14,10 @@ import {
   selectedBoard,
 } from "./board-library";
 import { versusLobbyState } from "../versus/lobby";
+import { CAPTURE_NOTE, captureInfoText } from "./capture-labels";
+
+/** How long a shared screen is watched before its frame is frozen for selecting. */
+const LIVE_FREEZE_MS = 3000;
 
 export const captureState = {
   capStream: null,
@@ -83,17 +88,17 @@ export function capFromFile(file, kind) {
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
-    capNote("Could not read that image.", true);
+    capNote(tPlain("capture.imageUnreadable"), true);
   };
   img.src = url;
 }
 
 export async function capFromScreen() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    capNote("Screen capture is not supported in this browser.", true);
+    capNote(tPlain("capture.screenUnsupported"), true);
     return;
   }
-  capNote("Choose the window or screen that shows the board…");
+  capNote(tPlain("capture.chooseWindow"));
   try {
     const s = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 15, cursor: "never" },
@@ -102,7 +107,7 @@ export async function capFromScreen() {
     setTimeout(() => window.focus(), 100);
     capStartLive(s, "screen");
   } catch (_) {
-    capNote("Screen capture was cancelled.", true);
+    capNote(tPlain("capture.screenCancelled"), true);
   }
 }
 
@@ -111,7 +116,7 @@ export function capFromCamera() {
   if (ci) {
     ci.value = "";
     ci.click();
-  } else capNote("Camera is not available here.", true);
+  } else capNote(tPlain("capture.cameraUnavailable"), true);
 }
 
 function capStartLive(stream, kind) {
@@ -133,12 +138,15 @@ function capStartLive(stream, kind) {
   $("capSelectUI").style.display = "none";
   if (kind === "screen") {
     capNote(
-      "Switch to the board window if needed — the frame freezes automatically in 3 seconds, or click CAPTURE FRAME now.",
+      tPlain("capture.freezeSoon", {
+        seconds: String(LIVE_FREEZE_MS / 1000),
+        button: tPlain("library.captureFrame"),
+      }),
     );
     capStartLive._t = setTimeout(() => {
       if (captureState.capMode === "live") capFreeze();
-    }, 3000);
-  } else capNote("Drag on the image to select the playfield.");
+    }, LIVE_FREEZE_MS);
+  } else capNote(tPlain("capture.dragPlayfield"));
   cancelAnimationFrame(captureState.capRaf);
   const loop = () => {
     if (captureState.capMode !== "live") return;
@@ -214,9 +222,7 @@ function capToSelect(srcCanvas, kind) {
   if (w) w.style.display = "";
   $("capLiveUI").style.display = "none";
   $("capSelectUI").style.display = "";
-  capNote(
-    "Drag over the board — or over the whole screenshot, or just the stack. The detector finds the cells, the field and the stack by itself.",
-  );
+  capNote(tPlain("capture.dragAnything"));
   capDrawSelect();
 }
 
@@ -304,7 +310,7 @@ export function capPointerUp() {
   captureState.capDragging = false;
   if (captureState.capRect && (captureState.capRect.w < 8 || captureState.capRect.h < 8)) {
     captureState.capRect = null;
-    capNote("Selection too small — drag across the whole playfield.", true);
+    capNote(tPlain("capture.selectionTooSmall"), true);
   }
   capDrawSelect();
 }
@@ -823,7 +829,7 @@ function capReadBoard(an, opt) {
       vis: opt.rows || 20,
       grid: Array.from({ length: opt.rows || 20 }, () => new Array(opt.cols || 10).fill(0)),
       blocks: 0,
-      note: "No blocks found in the selection.",
+      notes: [CAPTURE_NOTE.noBlocks],
     };
   const main = cl[0];
   let rt = 1e9,
@@ -906,7 +912,7 @@ function capReadBoard(an, opt) {
   }
 
   let W = opt.cols > 0 ? opt.cols : 0,
-    autoNote = "";
+    autoNoteKey = "";
   if (!W && wallA >= 0) W = wallB - wallA;
   if (!W) {
     let rr = -1;
@@ -938,10 +944,7 @@ function capReadBoard(an, opt) {
     p = wallA;
   } else if (nC <= W) {
     p = Math.round((nC - W) / 2);
-    autoNote =
-      nC < W
-        ? "The selection is narrower than the board — placed in the middle (use ◀ ▶ to move it)."
-        : "";
+    autoNoteKey = nC < W ? CAPTURE_NOTE.narrower : "";
   } else {
     const wallBonus = (q) => {
       const inner = WS.slice(q + 1, q + W)
@@ -1108,10 +1111,9 @@ function capReadBoard(an, opt) {
     nC,
     nR,
     stackH: sh,
-    note:
-      autoNote +
-      (clipped ? " Stack is taller than the board — top rows were cut." : "") +
-      (grayMode ? " (grey-only board)" : ""),
+    notes: [autoNoteKey, clipped && CAPTURE_NOTE.clipped, grayMode && CAPTURE_NOTE.grey].filter(
+      Boolean,
+    ),
   };
 }
 
@@ -1172,17 +1174,7 @@ export function capPrevDraw() {
   c.stroke();
   drawStyledGrid(c, rd.grid, cols, vis, cs, 0, 0);
   const info = $("capPrevInfo");
-  if (info)
-    info.textContent =
-      rd.blocks +
-      " blocks · " +
-      cols +
-      "×" +
-      vis +
-      " board · cell ≈ " +
-      Math.round(o.an.S / o.an.scale) +
-      " px" +
-      (rd.note ? " · " + rd.note.trim() : "");
+  if (info) info.textContent = captureInfoText(rd, Math.round(o.an.S / o.an.scale));
   const a = $("capPcV"),
     b = $("capPrV");
   if (a) a.textContent = cols;
@@ -1266,14 +1258,11 @@ export function capPrevRun() {
 
 export function capApply() {
   if (captureState.capMode !== "select" || !captureState.capSrc) {
-    capNote("Load or capture an image first.", true);
+    capNote(tPlain("capture.needImage"), true);
     return;
   }
   if (!captureState.capRect || captureState.capRect.w < 8 || captureState.capRect.h < 8) {
-    capNote(
-      "Drag on the image to select an area first — the whole screenshot, just the board, or only the stack all work.",
-      true,
-    );
+    capNote(tPlain("capture.needSelection"), true);
     return;
   }
   let an = null;
@@ -1283,10 +1272,7 @@ export function capApply() {
     an = null;
   }
   if (!an) {
-    capNote(
-      "Could not find any blocks to read in that area. Try a bigger area that includes some coloured blocks.",
-      true,
-    );
+    capNote(tPlain("capture.noBlocksInArea"), true);
     return;
   }
   captureState.capDet = {
@@ -1314,13 +1300,13 @@ export function capPrevSave() {
   if (!o || !o.res) return;
   const rd = o.res;
   if (!rd.blocks) {
-    capNote("No blocks found — nothing to save.", true);
+    capNote(tPlain("capture.nothingToSave"), true);
     return;
   }
   addBoardEntry(rd.grid, rd.cols, rd.vis, true);
   const ent = selectedBoard();
   if (ent) {
-    ent.note = "Captured from an image.";
+    ent.note = tPlain("capture.savedNote");
     bvqCommit(ent);
   }
   savePractice();
@@ -1328,5 +1314,5 @@ export function capPrevSave() {
   const n = rd.blocks;
   captureState.capDet = null;
   capPrevShow(false);
-  capNote("Board saved ✓ (" + n + " blocks) — it is selected in Saved Boards below.");
+  capNote(tPlain("capture.boardSaved", { n: String(n), library: tPlain("library.saved") }));
 }

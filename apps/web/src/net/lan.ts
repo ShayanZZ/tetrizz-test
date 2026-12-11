@@ -1,14 +1,33 @@
 // @ts-nocheck
 import { checkPeerVersion, PROTOCOL_VERSION } from "@tetrizz/protocol";
 import { clock } from "../core/clock";
+import { applyStatic, onLocaleChange, tPlain } from "../i18n";
 import { gameRandom } from "../core/random";
-import { escapeHtml } from "../core/escape";
 import { log } from "../core/logger";
 import { storage } from "../core/storage";
 import { goBack, showScreen } from "../game/game";
-import { askConfirm } from "../ui/settings";
+import { askConfirm, showGameAlert } from "../ui/confirm";
 import { PLAYER_COLORS } from "../ui/brand";
 import { versusLobbyState } from "../versus/lobby";
+import {
+  LAN_TITLE_KEY,
+  ONLINE_TITLE_KEY,
+  lanAddPlayersTip,
+  lanCameraPromptHtml,
+  lanCameraUnavailableHtml,
+  lanHelpHtml,
+  lanImageUnreadableHtml,
+  lanLeaveConfirmHtml,
+  lanLibsMissingHtml,
+  lanNoPlayersHtml,
+  lanNoQrHtml,
+  lanPlayersListHtml,
+  lanQrTooLargeText,
+  lanShareTitle,
+  lanStatusText,
+  setMarkedText,
+} from "./lan-labels";
+import { defaultPlayerName } from "./online-labels";
 import { onlineSessionState } from "./online-session";
 import { netSend, receiveEnvelope } from "./transport";
 import {
@@ -32,6 +51,12 @@ export const lanState = {
   lanCurrentCode: "",
   lanFromLobby: false,
   lanLobbyTimer: null,
+  // The last status line (what it says is written from this, so a language change can write it again),
+  // whether the list of connected players shows players or the note that there are none, and whether the
+  // QR canvas holds the note that the code is too long for a QR.
+  lanStatus: null,
+  lanListLive: false,
+  lanQrFailed: false,
 };
 
 function lanName() {
@@ -40,19 +65,26 @@ function lanName() {
   if (li && li.value.trim()) v = li.value.trim();
   else v = (storage.get("tetris_username") || "").trim();
   v = v.toUpperCase().slice(0, 12);
-  return v || "PLAYER";
+  return v || defaultPlayerName();
 }
 
-function lanSetStatus(s) {
+function lanRenderStatus() {
   const el = document.getElementById("lanStatus");
-  if (el) el.textContent = s;
+  if (!el) return;
+  const st = lanState.lanStatus;
+  el.textContent = lanStatusText(st ? st.id : "waiting", st ? st.detail : undefined);
+}
+
+// `id` is a LanStatusId of `net/lan-labels.ts`; `detail` is the browser's own error text, where there is one.
+function lanSetStatus(id, detail) {
+  if (!document.getElementById("lanStatus")) return;
+  lanState.lanStatus = { id, detail };
+  lanRenderStatus();
 }
 
 function ensureLanLibs() {
   if (typeof qrcode === "undefined" || typeof jsQR === "undefined") {
-    alert(
-      "LAN QR libraries are missing. Please paste the full contents of qrcode.min.js and jsQR.min.js into TetriZZ.html.",
-    );
+    showGameAlert(lanLibsMissingHtml());
     return false;
   }
   return true;
@@ -85,13 +117,14 @@ function lanRoomCode() {
   return "LAN";
 }
 
-function lanSetScreenTitle(text) {
+function lanSetScreenTitle(key) {
   const lobby = document.getElementById("onlineLobby");
   if (!lobby) return;
   const root = lobby.closest(".screen") || lobby.closest(".menu-screen") || lobby.parentElement;
   if (!root) return;
   const title = root.querySelector(".bar-title");
-  if (title) title.textContent = text;
+  if (!title) return;
+  setMarkedText(title, key);
 }
 
 function lanStopLobbyRefresh() {
@@ -151,36 +184,30 @@ function lanOpenHostPanel() {
   lanInjectScreen();
   const s = document.getElementById("lanSetupScreen");
   if (s) s.style.display = "block";
-  lanSetScreenTitle("LAN");
+  lanSetScreenTitle(LAN_TITLE_KEY);
   lanShowHostPanel();
 }
 
-function lanBoxByLabel(labels, hide) {
-  document.querySelectorAll("#onlineLobby span, #onlineLobby div").forEach(function (el) {
-    if (el.children.length === 0) {
-      const t = (el.textContent || "").trim().toUpperCase();
-      if (labels.indexOf(t) >= 0) {
-        let box = el;
-        for (let i = 0; i < 5 && box; i++) {
-          box = box.parentElement;
-          if (box && box.querySelector("button")) break;
-        }
-        if (box) box.style.display = hide ? "none" : "";
-      }
-    }
-  });
+// The room code box and the room password box of the Online lobby are hidden in LAN mode (a LAN room has
+// neither). They are found by what they hold, not by their words, which a language changes.
+function lanSetCodeBoxes(hide) {
+  for (const id of ["displayRoomCode", "olPwdBox"]) {
+    const el = document.getElementById(id);
+    const box = el && el.closest(".online-lobby-box");
+    if (box) box.style.display = hide ? "none" : "";
+  }
 }
 
 function lanApplyLobbyBranding() {
   if (!onlineSessionState.isLanMode) return;
-  lanSetScreenTitle("LAN");
-  lanBoxByLabel(["LAN CODE", "ROOM CODE", "ROOM PASSWORD"], true);
+  lanSetScreenTitle(LAN_TITLE_KEY);
+  lanSetCodeBoxes(true);
   let addBtn = document.getElementById("lanAddPlayerBtn");
   if (!addBtn) {
     addBtn = document.createElement("button");
     addBtn.id = "lanAddPlayerBtn";
     addBtn.className = "menu-btn primary";
-    addBtn.textContent = "ADD LAN PLAYER";
+    setMarkedText(addBtn, "lan.addPlayer");
     addBtn.style.marginTop = "10px";
     const anchor =
       document.getElementById("btnStartMatch") ||
@@ -209,13 +236,13 @@ function lanApplyLobbyBranding() {
 }
 
 function restoreOnlineLobbyBranding() {
-  lanSetScreenTitle("ONLINE");
-  lanBoxByLabel(["LAN CODE", "ROOM CODE", "ROOM PASSWORD"], false);
+  lanSetScreenTitle(ONLINE_TITLE_KEY);
+  lanSetCodeBoxes(false);
   const addBtn = document.getElementById("lanAddPlayerBtn");
   if (addBtn) addBtn.style.display = "none";
   const copy = document.getElementById("btnCopyCode");
   if (copy) {
-    copy.textContent = "COPY CODE";
+    copy.textContent = tPlain("online.copyCode");
     copy.onclick = null;
   }
   const share = document.getElementById("btnShareLink");
@@ -230,59 +257,55 @@ function lanInjectScreen() {
   screen.className = "settings";
   screen.style.display = "none";
   screen.innerHTML = `
-<div class="step" style="margin-bottom:10px"><span class="lb">PLAYER NAME</span><span class="ctl"><input type="text" id="lanUsername" class="tp-name" maxlength="12" placeholder="PLAYER" value=""></span></div>
+<div class="step" style="margin-bottom:10px"><span class="lb" data-i18n="lan.playerName"></span><span class="ctl"><input type="text" id="lanUsername" class="tp-name" maxlength="12" data-i18n-attr="placeholder:online.defaultName" value=""></span></div>
 <div id="lanMain">
-<div class="grp-title">LAN PLAY</div>
-<div class="start-wrap" style="margin-top:min(1.8vh,14px)"><button class="menu-btn primary ol-action-btn" id="btnLanCreate" type="button">CREATE ROOM</button></div>
-<div class="start-wrap" style="margin-top:min(1.2vh,10px)"><button class="menu-btn primary ol-action-btn" id="btnLanJoin" type="button">JOIN ROOM</button></div>
-<div class="start-wrap" style="margin-top:min(1.2vh,10px)"><button class="menu-btn" id="btnLanHelp" type="button">HOW TO CONNECT ?</button></div>
+<div class="grp-title" data-i18n="lan.playTitle"></div>
+<div class="start-wrap" style="margin-top:min(1.8vh,14px)"><button class="menu-btn primary ol-action-btn" id="btnLanCreate" type="button" data-i18n="online.createRoom"></button></div>
+<div class="start-wrap" style="margin-top:min(1.2vh,10px)"><button class="menu-btn primary ol-action-btn" id="btnLanJoin" type="button" data-i18n="online.joinRoom"></button></div>
+<div class="start-wrap" style="margin-top:min(1.2vh,10px)"><button class="menu-btn" id="btnLanHelp" type="button" data-i18n="lan.howToBtn"></button></div>
 </div>
 <div id="lanHelp" style="display:none">
-<div class="grp-title">HOW TO CONNECT</div>
-<div style="font:500 12px/1.7 'IBM Plex Mono',monospace;color:var(--txt,#dfe7f3);padding:0 4px">
-<p style="margin:0 0 10px"><b style="color:var(--acchi,#7c8cc7)">STEP 1 — SAME NETWORK</b><br>All devices must be on the <b>same WiFi</b>.<br>No modem? One phone can enable its <b>Hotspot</b> and others connect to it. This works exactly like a local WiFi — no internet needed.</p>
-<p style="margin:0 0 10px"><b style="color:var(--acchi,#7c8cc7)">STEP 2 — HOST CREATES</b><br>One player taps <b>CREATE ROOM</b>. A QR code and a long text code appear.</p>
-<p style="margin:0 0 10px"><b style="color:var(--acchi,#7c8cc7)">STEP 3 — GUEST GETS CODE</b><br>The other player taps <b>JOIN ROOM</b>, then scans the QR with camera, or pastes the text code.</p>
-<p style="margin:0 0 10px"><b style="color:var(--acchi,#7c8cc7)">STEP 4 — GUEST SENDS ANSWER</b><br>The guest gets an <b>answer code</b>. Send it back to the host (copy/paste via chat, show QR, etc).</p>
-<p style="margin:0 0 10px"><b style="color:var(--acchi,#7c8cc7)">STEP 5 — HOST CONNECTS</b><br>The host pastes the answer code and taps <b>CONNECT ANSWER</b>. Players are now connected!</p>
-<p style="margin:0 0 4px"><b style="color:var(--acchi,#7c8cc7)">STEP 6 — PLAY</b><br>Both tap <b>GO TO LOBBY</b>, then host taps <b>START MATCH</b>.</p>
-</div>
-<div class="start-wrap" style="margin-top:12px"><button class="menu-btn" id="btnLanHelpBack" type="button">BACK</button></div>
+<div class="grp-title" data-i18n="lan.howToTitle"></div>
+<div style="font:500 12px/1.7 'IBM Plex Mono',monospace;color:var(--txt,#dfe7f3);padding:0 4px" id="lanHelpSteps"></div>
+<div class="start-wrap" style="margin-top:12px"><button class="menu-btn" id="btnLanHelpBack" type="button" data-i18n="lan.back"></button></div>
 </div>
 <div id="lanActive" style="display:none">
-<div class="grp-title" id="lanTitle">LAN ROOM</div>
-<div class="step"><span class="lb">STATUS</span><span class="ctl" id="lanStatus" style="color:var(--acchi)">WAITING</span></div>
+<div class="grp-title" id="lanTitle" data-i18n="lan.roomTitle"></div>
+<div class="step"><span class="lb" data-i18n="lan.status"></span><span class="ctl" id="lanStatus" style="color:var(--acchi)"></span></div>
 <div id="lanDisplay" style="display:none">
 <div style="display:flex;justify-content:center;margin:12px 0"><canvas id="lanQR" style="width:min(70vw,300px);height:auto;background:#fff;border-radius:10px;padding:6px"></canvas></div>
-<div style="margin:12px 0"><div style="font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.16em;color:var(--mut2);margin-bottom:6px">TEXT CODE</div><textarea id="lanCode" readonly wrap="soft" style="display:block;width:100%;box-sizing:border-box;height:clamp(120px,22vh,200px);resize:none;font:500 12px/1.55 'IBM Plex Mono',monospace;word-break:break-all;overflow:auto;background:var(--p1,#161d2b);border:1px solid var(--line,rgba(148,170,210,.13));border-radius:10px;padding:10px;color:var(--txt,#dfe7f3)"></textarea></div>
+<div style="margin:12px 0"><div style="font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.16em;color:var(--mut2);margin-bottom:6px" data-i18n="lan.textCode"></div><textarea id="lanCode" data-i18n-attr="aria-label:lan.textCodeAria" readonly wrap="soft" style="display:block;width:100%;box-sizing:border-box;height:clamp(120px,22vh,200px);resize:none;font:500 12px/1.55 'IBM Plex Mono',monospace;word-break:break-all;overflow:auto;background:var(--p1,#161d2b);border:1px solid var(--line,rgba(148,170,210,.13));border-radius:10px;padding:10px;color:var(--txt,#dfe7f3)"></textarea></div>
 <div class="start-wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-<button class="menu-btn" id="btnLanCopy" type="button">COPY CODE</button>
-<button class="menu-btn" id="btnLanRegen" type="button">REGENERATE</button>
-<button class="menu-btn" id="btnLanDownload" type="button">DOWNLOAD QR</button>
-<button class="menu-btn" id="btnLanShare" type="button">SHARE QR</button>
+<button class="menu-btn" id="btnLanCopy" type="button" data-i18n="online.copyCode"></button>
+<button class="menu-btn" id="btnLanRegen" type="button" data-i18n="lan.regenerate"></button>
+<button class="menu-btn" id="btnLanDownload" type="button" data-i18n="lan.downloadQr"></button>
+<button class="menu-btn" id="btnLanShare" type="button" data-i18n="lan.shareQr"></button>
 </div>
 </div>
 
 <div id="lanInput">
-<div style="margin:12px 0"><div style="font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.16em;color:var(--mut2);margin-bottom:6px" id="lanInputLabel">PASTE CODE</div><textarea id="lanPaste" wrap="soft" style="display:block;width:100%;box-sizing:border-box;height:clamp(120px,22vh,200px);resize:none;font:500 12px/1.55 'IBM Plex Mono',monospace;word-break:break-all;overflow:auto;background:var(--p1,#161d2b);border:1px solid var(--line,rgba(148,170,210,.13));border-radius:10px;padding:10px;color:var(--txt,#dfe7f3)" placeholder="PASTE CODE HERE"></textarea></div>
+<div style="margin:12px 0"><div style="font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.16em;color:var(--mut2);margin-bottom:6px" id="lanInputLabel" data-i18n="lan.pasteCode"></div><textarea id="lanPaste" data-i18n-attr="aria-label:lan.pasteAria;placeholder:lan.pastePlaceholder" wrap="soft" style="display:block;width:100%;box-sizing:border-box;height:clamp(120px,22vh,200px);resize:none;font:500 12px/1.55 'IBM Plex Mono',monospace;word-break:break-all;overflow:auto;background:var(--p1,#161d2b);border:1px solid var(--line,rgba(148,170,210,.13));border-radius:10px;padding:10px;color:var(--txt,#dfe7f3)"></textarea></div>
 <div class="start-wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-<button class="menu-btn" id="btnLanScan" type="button">SCAN CAMERA</button>
-<button class="menu-btn" id="btnLanLoadFile" type="button">READ FROM FILE</button>
+<button class="menu-btn" id="btnLanScan" type="button" data-i18n="lan.scanCamera"></button>
+<button class="menu-btn" id="btnLanLoadFile" type="button" data-i18n="lan.readFile"></button>
 <input type="file" id="lanFileInput" accept="image/*" style="display:none">
-<button class="menu-btn primary" id="btnLanConnect" type="button">CONNECT CODE</button>
+<button class="menu-btn primary" id="btnLanConnect" type="button" data-i18n="lan.connectCode"></button>
 </div>
 </div>
 
 
 
-<div class="grp-title" style="margin-top:16px;font-size:12px">CONNECTED PLAYERS</div>
-<div id="lanPlayersList" style="min-height:20px;padding:8px 0;display:flex;flex-direction:column;gap:6px"><span style="color:var(--mut);font-size:11px">No players connected yet</span></div>
-<div class="start-wrap" style="margin-top:14px"><button class="menu-btn primary" id="btnLanGoLobby" type="button" style="display:none">GO TO LOBBY</button></div>
-<div class="start-wrap" style="margin-top:10px"><button class="menu-btn danger" id="btnLanBackSetup" type="button">BACK</button></div>
+<div class="grp-title" style="margin-top:16px;font-size:12px" data-i18n="lan.connectedPlayers"></div>
+<div id="lanPlayersList" style="min-height:20px;padding:8px 0;display:flex;flex-direction:column;gap:6px"></div>
+<div class="start-wrap" style="margin-top:14px"><button class="menu-btn primary" id="btnLanGoLobby" type="button" style="display:none" data-i18n="lan.goLobby"></button></div>
+<div class="start-wrap" style="margin-top:10px"><button class="menu-btn danger" id="btnLanBackSetup" type="button" data-i18n="lan.back"></button></div>
 </div>
 `;
   if (setup && setup.parentNode) setup.parentNode.insertBefore(screen, setup);
   else document.body.appendChild(screen);
+  applyStatic(screen);
+  lanState.lanListLive = false;
+  lanFillTexts();
 
   document.getElementById("btnLanCreate").onclick = lanCreateRoom;
   document.getElementById("btnLanJoin").onclick = lanJoinRoom;
@@ -333,7 +356,7 @@ export function showLanSetupScreen() {
   document.body.classList.add("lan-setup-active");
   lanState.lanFromLobby = false;
   lanStopLobbyRefresh();
-  lanSetScreenTitle("LAN");
+  lanSetScreenTitle(LAN_TITLE_KEY);
 
   lanShowMainMenu();
 }
@@ -363,11 +386,11 @@ function lanShowHostPanel() {
   if (active) active.style.display = "block";
 
   const titleEl = document.getElementById("lanTitle");
-  if (titleEl) titleEl.textContent = "HOST LAN ROOM";
+  if (titleEl) setMarkedText(titleEl, "lan.hostTitle");
   const inputLbl = document.getElementById("lanInputLabel");
-  if (inputLbl) inputLbl.textContent = "GET PLAYER ANSWER";
+  if (inputLbl) setMarkedText(inputLbl, "lan.getAnswer");
   const connectBtn = document.getElementById("btnLanConnect");
-  if (connectBtn) connectBtn.textContent = "CONNECT ANSWER";
+  if (connectBtn) setMarkedText(connectBtn, "lan.connectAnswer");
 
   const connWrap = document.getElementById("lanConnectedWrap");
   if (connWrap) connWrap.style.display = "";
@@ -392,11 +415,11 @@ function lanShowGuestPanel() {
   if (active) active.style.display = "block";
 
   const titleEl = document.getElementById("lanTitle");
-  if (titleEl) titleEl.textContent = "JOIN LAN ROOM";
+  if (titleEl) setMarkedText(titleEl, "lan.joinTitle");
   const inputLbl = document.getElementById("lanInputLabel");
-  if (inputLbl) inputLbl.textContent = "GET HOST CODE";
+  if (inputLbl) setMarkedText(inputLbl, "lan.getHostCode");
   const connectBtn = document.getElementById("btnLanConnect");
-  if (connectBtn) connectBtn.textContent = "JOIN";
+  if (connectBtn) setMarkedText(connectBtn, "lan.connectJoin");
 
   const pasteBox = document.getElementById("lanPaste");
   if (pasteBox) pasteBox.focus();
@@ -417,7 +440,7 @@ function lanShowGuestPanel() {
   } else {
     if (display) display.style.display = "none";
     if (input) input.style.display = "block";
-    lanSetStatus("SCAN/LOAD HOST CODE");
+    lanSetStatus("scanHostCode");
   }
 }
 
@@ -428,14 +451,10 @@ export function lanBackToMain() {
   }
   if (lanState.lanUiMode === "host" || lanState.lanUiMode === "guest") {
     if (onlineSessionState.onlineRoomId && onlineSessionState.onlinePlayersList.length > 0) {
-      askConfirm(
-        "Leave this LAN room?<br>Connected players will be disconnected.",
-        "LEAVE",
-        function () {
-          lanTeardownAll();
-          lanShowMainMenu();
-        },
-      );
+      askConfirm(lanLeaveConfirmHtml(), tPlain("confirm.leave"), function () {
+        lanTeardownAll();
+        lanShowMainMenu();
+      });
     } else {
       lanTeardownAll();
       lanShowMainMenu();
@@ -493,7 +512,7 @@ export function lanCreateRoom() {
   ];
 
   lanShowHostPanel();
-  lanSetStatus("CREATING ROOM...");
+  lanSetStatus("creatingRoom");
 }
 
 export function lanJoinRoom() {
@@ -511,42 +530,31 @@ export function lanJoinRoom() {
   lanShowGuestPanel();
 }
 
-function lanUpdateConnected() {
+function lanRenderPlayers() {
   const listEl = document.getElementById("lanPlayersList");
-  if (listEl) {
-    if (onlineSessionState.onlinePlayersList.length === 0) {
-      listEl.innerHTML =
-        '<span style="color:var(--mut);font-size:11px">No players connected yet</span>';
-    } else {
-      listEl.innerHTML = onlineSessionState.onlinePlayersList
-        .map(function (p, i) {
-          const c = PLAYER_COLORS[i % PLAYER_COLORS.length];
-          const me = p.id === onlineSessionState.myPlayerId;
-          const host = p.id === onlineSessionState.onlineHostId;
-          return (
-            '<div class="bindrow" style="padding:10px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--chip-bg);border-left:3px solid ' +
-            c +
-            '">' +
-            '<span class="bl" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0">' +
-            '<span style="color:' +
-            c +
-            ";font-weight:700;letter-spacing:.06em;text-shadow:0 0 10px " +
-            c +
-            '55;">' +
-            escapeHtml(p.username || "PLAYER") +
-            "</span>" +
-            (me
-              ? '<span style="color:var(--mut2);font-weight:500;margin-left:6px;font-size:10px;letter-spacing:.12em">(YOU)</span>'
-              : "") +
-            (host
-              ? '<span class="bchip" style="color:var(--gold);border-color:rgba(255,210,63,.5);padding:2px 8px;font-size:10px;letter-spacing:.1em;line-height:1;margin-left:6px">★ HOST</span>'
-              : "") +
-            '</span><span class="bchips"></span></div>'
-          );
-        })
-        .join("");
-    }
-  }
+  if (!listEl) return;
+  listEl.innerHTML = lanState.lanListLive
+    ? lanPlayersListHtml(
+        onlineSessionState.onlinePlayersList,
+        onlineSessionState.myPlayerId,
+        onlineSessionState.onlineHostId,
+        PLAYER_COLORS,
+      )
+    : lanNoPlayersHtml();
+}
+
+// What code writes into the LAN screen (the status line, the help steps, the list of players): written
+// when the screen is made and again after a language change.
+function lanFillTexts() {
+  const help = document.getElementById("lanHelpSteps");
+  if (help) help.innerHTML = lanHelpHtml();
+  lanRenderPlayers();
+  lanRenderStatus();
+}
+
+function lanUpdateConnected() {
+  lanState.lanListLive = true;
+  lanRenderPlayers();
   const go = document.getElementById("btnLanGoLobby");
   if (go)
     go.style.display =
@@ -581,7 +589,7 @@ function lanClosePending() {
 function lanCreatePendingOffer() {
   if (!onlineSessionState.isOnlineHost) return;
   lanClosePending();
-  lanSetStatus("CREATING OFFER...");
+  lanSetStatus("creatingOffer");
 
   const pc = new RTCPeerConnection({ iceServers: [] });
   lanState.lanPendingPC = pc;
@@ -593,7 +601,7 @@ function lanCreatePendingOffer() {
 
   pc.onconnectionstatechange = function () {
     if (pc !== lanState.lanPendingPC) return;
-    if (pc.connectionState === "failed") lanSetStatus("CONNECTION FAILED");
+    if (pc.connectionState === "failed") lanSetStatus("connectionFailed");
   };
 
   let lanOfferDone = false;
@@ -603,7 +611,7 @@ function lanCreatePendingOffer() {
     lanOfferDone = true;
     const code = lanEncodeDesc(pc.localDescription);
     lanDisplayCode(code);
-    lanSetStatus("WAITING FOR PLAYER ANSWER");
+    lanSetStatus("waitingAnswer");
   }
 
   pc.onicecandidate = function (e) {
@@ -626,32 +634,32 @@ function lanCreatePendingOffer() {
         if (pc === lanState.lanPendingPC && pc.localDescription) {
           const code = lanEncodeDesc(pc.localDescription);
           lanDisplayCode(code);
-          lanSetStatus("WAITING FOR PLAYER ANSWER");
+          lanSetStatus("waitingAnswer");
         }
       }, 3000);
     })
     .catch(function () {
-      lanSetStatus("FAILED TO CREATE OFFER");
+      lanSetStatus("offerFailed");
     });
 }
 
 async function lanLoadAnswer(code) {
   if (!lanState.lanPendingPC) {
-    lanSetStatus("CREATE A NEW OFFER FIRST");
+    lanSetStatus("offerFirst");
     lanCreatePendingOffer();
     return;
   }
   try {
     const answer = lanDecodeDesc(code);
     if (!answer || !answer.type || !answer.sdp) {
-      lanSetStatus("INVALID ANSWER FORMAT");
+      lanSetStatus("badAnswerFormat");
       return;
     }
     await lanState.lanPendingPC.setRemoteDescription(answer);
-    lanSetStatus("CONNECTING... WAITING FOR DATA CHANNEL");
+    lanSetStatus("connectingChannel");
   } catch (err) {
     console.error("[LAN] Failed to load answer:", err);
-    lanSetStatus("INVALID ANSWER CODE: " + (err.message || "Unknown error"));
+    lanSetStatus("badAnswerCode", err.message);
   }
 }
 
@@ -665,14 +673,14 @@ async function lanGuestProcessOffer(code) {
   onlineSessionState.isOnlineHost = false;
 
   lanState.lanUiMode = "guest";
-  lanSetStatus("GENERATING ANSWER...");
+  lanSetStatus("generatingAnswer");
 
   const pc = new RTCPeerConnection({ iceServers: [] });
   lanState.lanGuestPC = pc;
 
   pc.onconnectionstatechange = function () {
     if (pc !== lanState.lanGuestPC) return;
-    if (pc.connectionState === "failed") lanSetStatus("CONNECTION FAILED");
+    if (pc.connectionState === "failed") lanSetStatus("connectionFailed");
   };
 
   pc.ondatachannel = function (e) {
@@ -688,7 +696,7 @@ async function lanGuestProcessOffer(code) {
     lanDisplayCode(answerCode);
     const input = document.getElementById("lanInput");
     if (input) input.style.display = "none";
-    lanSetStatus("SEND THIS ANSWER BACK TO HOST");
+    lanSetStatus("sendAnswer");
   }
 
   pc.onicecandidate = function (e) {
@@ -704,14 +712,14 @@ async function lanGuestProcessOffer(code) {
   try {
     const offer = lanDecodeDesc(code);
     await pc.setRemoteDescription(offer);
-    lanSetStatus("CREATING ANSWER...");
+    lanSetStatus("creatingAnswer");
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     setTimeout(function () {
       finishAnswer();
     }, 4000);
   } catch (_) {
-    lanSetStatus("INVALID HOST CODE");
+    lanSetStatus("badHostCode");
     const input = document.getElementById("lanInput");
     if (input) input.style.display = "block";
   }
@@ -727,7 +735,7 @@ function setupLanChannel(channel, host, pending) {
         }
         if (channel.lanPC) lanState.lanPCs.add(channel.lanPC);
         lanState.lanPeers.add(channel);
-        lanSetStatus("PLAYER CONNECTED, WAITING FOR HELLO...");
+        lanSetStatus("playerConnected");
       } else {
         lanState.lanPeers.add(channel);
       }
@@ -756,7 +764,7 @@ function setupLanChannel(channel, host, pending) {
         }
       };
       sendHello();
-      lanSetStatus("CONNECTED, WAITING FOR HOST DATA...");
+      lanSetStatus("waitingHost");
     }
   };
 
@@ -773,7 +781,7 @@ function setupLanChannel(channel, host, pending) {
         (x) => x.id !== pid,
       );
       netSend("roster", { players: onlineSessionState.onlinePlayersList });
-      netSend("left", { sender: pid, name: p ? p.username : "PLAYER" });
+      netSend("left", { sender: pid, name: p ? p.username : "" });
       if (lanState.lanUiMode === "host") lanUpdateConnected();
     }
     if (lanState.lanDC === channel) lanState.lanDC = null;
@@ -792,8 +800,7 @@ function lanOnMessage(e, channel, host) {
     if (d && d.t === "hello") {
       if (checkPeerVersion(d.v) !== "ok") {
         log.debug("lan", "[LAN] Refused a guest that speaks protocol version " + d.v);
-        if (lanState.lanUiMode === "host")
-          lanSetStatus("A PLAYER USES A DIFFERENT VERSION - ASK THEM TO RELOAD");
+        if (lanState.lanUiMode === "host") lanSetStatus("otherVersion");
         try {
           channel.close();
         } catch (_) {
@@ -803,9 +810,9 @@ function lanOnMessage(e, channel, host) {
       }
       channel.lanPid = d.id;
       const name =
-        String(d.name || "PLAYER")
+        String(d.name || defaultPlayerName())
           .toUpperCase()
-          .slice(0, 12) || "PLAYER";
+          .slice(0, 12) || defaultPlayerName();
       if (!onlineSessionState.onlinePlayersList.find((p) => p.id === d.id)) {
         onlineSessionState.onlinePlayersList.push({
           id: d.id,
@@ -833,7 +840,7 @@ function lanOnMessage(e, channel, host) {
 
       if (lanState.lanUiMode === "host") {
         lanUpdateConnected();
-        lanSetStatus('PLAYER JOINED - CLICK "ADD LAN PLAYER" FOR MORE');
+        lanSetStatus("playerJoined");
       }
       return;
     }
@@ -889,7 +896,8 @@ export function lanEnterOnlineLobby() {
     const rc = document.getElementById("displayRoomCode");
     if (rc) {
       rc.style.cursor = "pointer";
-      rc.title = "Add LAN players";
+      rc.title = lanAddPlayersTip();
+      rc.setAttribute("data-i18n-attr", "title:lan.addPlayersTip");
       rc.onclick = lanOpenHostPanel;
     }
   }
@@ -925,7 +933,7 @@ function generateLanQR(text) {
   const canvas = document.getElementById("lanQR");
   if (!canvas) return;
   if (typeof qrcode === "undefined") {
-    lanSetStatus("QR LIBRARY MISSING");
+    lanSetStatus("qrMissing");
     return;
   }
   try {
@@ -937,6 +945,7 @@ function generateLanQR(text) {
     const size = count * cell;
     canvas.width = size;
     canvas.height = size;
+    lanState.lanQrFailed = false;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, size, size);
@@ -949,12 +958,13 @@ function generateLanQR(text) {
   } catch (_) {
     canvas.width = 260;
     canvas.height = 80;
+    lanState.lanQrFailed = true;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#9e2430";
     ctx.font = "12px monospace";
-    ctx.fillText("QR too large. Copy the long code.", 10, 40);
+    ctx.fillText(lanQrTooLargeText(), 10, 40);
   }
 }
 
@@ -995,7 +1005,7 @@ async function shareLanQR() {
     const file = new File([blob], "tetrizz-lan-code.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: "TetriZZ LAN Code" });
+        await navigator.share({ files: [file], title: lanShareTitle() });
         return;
       } catch (_) {
         log.debug("net/lan.shareLanQR", _);
@@ -1014,12 +1024,12 @@ function lanCleanCode(code) {
 function lanHandleIncomingCode(code) {
   const c = lanCleanCode(code);
   if (!c) {
-    lanSetStatus("EMPTY CODE");
+    lanSetStatus("emptyCode");
     return;
   }
   if (lanState.lanUiMode === "host") lanLoadAnswer(c);
   else if (lanState.lanUiMode === "guest") lanGuestProcessOffer(c);
-  else lanSetStatus("OPEN CREATE OR JOIN FIRST");
+  else lanSetStatus("openFirst");
 }
 
 async function decodeLanCanvas(canvas) {
@@ -1051,7 +1061,7 @@ async function scanLanCamera() {
       video: { facingMode: "environment" },
     });
   } catch (_) {
-    alert("Camera not available. Use READ FROM FILE or paste the code.");
+    showGameAlert(lanCameraUnavailableHtml());
     return;
   }
 
@@ -1059,8 +1069,7 @@ async function scanLanCamera() {
   overlay.id = "lanCameraOverlay";
   overlay.style.cssText =
     "position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px";
-  overlay.innerHTML =
-    "<div style=\"color:#fff;font:600 15px/1.4 'Chakra Petch',sans-serif;letter-spacing:.08em;text-align:center\">POINT CAMERA AT QR CODE</div>";
+  overlay.innerHTML = lanCameraPromptHtml();
 
   const video = document.createElement("video");
   video.setAttribute("playsinline", "");
@@ -1069,7 +1078,7 @@ async function scanLanCamera() {
 
   const cancel = document.createElement("button");
   cancel.className = "menu-btn danger";
-  cancel.textContent = "CANCEL";
+  setMarkedText(cancel, "common.cancel");
   overlay.appendChild(cancel);
 
   document.body.appendChild(overlay);
@@ -1139,7 +1148,7 @@ async function loadLanQRFromFile(e) {
       ctx.drawImage(img, 0, 0, w, h);
       const text = await decodeLanCanvas(canvas);
       if (text) lanHandleIncomingCode(text);
-      else alert("No QR code found in that image.");
+      else showGameAlert(lanNoQrHtml());
     } finally {
       URL.revokeObjectURL(url);
       e.target.value = "";
@@ -1148,7 +1157,7 @@ async function loadLanQRFromFile(e) {
   img.onerror = function () {
     URL.revokeObjectURL(url);
     e.target.value = "";
-    alert("Could not read that image.");
+    showGameAlert(lanImageUnreadableHtml());
   };
   img.src = url;
 }
@@ -1172,3 +1181,10 @@ export function relaySettings() {
   s.pwdH = roomPwdH();
   return s;
 }
+
+// A language change: the marked texts are filled in by `applyStatic`; this writes what code wrote.
+onLocaleChange(() => {
+  if (!document.getElementById("lanSetupScreen")) return;
+  lanFillTexts();
+  if (lanState.lanQrFailed && lanState.lanCurrentCode) generateLanQR(lanState.lanCurrentCode);
+});

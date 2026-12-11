@@ -55,7 +55,7 @@
 }
 .ipop-steps {
   display: none;
-  text-align: left;
+  text-align: start;
   margin: 0 0 16px;
   padding: 12px 14px;
   border: 1px solid var(--line);

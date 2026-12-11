@@ -13,6 +13,12 @@
   color: var(--acchi);
   border-color: rgba(var(--acchi-rgb), 0.4);
 }
+/* The arrow of every BACK button is drawn here, not written in the text, so a right-to-left language
+   (30-rtl.css) turns it around and a screen reader does not read it out. */
+[data-i18n="common.back"]::before {
+  content: "‹ ";
+  content: "‹ " / "";
+}
 .save-btn {
   font:
     700 min(2vh, 3.4vw, 13px)/1 "Chakra Petch",
@@ -224,5 +230,5 @@ body.lan-setup-active #onlineLobby {
 .srow .sx {
   font: 600 min(1.9vh, 3.4vw, 13px)/1.2 "IBM Plex Mono";
   color: var(--mut2);
-  text-align: right;
+  text-align: end;
 }

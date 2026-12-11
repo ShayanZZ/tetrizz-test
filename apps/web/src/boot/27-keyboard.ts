@@ -15,15 +15,9 @@ import {
   togglePause,
 } from "../game/game";
 import { kbNavDir } from "../ui/menus";
-import {
-  cancelListen,
-  cancelPending,
-  capture,
-  cfButtons,
-  cfIsOpen,
-  cfNav,
-  closeCf,
-} from "../ui/settings";
+import { activeLayer, fieldKey, layerKey, navigateLinear, navRoot } from "../ui/focus-layers";
+import { cancelListen, cancelPending, capture } from "../ui/settings";
+import { cfButtons, cfIsOpen, cfNav, closeCf } from "../ui/confirm";
 import { changePracticeLevel, exitEdit, redo, toggleEdit, undo } from "../practice/practice";
 import { activateStepButton, stopStepHold } from "../practice/snapshot";
 import {
@@ -53,8 +47,16 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   const _tg = e.target && e.target.tagName;
-  if (_tg === "INPUT" || _tg === "TEXTAREA") return;
+  if (_tg === "INPUT" || _tg === "TEXTAREA") {
+    fieldKey(e);
+    return;
+  }
   if (e.repeat) {
+    const _ly = activeLayer();
+    if (_ly && !cfIsOpen()) {
+      layerKey(e, _ly);
+      return;
+    }
     if (menuOpen() && !cfIsOpen() && $("pieceModal").hidden) {
       if (code === "ArrowDown") {
         e.preventDefault();
@@ -123,6 +125,8 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  const _layer = activeLayer();
+  if (_layer && layerKey(e, _layer)) return;
   if (
     configState.mode === "practice" &&
     !e.ctrlKey &&
@@ -188,6 +192,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (menuOpen()) {
+    if (code === "Tab") {
+      e.preventDefault();
+      navigateLinear(navRoot(), e.shiftKey ? -1 : 1);
+      return;
+    }
     if (code === "ArrowDown") {
       e.preventDefault();
       kbNavDir("down");

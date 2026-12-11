@@ -126,6 +126,48 @@ describe("alerts", () => {
     expect(h.sent[3]!.lines[1]).toContain("cannot be cut further");
   });
 
+  it("sends the digest only where the claim for that day is won, and asks again when the store cannot be asked", async () => {
+    const h = harness({ NOTIFY_DIGEST_HOUR_UTC: "7" }, "2026-11-16T06:30:00Z");
+    const repository = await openRepository({
+      driver: "sqlite",
+      path: ":memory:",
+      now: () => h.clock.now,
+    });
+    repos.push(repository);
+    const claims: string[] = [];
+    const answer = { value: "no" as "yes" | "no" | "down" };
+    const alerts = createAlerts({
+      config: h.config,
+      notifier: h.notifier,
+      clock: () => h.clock.now,
+      repository,
+      janitor: null,
+      claimDigest: async (day) => {
+        claims.push(day);
+        if (answer.value === "down") throw new Error("store down");
+        return answer.value === "yes";
+      },
+      live: () => ({ connections: 0, rooms: 0 }),
+      version: "1.2.0",
+    });
+    h.clock.now = Date.parse("2026-11-16T07:01:00Z");
+    // Another process holds the claim: nothing is sent here, and the day is not asked again.
+    await alerts.checkDigest();
+    await alerts.checkDigest();
+    expect(claims).toEqual(["2026-11-15"]);
+    expect(h.sent).toHaveLength(0);
+    // The next day the store cannot be asked: the day stays open and the next check asks again.
+    h.clock.now += 86_400_000;
+    answer.value = "down";
+    await expect(alerts.checkDigest()).rejects.toThrow("store down");
+    answer.value = "yes";
+    await alerts.checkDigest();
+    await alerts.checkDigest();
+    expect(claims).toEqual(["2026-11-15", "2026-11-16", "2026-11-16"]);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toMatchObject({ kind: "digest", title: "daily digest for 2026-11-16" });
+  });
+
   it("sends the digest of yesterday once, at the hour, and not again after a restart that day", async () => {
     const h = harness({ NOTIFY_DIGEST_HOUR_UTC: "7" }, "2026-11-16T06:30:00Z");
     const repository = await openRepository({

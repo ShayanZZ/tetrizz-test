@@ -4,6 +4,8 @@ import { log } from "./logger";
 export interface EventMap {
   tick: number;
   refreshVs: undefined;
+  /** Something suggests this page is out of date (a server refused it by version). */
+  updateCheckWanted: undefined;
   roomEntered: {
     how: "create" | "join";
     backend: "server" | "relay" | "supabase";

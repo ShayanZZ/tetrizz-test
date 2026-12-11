@@ -53,7 +53,7 @@ services:
 
   prometheus:
     <<: *monitor
-    image: prom/prometheus:v3.13.5
+    image: prom/prometheus:v3.13.7
     depends_on:
       init-monitoring:
         condition: service_completed_successfully
@@ -89,7 +89,7 @@ services:
 
   loki:
     <<: *monitor
-    image: grafana/loki:3.7.9
+    image: grafana/loki:3.7.11
     depends_on:
       init-monitoring:
         condition: service_completed_successfully
@@ -113,7 +113,7 @@ services:
   # ALERT_* settings in .env; the routing is deploy/alertmanager/routes.yml. No clustering: one instance.
   alertmanager:
     <<: *monitor
-    image: prom/alertmanager:v0.35.0
+    image: prom/alertmanager:v0.35.1
     depends_on:
       init-monitoring:
         condition: service_completed_successfully

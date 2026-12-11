@@ -1248,7 +1248,7 @@ body.vsplay.splitMob:not(.revsplit) #vsHud .mpc .mpc-v {
   opacity: 0.55;
 }
 #onlineHostControls.host-disabled .grp-title::after {
-  content: " (HOST ONLY)";
+  content: var(--host-only);
   color: var(--mut);
   font-size: 10px;
   letter-spacing: 0.1em;

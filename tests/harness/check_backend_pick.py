@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from check_relay_handshake import FAKE_MQTT, HOOK, open_page, players_text, serve, to_lobby  # noqa: E402
-from lib import GUESTY_ID, HOSTY_ID
+from lib import GUESTY_ID, HOSTY_ID, pick_choice
 
 KEY = "sb_publishable_" + "x" * 41
 FAKE_SUPABASE = """
@@ -88,7 +88,6 @@ SUBMIT_PROMPT = "(v) => { document.getElementById('cfPwd').value = v; document.g
 OPEN_OPTIONS = "() => __h.showScreen('options')"
 ROW_SHOWN = "() => { const b = document.querySelector('[data-netbackend]'); return !!b && b.closest('.step').style.display !== 'none'; }"
 PICK_TEXT = "() => document.querySelector('[data-netbackend]').textContent"
-CLICK_PICK = "() => document.querySelector('[data-netbackend]').click()"
 SAVE_OPTIONS = (
     "() => [...document.querySelectorAll('.sticky-bar')]"
     ".find(b => b.textContent.includes('Options')).querySelector('.save-btn').click()"
@@ -143,12 +142,14 @@ def main(dist):
         page.evaluate(OPEN_OPTIONS)
         record("two backends: the pick is shown", page.evaluate(ROW_SHOWN))
         seen = [page.evaluate(PICK_TEXT)]
-        for _ in range(3):
-            page.evaluate(CLICK_PICK)
+        offered = None
+        for choice in ("supabase", "mqtt", "auto"):
+            got = pick_choice(page, "[data-netbackend]", choice)
+            offered = offered or (got and got["offered"])
             seen.append(page.evaluate(PICK_TEXT))
-        record("the pick cycles AUTO, SUPABASE, MQTT and back", seen == ["AUTO", "SUPABASE", "MQTT", "AUTO"], seen)
-        page.evaluate(CLICK_PICK)
-        page.evaluate(CLICK_PICK)
+        record("the menu offers AUTO, SUPABASE and MQTT", offered == [["auto", "AUTO"], ["supabase", "SUPABASE"], ["mqtt", "MQTT"]], offered)
+        record("the pick moves through AUTO, SUPABASE, MQTT and back", seen == ["AUTO", "SUPABASE", "MQTT", "AUTO"], seen)
+        pick_choice(page, "[data-netbackend]", "mqtt")
         record("nothing is stored before SAVE", page.evaluate("() => localStorage.getItem('tetris_online_backend')") is None)
         page.evaluate(SAVE_OPTIONS)
         record("SAVE stores the pick", page.evaluate("() => localStorage.getItem('tetris_online_backend')") == "mqtt")

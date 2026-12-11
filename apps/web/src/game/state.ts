@@ -73,13 +73,3 @@ export const GESTURE_ACTS = {
   flickDown: ["hard", "soft", "none"],
   flickUp: ["hold", "hard", "rotateCW", "rotateCCW", "rotate180", "none"],
 };
-
-export const GESTURE_ACT_LABEL = {
-  rotateCW: "ROT CW",
-  rotateCCW: "ROT CCW",
-  rotate180: "ROT 180",
-  hold: "HOLD",
-  hard: "HARD",
-  soft: "SOFT",
-  none: "NONE",
-};

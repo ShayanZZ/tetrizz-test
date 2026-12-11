@@ -32,7 +32,7 @@
   display: inline-block;
   width: 12px;
   height: 12px;
-  margin-left: 10px;
+  margin-inline-start: 10px;
   vertical-align: -1px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.35);
@@ -112,7 +112,7 @@
   background: var(--chip-bg);
   color: var(--mut2);
   cursor: pointer;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 .kick-btn:hover {
   color: #f5546b;
@@ -127,7 +127,7 @@
   margin-top: 4px;
 }
 .pr-count {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font:
     600 11px/1 "IBM Plex Mono",
     monospace;

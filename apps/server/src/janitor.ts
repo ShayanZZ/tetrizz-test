@@ -11,6 +11,13 @@
  *   only deletes from days that were rolled up), gives the space back, counts rows and checks the
  *   size budget. A database over its budget gets a shorter retention until it fits again.
  *
+ * With several server processes on one database, `mayRun` says whether this process is the one that
+ * does the jobs now (it holds the janitor lease); on the others the timers tick and do nothing, and
+ * `takeOver` runs both passes at once when this process becomes the one. Both passes are safe to
+ * repeat, so the moment two processes overlap is harmless. The figures that describe the database
+ * (today, rows, size, retention cut) are reported only while `mayRun` holds: a process that lost the
+ * jobs would otherwise go on showing, and alerting on, numbers that nobody refreshes.
+ *
  * Everything runs one job at a time. A job that fails is counted and reported and the next run
  * tries again; the janitor never throws into the server.
  */
@@ -75,6 +82,8 @@ export interface JanitorDeps {
   clock: () => number;
   log?: { error(obj: object, msg: string): void; info(obj: object, msg: string): void };
   onFailure?: (job: JobName, error: unknown) => void;
+  /** Whether this process does the jobs now; leave out when it is the only one. */
+  mayRun?: () => boolean;
   /** Called when the size crosses 80 % of the budget or the budget is exceeded. */
   onBudget?: (event: { ratio: number; sizeBytes: number; maxBytes: number; level: number }) => void;
 }
@@ -84,6 +93,12 @@ export interface Janitor {
   start(): void;
   /** Stops the timers and waits for the job that is running. */
   stop(): Promise<void>;
+  /**
+   * This process just became the one that does the jobs: runs the settle pass and then the live
+   * pass now instead of waiting for their timers. Does nothing before the first scheduled run (that
+   * run is the same thing) and when the janitor is switched off.
+   */
+  takeOver(): Promise<void>;
   runLive(): Promise<void>;
   runSettle(): Promise<void>;
   /** Rolls up one day, in line with the jobs (never at the same time as one). */
@@ -262,11 +277,17 @@ export function createJanitor(deps: JanitorDeps): Janitor {
   }
 
   let timers: Array<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>> = [];
+  let firstRunDone = false;
+  const mayRun = (): boolean => deps.mayRun?.() ?? true;
+  const gated = (job: JobName, work: () => Promise<void>) => async (): Promise<void> => {
+    if (mayRun()) await timed(job, work);
+  };
 
   const janitor: Janitor = {
     start() {
       if (!settings.enabled || timers.length > 0) return;
       const first = setTimeout(() => {
+        firstRunDone = true;
         void janitor.runSettle().then(() => janitor.runLive());
         const liveTimer = setInterval(() => void janitor.runLive(), settings.liveMs);
         const settleTimer = setInterval(() => void janitor.runSettle(), settings.settleMs);
@@ -285,19 +306,27 @@ export function createJanitor(deps: JanitorDeps): Janitor {
       timers = [];
       await tail;
     },
-    runLive: () => serial("live", () => timed("live", live), true),
-    runSettle: () => serial("settle", () => timed("settle", settle), true),
+    async takeOver() {
+      if (!settings.enabled || !firstRunDone) return;
+      await janitor.runSettle();
+      await janitor.runLive();
+    },
+    runLive: () => serial("live", gated("live", live), true),
+    runSettle: () => serial("settle", gated("settle", settle), true),
     rollup: (day) => serial(`rollup:${day}`, () => repository.rollupDay(day), false),
     effectiveRetention,
-    status: () => ({
-      jobs: { live: { ...jobs.live }, settle: { ...jobs.settle } },
-      today,
-      counts,
-      sizeBytes,
-      budget: { maxBytes, sizeBytes: sizeBytes ?? 0, level },
-      lastPurge,
-      purged: { ...purged },
-    }),
+    status: () => {
+      const mine = mayRun();
+      return {
+        jobs: { live: { ...jobs.live }, settle: { ...jobs.settle } },
+        today: mine ? today : null,
+        counts: mine ? counts : null,
+        sizeBytes: mine ? sizeBytes : null,
+        budget: { maxBytes, sizeBytes: mine ? (sizeBytes ?? 0) : 0, level: mine ? level : 0 },
+        lastPurge,
+        purged: { ...purged },
+      };
+    },
   };
   return janitor;
 }

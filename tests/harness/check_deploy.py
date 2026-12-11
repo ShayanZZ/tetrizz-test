@@ -63,8 +63,10 @@ COMBOS = {
     "monitoring": ["compose.yaml", "compose.monitoring.yaml"],
     "full": ["compose.yaml", "compose.postgres.yaml", "compose.monitoring.yaml"],
     "analytics": ["compose.yaml", "compose.postgres.yaml", "compose.monitoring.yaml", "compose.analytics.yaml"],
+    "cluster": ["compose.yaml", "compose.postgres.yaml", "compose.cluster.yaml"],
+    "cluster-monitoring": ["compose.yaml", "compose.postgres.yaml", "compose.cluster.yaml", "compose.monitoring.yaml", "compose.cluster.monitoring.yaml"],
 }
-ENV = {"POSTGRES_PASSWORD": "abc123", "GRAFANA_ADMIN_PASSWORD": "pw", "ANALYTICS_DB_PASSWORD": "abc456"}
+ENV = {"POSTGRES_PASSWORD": "abc123", "GRAFANA_ADMIN_PASSWORD": "pw", "ANALYTICS_DB_PASSWORD": "abc456", "VALKEY_PASSWORD": "abc789"}
 
 print("compose files")
 rendered: dict[str, dict] = {}
@@ -90,7 +92,7 @@ for name, files in COMBOS.items():
                 merged["services"].setdefault(k, {}).update(v)
         rendered[name] = merged
 
-for name, who in (("postgres", "POSTGRES_PASSWORD"), ("monitoring", "GRAFANA_ADMIN_PASSWORD"), ("analytics", "ANALYTICS_DB_PASSWORD")):
+for name, who in (("postgres", "POSTGRES_PASSWORD"), ("monitoring", "GRAFANA_ADMIN_PASSWORD"), ("analytics", "ANALYTICS_DB_PASSWORD"), ("cluster", "VALKEY_PASSWORD")):
     if compose:
         r = run(compose + [a for f in COMBOS[name] for a in ("-f", f)] + ["config", "-q"], env={"COMPOSE_FILE": "", **{k: v for k, v in ENV.items() if k != who}})
         if r.returncode != 0 and who in r.stderr:
@@ -99,7 +101,10 @@ for name, who in (("postgres", "POSTGRES_PASSWORD"), ("monitoring", "GRAFANA_ADM
             bad(f"{name}: a missing {who} must stop the stack")
 
 print("structure")
-full = (rendered.get("analytics") or rendered.get("full", {})).get("services", {})
+full = {
+    **rendered.get("cluster-monitoring", {}).get("services", {}),
+    **(rendered.get("analytics") or rendered.get("full", {})).get("services", {}),
+}
 for svc, spec in full.items():
     image = spec.get("image", "")
     local = image.endswith(":local")
@@ -183,6 +188,9 @@ def prom(binary: str) -> None:
         ("config", ["check", "config", "deploy/prometheus/prometheus.yml"]),
         ("rules", ["check", "rules", "deploy/prometheus/rules/tetrizz.yml"]),
         ("rule tests", ["test", "rules", "deploy/prometheus/tests/tetrizz.test.yml"]),
+        ("cluster config", ["check", "config", "deploy/prometheus/prometheus.cluster.yml"]),
+        ("cluster rules", ["check", "rules", "deploy/prometheus/rules-cluster/tetrizz-cluster.yml"]),
+        ("cluster rule tests", ["test", "rules", "deploy/prometheus/tests/cluster.test.yml"]),
     ):
         r = run([binary, *cmd])
         ok(f"promtool {what}") if r.returncode == 0 else bad(f"promtool {what}: {(r.stdout + r.stderr).strip()[-300:]}")

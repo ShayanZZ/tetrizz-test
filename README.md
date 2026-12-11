@@ -46,7 +46,8 @@ packages/bot/     bot AI; imports only core
 packages/protocol/ network message types, PROTOCOL_VERSION, the Transport interface and an in-memory transport
 legacy/           the untouched v1.2.0 files, used as the reference
 tests/            unit tests, regression harness, recordings, fixtures
-docs/             PLAN.md (the refactor plan), PROGRESS.md (status log), DEPLOYMENT.md
+docs/             PLAN.md (the refactor plan), PROGRESS.md (status log), DEPLOYMENT.md,
+                  TRANSLATING.md (adding a language)
 ```
 
 The root `package.json` is the single source of the app version.

@@ -744,7 +744,7 @@ body.practice #ovOver .over-grid .mm-label {
   row-gap: calc(8 * var(--nk));
 }
 .nb-step .ctl {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .nb-row {
   display: flex;

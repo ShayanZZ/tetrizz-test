@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { LINE_WORD, PIECES, fillBagStream } from "@tetrizz/core";
+import { PIECES, fillBagStream } from "@tetrizz/core";
+import { clearWordText, spinLabelText } from "../game/action-labels";
 import { configState } from "../core/config";
 import { isIntercepted } from "../core/events";
 import { game } from "../game/state";
@@ -217,20 +218,15 @@ export function calcLockLabel(nRows, spin, type) {
     cls = "",
     labelCol = null;
   if (spin) {
-    const nm = PIECES[type].n;
-    label =
-      nm +
-      "-SPIN" +
-      (spin.mini && nRows <= 1 ? " MINI" : "") +
-      (nRows >= 1 ? " " + LINE_WORD[Math.min(nRows, 3)] : "");
+    label = spinLabelText(PIECES[type].n, Boolean(spin.mini) && nRows <= 1, nRows);
     cls = "spin";
     labelCol = PIECES[type].c;
   } else if (nRows === 4) {
-    label = "TETRIS";
+    label = clearWordText(4);
     cls = "gold";
     labelCol = PIECES[0].c;
   } else if (nRows) {
-    label = LINE_WORD[nRows];
+    label = clearWordText(nRows);
   }
   return { label: label, cls: cls, labelCol: labelCol };
 }

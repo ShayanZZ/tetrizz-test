@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
+import { defaultPlayerName, leftBannerText } from "./online-labels";
 import { gameRandom } from "../core/random";
 import { PIECES } from "@tetrizz/core";
 import { log } from "../core/logger";
@@ -205,7 +206,7 @@ export function graceSweep() {
         renderOnlineLists();
         const _gst = onlineStationFor(p.id);
         if (_gst) _gst.leftByGone = true;
-        markOnlineLeft(p.id, (p.username || "PLAYER") + " LEFT");
+        markOnlineLeft(p.id, leftBannerText(p.username || defaultPlayerName()));
       } else if (p.state.goneAt && now - p.state.goneAt > 240000) {
         const _gst2 = onlineStationFor(p.id);
         if (_gst2) _gst2.leftByGone = false;

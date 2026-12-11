@@ -46,7 +46,8 @@
   gap: 8px;
   margin-top: 10px;
 }
-.tp-name {
+.tp-name,
+.hp-name {
   flex: 1 1 auto;
   min-width: 0;
   background: var(--bg);
@@ -58,7 +59,8 @@
   text-transform: uppercase;
   outline: none;
 }
-.tp-save {
+.tp-save,
+.hp-save {
   font:
     700 12px/1 "Chakra Petch",
     sans-serif;
@@ -69,7 +71,8 @@
   padding: 0 14px;
   cursor: pointer;
 }
-.touch-preset-list {
+.touch-preset-list,
+.hp-list {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -83,7 +86,8 @@
   background: var(--chip-bg);
   overflow: hidden;
 }
-.tp-chip .tp-apply {
+.tp-chip .tp-apply,
+.tp-chip .hp-apply {
   border: none;
   background: transparent;
   color: var(--txt);
@@ -94,9 +98,10 @@
   padding: 12px 16px;
   min-width: 84px;
 }
-.tp-chip .tp-del {
+.tp-chip .tp-del,
+.tp-chip .hp-del {
   border: none;
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
   background: transparent;
   color: var(--mut);
   cursor: pointer;
@@ -110,54 +115,6 @@
 }
 button:focus {
   outline: none;
-}
-.cf-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(4, 7, 12, 0.6);
-}
-.cf-modal[hidden] {
-  display: none;
-}
-.cf-box {
-  width: min(460px, 94vw);
-  background: var(--cf-g);
-  border: 1px solid rgba(66, 87, 184, 0.7);
-  border-radius: 16px;
-  padding: clamp(22px, 5vw, 30px);
-  text-align: center;
-}
-.cf-text {
-  font: 500 clamp(14px, 3.6vw, 16.5px)/1.55 "IBM Plex Mono";
-  color: var(--cf-text);
-  margin-bottom: clamp(16px, 4vw, 22px);
-}
-.cf-text b {
-  color: var(--txt);
-}
-.cf-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.cf-btn {
-  font: 700 clamp(12px, 3vw, 14px)/1 "IBM Plex Mono";
-  padding: clamp(12px, 3vw, 15px) clamp(16px, 4vw, 22px);
-  border-radius: 10px;
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: var(--chip-bg);
-  color: var(--txt);
-}
-.cf-btn[data-cf="ok"] {
-  border-color: rgba(66, 87, 184, 0.75);
-  color: #8fa3ec;
-  background: rgba(66, 87, 184, 0.14);
 }
 .piece-grid {
   display: grid;
@@ -255,4 +212,8 @@ button:focus {
 .tbtn:active {
   background: rgba(255, 255, 255, 0.12);
   transform: scale(0.96);
+}
+.hp-chip.active {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 1px var(--brand-blue) inset;
 }

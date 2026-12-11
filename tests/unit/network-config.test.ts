@@ -187,6 +187,13 @@ describe("Content Security Policy sources and the service worker list", () => {
     expect(src).toContain("wss://broker.emqx.io:8084");
   });
 
+  it("lists the CDN by default and leaves it out when the libraries are bundled", () => {
+    expect(connectSources(defaultNetworkConfig())).toContain("https://cdn.jsdelivr.net");
+    const bundled = connectSources(defaultNetworkConfig(), { cdn: false });
+    expect(bundled.join(" ")).not.toContain("jsdelivr");
+    expect(bundled).toContain("wss://broker.emqx.io:8084");
+  });
+
   it("allows exactly the configured project and its realtime socket", () => {
     const src = connectSources(parseNetworkConfig({ supabase: { url: URL_OK, anonKey: KEY } }));
     expect(src).toContain(URL_OK);

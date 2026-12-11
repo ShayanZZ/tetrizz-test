@@ -2,6 +2,7 @@
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
 import { HID, SDF_OPTS, clamp, configState } from "../core/config";
+import { formatTrimmed, onLocaleChange, t, tPlain } from "../i18n";
 import { bindingsState } from "../input/bindings";
 import { game } from "../game/state";
 import { $, clampPractice, savePractice } from "../ui/layout";
@@ -13,8 +14,9 @@ import {
   pieceAt,
   renderBoardList,
   syncPracticeToBoard,
-  toast,
 } from "./board-library";
+import { onOff } from "../ui/option-labels";
+import { toast } from "../ui/toast";
 import { MP, adjustBotStep, vsAdjust } from "../versus/lobby";
 
 import {
@@ -108,8 +110,8 @@ function snapPieces(cv, types, cs) {
   cv.style.height = cv.height + "px";
   const c = cv.getContext("2d");
   c.clearRect(0, 0, cv.width, cv.height);
-  types.forEach((t, k) => {
-    const P = PIECES[t];
+  types.forEach((type, k) => {
+    const P = PIECES[type];
     if (!P) return;
     const cells = P.cells[0];
     let x0 = 9,
@@ -126,7 +128,7 @@ function snapPieces(cv, types, cs) {
       h = y1 - y0 + 1,
       ox = ((4 - w) * cs) / 2,
       oy = k * 3 * cs + ((3 - h) * cs) / 2;
-    pieceAt(c, cells, t, ox, oy, cs, x0, y0);
+    pieceAt(c, cells, type, ox, oy, cs, x0, y0);
   });
 }
 
@@ -137,7 +139,7 @@ function snapHold(f) {
 function snapSeq(f) {
   const q = [];
   if (Array.isArray(f.p) && f.p.length === 4 && PIECES[f.p[0]]) q.push(f.p[0]);
-  if (Array.isArray(f.q)) for (const t of f.q.slice(0, 5)) q.push(t);
+  if (Array.isArray(f.q)) for (const k of f.q.slice(0, 5)) q.push(k);
   return { q: q, rem: [], h: snapHold(f) };
 }
 
@@ -153,9 +155,15 @@ function snapExtras(f) {
   return e;
 }
 
+function snapName(o, i) {
+  const st = o.meta.stations && o.meta.stations[i];
+  return (st && st.label) || tPlain("snapshot.player", { n: String(i + 1) });
+}
+
 function snapLabel(o, i) {
   const st = o.meta.stations && o.meta.stations[i];
-  return ((st && st.label) || "PLAYER " + (i + 1)) + (st && st.bot ? " (BOT)" : "");
+  const name = snapName(o, i);
+  return st && st.bot ? tPlain("snapshot.withBot", { name }) : name;
 }
 
 function snapActive() {
@@ -179,9 +187,11 @@ function snapShowPick() {
   const sts = o.frame.s,
     cols = o.meta.cols || 10,
     vis = o.meta.vis || 20;
-  $("snapTitle").textContent = "Choose a board";
+  $("snapTitle").textContent = tPlain("snapshot.choose");
   $("snapBody").innerHTML =
-    '<div class="dev-note">Tap the board you want to practice from. The replay is paused at this moment.</div><div class="snap-grid">' +
+    '<div class="dev-note">' +
+    t("snapshot.pickNote") +
+    '</div><div class="snap-grid">' +
     sts
       .map(
         (_, i) =>
@@ -216,9 +226,21 @@ export function snapShowView(i) {
     cols = o.meta.cols || 10,
     vis = o.meta.vis || 20;
   $("snapTitle").textContent =
-    (o.frame.s.length > 1 ? snapLabel(o, i) + " · " : "") + "Practice position";
+    o.frame.s.length > 1
+      ? tPlain("snapshot.titleFor", { player: snapLabel(o, i), title: tPlain("snapshot.title") })
+      : tPlain("snapshot.title");
   $("snapBody").innerHTML =
-    '<div class="snap-view"><div class="snap-col"><div class="snap-side"><div class="snap-lb">HOLD</div><canvas id="snHold"></canvas></div><div class="snap-side"><div class="snap-lb">CURRENT</div><canvas id="snCur"></canvas></div></div><canvas id="snBoard"></canvas><div class="snap-side"><div class="snap-lb">NEXT</div><canvas id="snNext"></canvas></div></div><div class="dev-note" id="snInfo" style="margin-top:12px;text-align:center"></div><div class="start-wrap" style="gap:8px;margin-top:6px"><button class="menu-btn" id="snSave" type="button" style="flex:1">SAVE BOARD</button><button class="menu-btn primary" id="snPlay" type="button" style="flex:1">PRACTICE NOW</button></div>';
+    '<div class="snap-view"><div class="snap-col"><div class="snap-side"><div class="snap-lb">' +
+    t("snapshot.hold") +
+    '</div><canvas id="snHold"></canvas></div><div class="snap-side"><div class="snap-lb">' +
+    t("snapshot.current") +
+    '</div><canvas id="snCur"></canvas></div></div><canvas id="snBoard"></canvas><div class="snap-side"><div class="snap-lb">' +
+    t("snapshot.next") +
+    '</div><canvas id="snNext"></canvas></div></div><div class="dev-note" id="snInfo" style="margin-top:12px;text-align:center"></div><div class="start-wrap" style="gap:8px;margin-top:6px"><button class="menu-btn" id="snSave" type="button" style="flex:1">' +
+    t("edit.saveBoard") +
+    '</button><button class="menu-btn primary" id="snPlay" type="button" style="flex:1">' +
+    t("snapshot.practiceNow") +
+    "</button></div>";
   const cs = Math.max(
     2,
     Math.min(
@@ -241,21 +263,17 @@ export function snapShowView(i) {
   let n = 0;
   for (const r of g) for (const v of r) if (v) n++;
   const L = "IJLOSTZ";
-  $("snInfo").textContent =
-    n +
-    " blocks · " +
-    cols +
-    "×" +
-    vis +
-    " board · hold: " +
-    (h === null ? "none" : L[h]) +
-    " · current: " +
-    (cur === null ? "—" : L[cur]) +
-    " · next: " +
-    ((f.q || [])
-      .slice(0, 5)
-      .map((t) => L[t])
-      .join(" ") || "—");
+  $("snInfo").textContent = tPlain("snapshot.info", {
+    blocks: String(n),
+    size: cols + "×" + vis,
+    hold: h === null ? tPlain("snapshot.none") : L[h],
+    current: cur === null ? "—" : L[cur],
+    next:
+      (f.q || [])
+        .slice(0, 5)
+        .map((k) => L[k])
+        .join(" ") || "—",
+  });
   snapFit();
 }
 
@@ -296,7 +314,7 @@ function rpLiveStates() {
 
 export function replayToPractice() {
   if (game.state !== "replay" || !replayState.replayPlayback || !replayState.replayAppliedFrame) {
-    toast("Press play or drag the timeline first.");
+    toast(tPlain("snapshot.pressPlay"));
     return;
   }
   replayState.replayPaused = true;
@@ -306,7 +324,7 @@ export function replayToPractice() {
   const meta = replayState.replayPlayback.meta || {};
   const live = rpLiveStates();
   if (!live.length) {
-    toast("This replay moment has no board data.");
+    toast(tPlain("snapshot.noBoardData"));
     return;
   }
   snapshotState.snapCtx = { frame: { s: live }, meta: meta, idx: 0, view: false };
@@ -324,8 +342,10 @@ export function snapSave() {
   addBoardEntry(snapBoardOf(f, cols, vis), cols, vis, false);
   const ent = configState.practice.boards[configState.practice.boards.length - 1];
   if (ent) {
-    ent.name = ("REPLAY " + snapLabel(o, o.idx).replace(/ \(BOT\)/, "")).toUpperCase().slice(0, 18);
-    ent.note = "From a replay — hold and queue saved with it.";
+    ent.name = tPlain("snapshot.boardName", { name: snapName(o, o.idx) })
+      .toUpperCase()
+      .slice(0, 18);
+    ent.note = tPlain("snapshot.boardNote");
     ent.seq = snapSeq(f);
   }
   savePractice();
@@ -340,7 +360,7 @@ export function snapPlay() {
     cols = o.meta.cols || 10,
     vis = o.meta.vis || 20;
   configState.practice.tempBoard = {
-    name: "REPLAY POSITION",
+    name: tPlain("snapshot.positionName"),
     cols: cols,
     vis: vis,
     grid: snapBoardOf(f, cols, vis),
@@ -364,45 +384,45 @@ export function refreshPractice() {
     const k = st.dataset.t;
     const val = st.querySelector(".val");
     if (!val || val.querySelector("input")) return;
-    val.textContent = configState.practice[k];
+    val.textContent = formatTrimmed(configState.practice[k], 3);
   });
   document.querySelectorAll('[data-tgl="levelUp"]').forEach((b) => {
-    b.textContent = configState.practice.levelUp ? "ON" : "OFF";
+    b.textContent = onOff(configState.practice.levelUp);
     b.classList.toggle("off", !configState.practice.levelUp);
   });
   document.querySelectorAll('[data-tgl="disableHold"]').forEach((b) => {
-    b.textContent = configState.practice.disableHold ? "ON" : "OFF";
+    b.textContent = onOff(configState.practice.disableHold);
     b.classList.toggle("off", !configState.practice.disableHold);
   });
   document.querySelectorAll('[data-tgl="infiniteHold"]').forEach((b) => {
-    b.textContent = configState.practice.infiniteHold ? "ON" : "OFF";
+    b.textContent = onOff(configState.practice.infiniteHold);
     b.classList.toggle("off", !configState.practice.infiniteHold);
   });
   document.querySelectorAll('[data-tgl="disableLock"]').forEach((b) => {
-    b.textContent = configState.practice.disableLock ? "ON" : "OFF";
+    b.textContent = onOff(configState.practice.disableLock);
     b.classList.toggle("off", !configState.practice.disableLock);
   });
   document.querySelectorAll('[data-tgl="autoGarbage"]').forEach((b) => {
-    b.textContent = configState.practice.autoGarbage ? "ON" : "OFF";
+    b.textContent = onOff(configState.practice.autoGarbage);
     b.classList.toggle("off", !configState.practice.autoGarbage);
   });
 }
 
-export function activateStepButton(t) {
-  const botStep = t.closest("[data-bot-step]");
-  if (botStep && t.dataset.d !== undefined) {
-    adjustBotStep(+botStep.dataset.slot, botStep.dataset.key, parseFloat(t.dataset.d));
+export function activateStepButton(el) {
+  const botStep = el.closest("[data-bot-step]");
+  if (botStep && el.dataset.d !== undefined) {
+    adjustBotStep(+botStep.dataset.slot, botStep.dataset.key, parseFloat(el.dataset.d));
     return true;
   }
-  const vsStep = t.closest(".step[data-v]");
-  if (vsStep && t.dataset.d !== undefined) {
-    vsAdjust(vsStep.dataset.v, parseFloat(t.dataset.d));
+  const vsStep = el.closest(".step[data-v]");
+  if (vsStep && el.dataset.d !== undefined) {
+    vsAdjust(vsStep.dataset.v, parseFloat(el.dataset.d));
     return true;
   }
-  const prStep = t.closest(".step[data-t]");
-  if (prStep && t.dataset.d !== undefined) {
+  const prStep = el.closest(".step[data-t]");
+  if (prStep && el.dataset.d !== undefined) {
     const k = prStep.dataset.t;
-    configState.practice[k] = (+configState.practice[k] || 0) + +t.dataset.d;
+    configState.practice[k] = (+configState.practice[k] || 0) + +el.dataset.d;
     if (k === "autoMin" && configState.practice.autoMin > configState.practice.autoMax)
       configState.practice.autoMax = configState.practice.autoMin;
     if (k === "autoMax" && configState.practice.autoMax < configState.practice.autoMin)
@@ -422,10 +442,10 @@ export function activateStepButton(t) {
     refreshPractice();
     return true;
   }
-  const optStep = t.closest(".step[data-s]");
-  if (optStep && t.dataset.d !== undefined) {
+  const optStep = el.closest(".step[data-s]");
+  if (optStep && el.dataset.d !== undefined) {
     const s = optStep.dataset.s,
-      d = +t.dataset.d;
+      d = +el.dataset.d;
     if (s === "das") configState.DAS = clamp(configState.DAS + d, 50, 300);
     else if (s === "arr") configState.ARR = clamp(configState.ARR + d, 0, 100);
     else if (s === "sdf")
@@ -460,3 +480,12 @@ export function startStepHold(btn) {
     }, 70);
   }, 420);
 }
+
+// The practice-position window is written again when the language changes while it is open. (The
+// toggles of the practice settings are written whenever that screen opens.)
+onLocaleChange(() => {
+  const o = snapshotState.snapCtx;
+  if (!o) return;
+  if (o.view) snapShowView(o.idx);
+  else snapShowPick();
+});

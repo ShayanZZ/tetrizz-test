@@ -42,15 +42,14 @@ abs_path() {
 }
 
 # wait_ready SERVICE [SECONDS]: until the service is healthy (or running, when it has no health check).
+# A service with several containers (compose.cluster.yaml) is ready when every one of them is.
 # Used instead of `docker compose up --wait`, which does not cope well with one-shot services.
 wait_ready() {
-  local service=$1 limit=${2:-120} waited=0 line state health
+  local service=$1 limit=${2:-120} waited=0 lines
   while ((waited < limit)); do
-    line=$(docker compose ps --format '{{.State}} {{.Health}}' "$service" 2>/dev/null | head -n 1 || true)
-    state=${line%% *}
-    health=${line#"$state"}
-    health=${health# }
-    if [[ $state == running && ( -z $health || $health == healthy ) ]]; then return 0; fi
+    # One line per container, "state health"; health is empty without a health check.
+    lines=$(docker compose ps --format '{{.State}} {{.Health}}' "$service" 2>/dev/null || true)
+    if [[ -n $lines ]] && ! grep -qvE '^running ?(healthy)?$' <<<"$lines"; then return 0; fi
     sleep 2
     waited=$((waited + 2))
   done

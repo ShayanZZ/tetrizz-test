@@ -32,6 +32,7 @@ import {
   syncVsButtons,
   updateModeCards,
 } from "../ui/settings";
+import { loadHandlingPresets } from "../ui/settings-io";
 import {
   buildPieceModal,
   redo,
@@ -46,6 +47,7 @@ import { ensureStream } from "../versus/garbage";
 import { layoutMp } from "../versus/rounds";
 import { clearLastRoom, onlineSessionState } from "../net/online-session";
 import { beginReconnectUI, keepRejoiningServerRoom, onlineLobbyState } from "../net/online-lobby";
+import { reconnectSubHtml } from "../net/online-labels";
 import { serverSocket } from "../net/transport";
 import { onlineSyncState } from "../net/online-sync";
 import {
@@ -71,6 +73,7 @@ import {
   rpTime,
   updateReplayUI,
 } from "../replay/replay";
+import { syncMuteTitle } from "../ui/mute-title";
 
 if (onlineSyncState._urlRoom) replayState._autoRoom = onlineSyncState._urlRoom;
 else if (onlineSyncState._lastRoom && onlineSyncState._lastRoom.room) {
@@ -95,7 +98,7 @@ if (replayState._autoRoom) {
     showScreen($("ovStart"), "online-lobby");
     const ci = document.getElementById("onlineRoomCodeInput");
     if (ci) ci.value = replayState._autoRoom.toUpperCase();
-    beginReconnectUI(replayState._autoRoom, "Restoring your match — please wait.");
+    beginReconnectUI(replayState._autoRoom, reconnectSubHtml("restoring"));
     attemptRejoin(onlineSyncState._lastRoom);
   }, 800);
 }
@@ -435,6 +438,8 @@ game.board = Array.from({ length: configState.ROWS }, emptyRow);
 
 loadSettings();
 
+loadHandlingPresets();
+
 loadPractice();
 
 loadVs();
@@ -447,7 +452,7 @@ rebuildReverse();
 
 $("sndBtn").classList.toggle("muted", game.muted);
 
-$("sndBtn").title = game.muted ? "Unmute" : "Mute";
+syncMuteTitle();
 
 botInitDom();
 
@@ -626,6 +631,6 @@ serverSocket().onClose(() => {
   )
     return;
   const room = onlineSessionState.onlineRoomId;
-  beginReconnectUI(room, "Connection lost — trying to get back in…");
+  beginReconnectUI(room, reconnectSubHtml("connectionLost"));
   keepRejoiningServerRoom(room);
 });

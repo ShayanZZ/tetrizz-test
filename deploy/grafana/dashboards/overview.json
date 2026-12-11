@@ -49,7 +49,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_players_active_today",
+          "expr": "max(tetrizz_players_active_today)",
           "instant": true
         }
       ],
@@ -99,7 +99,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_players_new_today",
+          "expr": "max(tetrizz_players_new_today)",
           "instant": true
         }
       ],
@@ -148,7 +148,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_sessions_today",
+          "expr": "max(tetrizz_sessions_today)",
           "instant": true
         }
       ],
@@ -197,7 +197,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_play_seconds_today",
+          "expr": "max(tetrizz_play_seconds_today)",
           "instant": true
         }
       ],
@@ -246,7 +246,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_js_errors_today",
+          "expr": "max(tetrizz_js_errors_today)",
           "instant": true
         }
       ],
@@ -303,7 +303,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_db_size_bytes / tetrizz_db_budget_bytes",
+          "expr": "max(tetrizz_db_size_bytes) / max(tetrizz_db_budget_bytes)",
           "instant": true
         }
       ],
@@ -361,17 +361,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_players_active_today",
+          "expr": "max(tetrizz_players_active_today)",
           "legendFormat": "active players"
         },
         {
           "refId": "B",
-          "expr": "tetrizz_players_new_today",
+          "expr": "max(tetrizz_players_new_today)",
           "legendFormat": "new players"
         },
         {
           "refId": "C",
-          "expr": "tetrizz_sessions_today",
+          "expr": "max(tetrizz_sessions_today)",
           "legendFormat": "sessions"
         }
       ],
@@ -417,7 +417,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_games_today",
+          "expr": "max by (mode) (tetrizz_games_today)",
           "legendFormat": "{{mode}}"
         }
       ],
@@ -518,7 +518,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_db_rows",
+          "expr": "max by (table) (tetrizz_db_rows)",
           "legendFormat": "{{table}}"
         }
       ],
@@ -564,12 +564,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_db_size_bytes",
+          "expr": "max(tetrizz_db_size_bytes)",
           "legendFormat": "size"
         },
         {
           "refId": "B",
-          "expr": "tetrizz_db_budget_bytes",
+          "expr": "max(tetrizz_db_budget_bytes)",
           "legendFormat": "budget (DB_MAX_MB)"
         }
       ],

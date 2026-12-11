@@ -16,6 +16,7 @@ import type { ApiStats } from "./api";
 import type { ServerStats } from "./app";
 import type { MetricsSettings } from "./config";
 import type { JanitorStatus, JobName } from "./janitor";
+import type { LeaseStats } from "./lease";
 import type { NotifierStats } from "./notifier";
 
 export interface MetricSources {
@@ -23,6 +24,12 @@ export interface MetricSources {
   api(): ApiStats | null;
   janitor(): JanitorStatus | null;
   notifier(): NotifierStats;
+  /** The shared directory and bus; `null` when the server runs alone. */
+  backplane(): { up: boolean; held: number; links: { remote: number; attached: number } } | null;
+  /** What this process did when another one stopped; `null` when the server runs alone. */
+  failover(): { adopted: number; abandoned: number; linksEnded: number } | null;
+  /** The leases this process tries to hold (empty when it is the only process). */
+  leases(): LeaseStats[];
   /** Resolves `true` when the database answers; `null` when there is none. */
   database(): Promise<boolean | null>;
 }
@@ -108,6 +115,83 @@ export function createMetrics(sources: MetricSources, info: MetricsInfo): Metric
   );
   gauge("tetrizz_rooms_locked", "Rooms held now that have a password, public or private.", (g) =>
     g.set(sources.server().roomsLocked),
+  );
+
+  gauge(
+    "tetrizz_backplane_up",
+    "1 while the store of the shared room directory answers, else 0.",
+    (g) => {
+      const backplane = sources.backplane();
+      if (backplane) g.set(backplane.up ? 1 : 0);
+    },
+  );
+  gauge(
+    "tetrizz_backplane_rooms_held",
+    "Rooms this process keeps in the shared directory.",
+    (g) => {
+      const backplane = sources.backplane();
+      if (backplane) g.set(backplane.held);
+    },
+  );
+  gauge(
+    "tetrizz_room_links",
+    "Pages whose room is on another process (remote) and pages of other processes that this one runs (attached).",
+    (g) => {
+      const backplane = sources.backplane();
+      if (!backplane) return;
+      g.set({ kind: "remote" }, backplane.links.remote);
+      g.set({ kind: "attached" }, backplane.links.attached);
+    },
+    ["kind"],
+  );
+
+  total(
+    "tetrizz_rooms_adopted_total",
+    "Rooms this process took over from a process that stopped.",
+    (set) => set(sources.failover()?.adopted ?? 0),
+  );
+  total(
+    "tetrizz_rooms_abandoned_total",
+    "Rooms this process ended because another process had adopted them (this one was thought stopped).",
+    (set) => set(sources.failover()?.abandoned ?? 0),
+  );
+  total(
+    "tetrizz_links_ended_total",
+    "Pages whose room was on a process that stopped; they were let go and reconnect.",
+    (set) => set(sources.failover()?.linksEnded ?? 0),
+  );
+
+  gauge(
+    "tetrizz_lease_held",
+    "1 while this process holds the lease (the janitor runs here), 0 while another one does.",
+    (g) => {
+      for (const lease of sources.leases()) g.set({ lease: lease.name }, lease.held ? 1 : 0);
+    },
+    ["lease"],
+  );
+  total(
+    "tetrizz_lease_acquired_total",
+    "Times this process took a lease.",
+    (set) => {
+      for (const lease of sources.leases()) set(lease.acquired, { lease: lease.name });
+    },
+    ["lease"],
+  );
+  total(
+    "tetrizz_lease_lost_total",
+    "Times this process stopped holding a lease it had.",
+    (set) => {
+      for (const lease of sources.leases()) set(lease.lost, { lease: lease.name });
+    },
+    ["lease"],
+  );
+  total(
+    "tetrizz_lease_failures_total",
+    "Times the store could not be asked about a lease.",
+    (set) => {
+      for (const lease of sources.leases()) set(lease.failed, { lease: lease.name });
+    },
+    ["lease"],
   );
 
   total("tetrizz_connections_accepted_total", "Connections let in.", (set) =>

@@ -1,0 +1,86 @@
+/*
+ * Right-to-left languages. The page sets dir="rtl" on <html> (i18n/index.ts); the browser then
+ * mirrors every flex and grid row, the menus and the dialogs on its own, and the rules before this
+ * file use logical properties (inline-start and inline-end) where a side mattered. What is left is
+ * what cannot be said that way:
+ *
+ * - The game keeps its layout. The playfield, the hold and next columns, the HUDs, the arenas of a
+ *   versus match and the touch buttons are positioned by side on purpose, and a player's
+ *   muscle memory is not a language setting, so they stay left-to-right. Their text still reads
+ *   in its own direction.
+ * - A control that is read as a number line keeps its order: minus, value, plus, then the unit
+ *   and the reset button. Left and Right on the keyboard still mean less and more.
+ * - Replay controls are media controls and are not mirrored, as with any player.
+ * - Letter-spacing is dropped: it breaks the joins between the letters of Arabic-script text.
+ */
+/*
+ * <body> is the game's layout container (a versus match is a flex row of two arenas on it), so
+ * it stays left-to-right and the windows and bars that sit on top of the game are made
+ * right-to-left again, one by one.
+ */
+:root[dir="rtl"] body {
+  direction: ltr;
+}
+:root[dir="rtl"] :is(header, .overlay, .cf-modal, .ipop-wrap, #tip, .tz-toast, #dropZone) {
+  direction: rtl;
+}
+
+/* The board size row nests two steppers (.nb-grp) inside its .ctl, so each one is turned back too. */
+:root[dir="rtl"] .ctl,
+:root[dir="rtl"] .nb-grp {
+  flex-direction: row-reverse;
+}
+:root[dir="rtl"] .ctl {
+  justify-content: flex-start;
+}
+/* The capture window's rows: - value + and the arrows that move the selection are physical, so the
+   row stays left-to-right and only its label goes to the right-hand end. */
+:root[dir="rtl"] .cap-adj-row {
+  direction: ltr;
+}
+:root[dir="rtl"] #capPrevBox .cap-adj-row {
+  grid-template-columns: 44px 64px 44px 84px;
+}
+:root[dir="rtl"] .cap-adj-row .lb {
+  order: 1;
+  direction: rtl;
+}
+:root[dir="rtl"] .slider,
+:root[dir="rtl"] .replay-seek {
+  direction: ltr;
+}
+
+/* A drop-down arrow is two half triangles side by side: the left half stays first. */
+:root[dir="rtl"] .step .tgl.dd-trigger,
+:root[dir="rtl"] .lang-select.dd-trigger {
+  background-position:
+    8px 50%,
+    12px 50%;
+}
+:root[dir="rtl"] .lang-select {
+  padding: 0 0.7em 0 24px;
+}
+:root[dir="rtl"] .step .tgl.dd-trigger {
+  padding: 0 0.5em 0 20px;
+}
+:root[dir="rtl"] .replay-roundsel {
+  padding: 9px 8px 9px 22px;
+  background-position:
+    6px 50%,
+    10px 50%;
+}
+
+:root[dir="rtl"] :not(.brand, .brand *, .online-code-input),
+:root[dir="rtl"] :not(.brand, .brand *, .online-code-input)::before,
+:root[dir="rtl"] :not(.brand, .brand *, .online-code-input)::after {
+  letter-spacing: normal !important;
+}
+:root[dir="rtl"] .bar-title {
+  padding-left: 0;
+}
+
+/* Back is to the right in a right-to-left language, and the angle quote is not a mirrored character. */
+:root[dir="rtl"] [data-i18n="common.back"]::before {
+  content: "› ";
+  content: "› " / "";
+}

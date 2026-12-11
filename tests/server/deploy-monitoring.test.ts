@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
+import { createMemoryBackplane, createMemoryLeaseStore } from "@tetrizz/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServerApp, type ServerApp } from "../../apps/server/src/app";
 import { loadConfig } from "../../apps/server/src/config";
@@ -56,11 +57,24 @@ beforeAll(async () => {
     statsLogMs: 0,
     janitor: { ...loadConfig({}).config.janitor, startDelayMs: 3_600_000 },
   };
-  app = await createServerApp(config, { repository, version: "0.0.0" });
+  // One game today, so the per-mode figures have a series.
+  const player = "aaaaaaaa-1111-4222-8333-444444444444";
+  await repository.touchPlayer(player, Date.now());
+  await repository.recordGame({
+    id: "g-000001",
+    mode: "sprint",
+    startedAt: Date.now(),
+    durationMs: 30_000,
+    players: [{ playerId: player, result: "finished", lines: 40, score: 100, pieces: 100 }],
+  });
+  // A lease store, so that the series a cluster's rules ask for exist as well.
+  const backplane = { ...createMemoryBackplane("pod-1"), leases: createMemoryLeaseStore() };
+  app = await createServerApp(config, { repository, version: "0.0.0", backplane });
+  const port = await app.listen();
+  await app.janitorLease!.tick();
   // One pass of each maintenance job, so the series that only exist after a run are in /metrics.
   await app.janitor!.runLive();
   await app.janitor!.runSettle();
-  const port = await app.listen();
   // The job duration histogram is filled while a scrape runs, so its series show from the second scrape on.
   await get(port, "/metrics");
   const text = await get(port, "/metrics");
@@ -166,7 +180,8 @@ describe("monitoring files refer to metrics the server really exposes", () => {
         if (!metric) continue;
         const labels = exposed.get(metric);
         for (const raw of agg[1]!.split(",").map((s) => s.trim())) {
-          if (raw === "le") continue;
+          // "le" belongs to histograms; Prometheus itself adds "job" and "instance".
+          if (raw === "le" || raw === "job" || raw === "instance") continue;
           const name = raw === "exported_job" ? "job" : raw;
           if (!labels?.has(name)) problems.push(`${where}: ${metric} has no label ${raw}`);
         }

@@ -2,7 +2,8 @@
  * What the owner is told, and when. The delivery itself is `notifier.ts`.
  *
  * - a start notice, every time the server starts listening;
- * - a daily digest of the day before, at the configured UTC hour;
+ * - a daily digest of the day before, at the configured UTC hour (with several server processes,
+ *   the one that claims the day first sends it, so the owner gets one);
  * - database errors, janitor failures, and the size budget reaching 80 % or being exceeded;
  * - an event loop that stays slow, and a burst of errors.
  *
@@ -28,6 +29,11 @@ export interface AlertsDeps {
   clock: () => number;
   repository: Repository | null;
   janitor: Janitor | null;
+  /**
+   * With several processes: tries to claim the digest of a day for this process, true when it may
+   * send it. Rejects when the store cannot be asked. Leave out when this is the only process.
+   */
+  claimDigest?: (day: string) => Promise<boolean>;
   /** What the server holds right now, for the digest. */
   live: () => { connections: number; rooms: number };
   version: string;
@@ -104,7 +110,8 @@ export function createAlerts(deps: AlertsDeps): Alerts {
         `Players: ${f.playersActive} active, ${f.playersNew} new, ${f.sessions} sessions`,
         `Play time: ${formatDuration(f.playSeconds * 1000)}`,
         `JS errors reported: ${f.jsErrors}`,
-        `Right now: ${now.connections} connections, ${now.rooms} rooms`,
+        // The days' figures come from the database; these two are only what the sender holds.
+        `Right now${deps.claimDigest ? " on this process" : ""}: ${now.connections} connections, ${now.rooms} rooms`,
         `Database: ${repository.driver}, ${(size / MB).toFixed(1)} MB${budget}`,
         `Up ${formatDuration(clock() - startedAt)}, version ${deps.version}`,
       ],
@@ -232,8 +239,11 @@ export function createAlerts(deps: AlertsDeps): Alerts {
       const now = clock();
       const today = dayOf(now);
       if (new Date(now).getUTCHours() < hour || digestDay === today) return;
+      const day = dayOf(now - DAY_MS);
+      // A store that cannot be asked leaves the day open, so the next check asks again.
+      const mine = deps.claimDigest ? await deps.claimDigest(day) : true;
       digestDay = today;
-      await digest(dayOf(now - DAY_MS));
+      if (mine) await digest(day);
     },
   };
   return alerts;

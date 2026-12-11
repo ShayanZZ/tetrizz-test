@@ -1,10 +1,16 @@
 // @ts-nocheck
+import { formatFixed, formatInt, formatNumber } from "../i18n";
+import { fmtTime } from "./format-text";
+
+export { fmtTime, fmtTimeP } from "./format-text";
 import { MOBILE, SPRINT_LINES, ULTRA_MS, configState } from "../core/config";
 import { bindingsState } from "../input/bindings";
 import { game } from "../game/state";
 import { $, layoutState } from "./layout";
-import { gameState, kbNav, modeCardsIn, setKbFocus, visibleButtons } from "../game/game";
+import { gameState, setKbFocus, visibleButtons } from "../game/game";
+import { navigate } from "./focus-layers";
 import { MP, versusLobbyState, vsGarbageMode } from "../versus/lobby";
+import { hudLevelLabelText, hudLinesLabelText, hudScoreLabelText } from "../versus/lobby-labels";
 
 export const menusState = {
   _fitEpoch: 0,
@@ -13,55 +19,9 @@ export const menusState = {
 export function kbNavDir(dir) {
   gameState._ptrInput = false;
   const ov = bindingsState.openOverlayEl;
-  if (!ov) return;
-  gameState.kbNavActive = true;
-  if (bindingsState.menuView === "modes" || bindingsState.menuView === "main") {
-    const cards = modeCardsIn(ov);
-    if (cards.length) {
-      let cur = cards.includes(gameState.kbFocusEl) ? gameState.kbFocusEl : null;
-      if (!cur) {
-        kbDefault(ov);
-        cur = cards.includes(gameState.kbFocusEl) ? gameState.kbFocusEl : cards[0];
-      }
-      const r = cur.getBoundingClientRect();
-      const cx = r.left + r.width / 2,
-        cy = r.top + r.height / 2;
-      let best = null,
-        bestScore = Infinity;
-      for (const card of cards) {
-        if (card === cur) continue;
-        const cr = card.getBoundingClientRect();
-        const rx = cr.left + cr.width / 2,
-          ry = cr.top + cr.height / 2;
-        const dx = rx - cx,
-          dy = ry - cy;
-        let ok = false,
-          sc = 0;
-        if (dir === "down") {
-          ok = dy > 6;
-          sc = dy * 1.5 + Math.abs(dx) * 3;
-        } else if (dir === "up") {
-          ok = dy < -6;
-          sc = -dy * 1.5 + Math.abs(dx) * 3;
-        } else if (dir === "right") {
-          ok = dx > 6;
-          sc = dx * 1.5 + Math.abs(dy) * 3;
-        } else if (dir === "left") {
-          ok = dx < -6;
-          sc = -dx * 1.5 + Math.abs(dy) * 3;
-        }
-        if (ok && sc < bestScore) {
-          bestScore = sc;
-          best = card;
-        }
-      }
-      if (best) {
-        setKbFocus(best);
-        return;
-      }
-    }
-  }
-  kbNav(dir === "down" || dir === "right" ? 1 : -1);
+  const scr = ov && ov.querySelector(".menu-screen.active");
+  if (!scr) return;
+  navigate(scr, dir);
 }
 
 export function kbDefault(ov) {
@@ -77,20 +37,20 @@ export function kbDefault(ov) {
   setKbFocus(pick);
 }
 
-export function fmtTime(ms) {
-  const s = Math.floor(ms / 1000);
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
-
-export function fmtTimeP(ms) {
-  const s = ms / 1000;
-  const m = Math.floor(s / 60);
-  const r = s - m * 60;
-  return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1);
-}
-
 export function setText(el, s) {
   if (el && el.__t !== s) {
+    el.__t = s;
+    el.textContent = s;
+  }
+}
+
+/**
+ * Writes a label of the HUD. Unlike `setText` it looks at what the element shows, because the
+ * string table writes these elements again at a language change, and the cached text would then
+ * be the old one.
+ */
+function setLabelText(el, s) {
+  if (el && el.textContent !== s) {
     el.__t = s;
     el.textContent = s;
   }
@@ -325,7 +285,7 @@ export function isBattle() {
 }
 
 export function bumpScore() {
-  setText(layoutState.elScore, game.score.toLocaleString("en-US"));
+  setText(layoutState.elScore, formatNumber(game.score));
   if (layoutState.elScore.animate) {
     layoutState.elScore.getAnimations().forEach((a) => a.cancel());
     layoutState.elScore.animate(
@@ -360,9 +320,9 @@ export function updateStatsCore(
   isSprint,
   isUltra,
 ) {
-  setText(h3El, isBattleMode ? "ATTACK" : "SCORE");
-  setText(lvlKEl, isBattleMode ? "APM" : "LEVEL");
-  setText(lnKEl, "LINES");
+  setLabelText(h3El, hudScoreLabelText(isBattleMode));
+  setLabelText(lvlKEl, hudLevelLabelText(isBattleMode));
+  setLabelText(lnKEl, hudLinesLabelText());
   setText(scoreEl, scoreVal);
   setText(levelEl, levelVal);
   setText(linesEl, linesVal);
@@ -383,14 +343,16 @@ export function updateStats() {
     layoutState.elPieces,
     layoutState.elTime,
     layoutState.elPps,
-    game.score.toLocaleString("en-US"),
-    String(game.level),
-    configState.mode === "sprint" ? game.lines + "/" + SPRINT_LINES : String(game.lines),
-    String(game.pieces),
+    formatNumber(game.score),
+    formatInt(game.level),
+    configState.mode === "sprint"
+      ? formatInt(game.lines) + "/" + formatInt(SPRINT_LINES)
+      : formatInt(game.lines),
+    formatInt(game.pieces),
     configState.mode === "ultra"
       ? fmtTime(Math.max(0, ULTRA_MS - game.playMs))
       : fmtTime(game.playMs),
-    game.playMs > 0 ? (game.pieces / (game.playMs / 1000)).toFixed(2) : "0.00",
+    game.playMs > 0 ? formatFixed(game.pieces / (game.playMs / 1000), 2) : formatFixed(0, 2),
     battle,
     configState.mode === "sprint",
     configState.mode === "ultra",

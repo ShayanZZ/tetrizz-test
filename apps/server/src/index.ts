@@ -1,7 +1,8 @@
 /**
  * Entry point: reads the settings, starts the server and stops it cleanly on SIGTERM / SIGINT.
- * Rooms live in memory, so a restart ends every room; pages reconnect and, finding their room
- * gone, say so.
+ * Rooms live in the process that runs them. Alone (BACKPLANE=memory) a restart ends every room.
+ * With a shared store (BACKPLANE=redis) a stopping process leaves its rooms for the others, and
+ * its pages find them there.
  */
 import { createServerApp } from "./app";
 import { loadConfig } from "./config";
@@ -36,6 +37,10 @@ try {
         config.database.driver === "sqlite"
           ? { driver: "sqlite", path: config.database.path }
           : { driver: config.database.driver },
+      backplane:
+        config.backplane.kind === "redis"
+          ? { kind: "redis", podId: config.backplane.podId, keyPrefix: config.backplane.keyPrefix }
+          : { kind: "memory" },
       allowedOrigins: [...config.origins.allowed],
       sameOrigin: config.origins.allowSameOrigin,
       fileOrigin: config.origins.allowFile,

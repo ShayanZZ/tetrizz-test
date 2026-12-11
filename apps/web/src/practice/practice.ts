@@ -4,6 +4,7 @@ import { shuffleInPlace } from "@tetrizz/core";
 import { gameRandom } from "../core/random";
 import { PIECES } from "@tetrizz/core";
 import { log } from "../core/logger";
+import { tPlain } from "../i18n";
 import { HID, MOBILE, clamp, colsForMode, configState, deepCopy, visForMode } from "../core/config";
 import { bindingsState } from "../input/bindings";
 import { game } from "../game/state";
@@ -22,6 +23,7 @@ import { clearInput, hideAllOverlays, pullNext, syncPad, syncVsPlay } from "../g
 import { updateStats } from "../ui/menus";
 import { snapState } from "../ui/settings";
 import { boardThumb, renderBoardList, selectedBoard } from "./board-library";
+import { FACT_SEPARATOR } from "./board-labels";
 import { refreshPractice } from "./snapshot";
 import { render } from "../ui/screens";
 import { MP, buildMpChips, mpBuildStations, versusLobbyState } from "../versus/lobby";
@@ -430,6 +432,7 @@ export function buildPieceModal() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "piece-btn";
+    b.setAttribute("aria-label", `${p.n} piece`);
     b.tabIndex = -1;
     b.dataset.idx = i;
     const cv = document.createElement("canvas");
@@ -507,12 +510,14 @@ export function applyBoardSeq() {
 export function boardBagText(b) {
   const s = b && b.seq;
   if (!s) return "";
-  const nm = (a) => a.map((t) => (PIECES[t] ? PIECES[t].n : "?")).join(" ");
+  const nm = (a) => a.map((type) => (PIECES[type] ? PIECES[type].n : "?")).join(" ");
   const p = [];
-  if (s.rem && s.rem.length) p.push("LEFTOVER " + nm(s.rem) + " (ANY ORDER)");
-  if (s.q && s.q.length) p.push((s.rem && s.rem.length ? "THEN " : "NEXT ") + nm(s.q));
-  if (typeof s.h === "number" && s.h >= 0) p.push("HOLD " + nm([s.h]));
-  return p.join(" · ");
+  const hasLeftover = !!(s.rem && s.rem.length);
+  if (hasLeftover) p.push(tPlain("library.bagLeftover", { pieces: nm(s.rem) }));
+  if (s.q && s.q.length)
+    p.push(tPlain(hasLeftover ? "library.bagThen" : "library.bagNext", { pieces: nm(s.q) }));
+  if (typeof s.h === "number" && s.h >= 0) p.push(tPlain("library.bagHold", { piece: nm([s.h]) }));
+  return p.join(FACT_SEPARATOR);
 }
 
 export function applyPracticeStartExtras() {

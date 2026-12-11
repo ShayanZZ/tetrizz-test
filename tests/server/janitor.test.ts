@@ -26,7 +26,11 @@ afterEach(async () => {
 
 async function setup(
   over: { dbMaxMb?: number; size?: () => number; events?: number; games?: number } = {},
-  hooks: { onBudget?: (e: unknown) => void; onFailure?: (j: string, e: unknown) => void } = {},
+  hooks: {
+    onBudget?: (e: unknown) => void;
+    onFailure?: (j: string, e: unknown) => void;
+    mayRun?: () => boolean;
+  } = {},
 ) {
   const clock = { now: T0 };
   const base = await openRepository({ driver: "sqlite", path: ":memory:", now: () => clock.now });
@@ -200,5 +204,101 @@ describe("janitor", () => {
     janitor.start();
     await janitor.stop();
     await janitor.stop();
+  });
+});
+
+describe("janitor on one process of several", () => {
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+  const runs = (janitor: Janitor): number => {
+    const { jobs } = janitor.status();
+    return jobs.live.ok + jobs.live.failed + jobs.settle.ok + jobs.settle.failed;
+  };
+
+  it("does nothing while another process does the jobs, and runs them once it may", async () => {
+    const turn = { mine: false };
+    const { base, janitor } = await setup({}, { mayRun: () => turn.mine });
+    await base.touchPlayer(P, T0 - 1000);
+    await janitor.runLive();
+    await janitor.runSettle();
+    expect(runs(janitor)).toBe(0);
+    expect(janitor.status().today).toBeNull();
+    turn.mine = true;
+    await janitor.runLive();
+    expect(janitor.status().jobs.live.ok).toBe(1);
+    expect(janitor.status().today?.day).toBe(dayOf(T0));
+    // It can be taken away again between two runs.
+    turn.mine = false;
+    await janitor.runLive();
+    await janitor.runSettle();
+    expect(runs(janitor)).toBe(1);
+  });
+
+  it("stops reporting the database figures once the jobs are another's, and keeps its counters", async () => {
+    const turn = { mine: true };
+    const size = { value: 0 };
+    const { base, janitor } = await setup(
+      { dbMaxMb: 1, size: () => size.value },
+      { mayRun: () => turn.mine },
+    );
+    await base.touchPlayer(P, T0 - 1000);
+    size.value = 2 * 1024 * 1024;
+    await janitor.runSettle();
+    await janitor.runLive();
+    const held = janitor.status();
+    expect(held.sizeBytes).toBe(size.value);
+    expect(held.counts).not.toBeNull();
+    expect(held.today).not.toBeNull();
+    expect(held.budget.level).toBe(6);
+
+    turn.mine = false;
+    const lost = janitor.status();
+    expect([lost.sizeBytes, lost.counts, lost.today]).toEqual([null, null, null]);
+    expect(lost.budget).toEqual({ maxBytes: 1024 * 1024, sizeBytes: 0, level: 0 });
+    // What happened here stays: the rules take the newest time over all processes.
+    expect(lost.jobs.settle).toMatchObject({ ok: 1, lastOkAt: held.jobs.settle.lastOkAt });
+
+    turn.mine = true;
+    expect(janitor.status().budget.level).toBe(6);
+  });
+
+  it("leaves a rollup that a digest asks for to the caller, whoever does the jobs", async () => {
+    const { base, janitor } = await setup({}, { mayRun: () => false });
+    await base.touchPlayer(P, T0 - 1000);
+    await janitor.rollup(dayOf(T0));
+    expect((await base.dailyStats(dayOf(T0), dayOf(T0))).length).toBeGreaterThan(0);
+  });
+
+  it("takes over with a settle pass and a live pass at once, but only after the first scheduled run", async () => {
+    const turn = { mine: false };
+    const { janitor } = await setup({}, { mayRun: () => turn.mine });
+    // Before the janitor has started, its own first run is still to come.
+    turn.mine = true;
+    await janitor.takeOver();
+    expect(runs(janitor)).toBe(0);
+    turn.mine = false;
+    janitor.start();
+    await pause(40);
+    expect(runs(janitor)).toBe(0);
+    turn.mine = true;
+    await janitor.takeOver();
+    expect(janitor.status().jobs.settle.ok).toBe(1);
+    expect(janitor.status().jobs.live.ok).toBe(1);
+    await janitor.stop();
+  });
+
+  it("does not take over a janitor that is switched off", async () => {
+    const base = await openRepository({ driver: "sqlite", path: ":memory:", now: () => T0 });
+    repos.push(base);
+    const janitor = createJanitor({
+      repository: base,
+      settings: { ...settings, enabled: false },
+      retention: { eventsDays: 30, gamesDays: 180, sessionsDays: 180 },
+      dbMaxMb: 0,
+      clock: () => T0,
+    });
+    janitor.start();
+    await pause(30);
+    await janitor.takeOver();
+    expect(runs(janitor)).toBe(0);
   });
 });

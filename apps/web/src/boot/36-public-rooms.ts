@@ -12,13 +12,21 @@ import { onlineSessionState } from "../net/online-session";
 import { ROOM_LIST_WATCH_MS, createRoomListWatcher, renderRoomList } from "../net/public-rooms";
 import { backendOfKind } from "../net/room-backend";
 import { serverSocket } from "../net/transport";
+import { onLocaleChange } from "../i18n";
+import { visibilityNoteText, visibilityText } from "../net/online-labels";
 
 const byId = (id) => document.getElementById(id);
 
-const VISIBILITY_NOTES = {
-  PRIVATE: "Only players with the room code can join.",
-  PUBLIC: "Listed under Public Rooms for everyone. You can still set a password.",
-};
+/** Writes the visibility toggle and its note from the toggle's state (the `off` class means private). */
+function syncVisibilityTexts() {
+  const button = byId("tglOnlineVis");
+  const note = byId("onlineVisNote");
+  const visibility = button && !button.classList.contains("off") ? "public" : "private";
+  if (button) button.textContent = visibilityText(visibility);
+  if (note) note.textContent = visibilityNoteText(visibility);
+}
+
+onLocaleChange(syncVisibilityTexts);
 
 /** Shows or hides the two pieces of this feature, following the settings in force (they can change after load). */
 function syncOnlineScreen() {
@@ -76,12 +84,8 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest ? e.target.closest("button") : null;
   if (!t) return;
   if (t.id === "tglOnlineVis") {
-    const toPublic = t.textContent === "PRIVATE";
-    const label = toPublic ? "PUBLIC" : "PRIVATE";
-    t.textContent = label;
-    t.classList.toggle("off", !toPublic);
-    const note = byId("onlineVisNote");
-    if (note) note.textContent = VISIBILITY_NOTES[label];
+    t.classList.toggle("off", !t.classList.contains("off"));
+    syncVisibilityTexts();
     return;
   }
   if (t.dataset.pubjoin) {

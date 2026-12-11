@@ -12,7 +12,7 @@ groups:
           severity: critical
         annotations:
           summary: The room server does not answer /metrics
-          description: Prometheus could not scrape the server for 2 minutes. Players cannot create or join server rooms.
+          description: Prometheus could not scrape {{ $labels.instance }} for 2 minutes. If it is the only server process, players cannot create or join server rooms.
 
       - alert: TetrizzDatabaseDown
         expr: tetrizz_db_up == 0
@@ -33,7 +33,9 @@ groups:
 
       - alert: TetrizzMaintenanceStalled
         # The settle job runs every JANITOR_SETTLE_MINUTES (60 by default); 3 hours is three missed runs.
-        expr: time() - tetrizz_janitor_last_ok_timestamp_seconds{exported_job="settle"} > 3 * 3600
+        # With several processes only one runs it at a time and an earlier one keeps its old time, so
+        # the newest over all of them is what counts.
+        expr: time() - max by (job, exported_job) (tetrizz_janitor_last_ok_timestamp_seconds{exported_job="settle"}) > 3 * 3600
         for: 10m
         labels:
           severity: warning
@@ -78,12 +80,12 @@ groups:
           description: 99th percentile of the event loop delay is above 0.5 s. Look at CPU and at what is running on the machine.
 
       - alert: TetrizzConnectionsRefused
-        expr: sum(increase(tetrizz_connections_refused_total{reason=~"total|perIp|rate"}[10m])) > 50
+        expr: sum by (job, instance) (increase(tetrizz_connections_refused_total{reason=~"total|perIp|rate"}[10m])) > 50
         labels:
           severity: warning
         annotations:
           summary: Many connections refused because of limits
-          description: More than 50 in 10 minutes. Either the server is full (MAX_CONNECTIONS) or one address is hammering it.
+          description: More than 50 in 10 minutes on {{ $labels.instance }}. Either it is full (MAX_CONNECTIONS) or one address is hammering it.
 
       - alert: TetrizzNotificationsFailing
         expr: increase(tetrizz_notifications_total{result="failed"}[1h]) > 3
@@ -92,6 +94,55 @@ groups:
         annotations:
           summary: The server cannot deliver its Telegram or Discord messages
           description: More than 3 failed deliveries in an hour. Check the bot token, chat id or webhook address.
+
+  # Several server processes that share one Redis-compatible store (BACKPLANE=redis). With a single
+  # process these series do not exist and the rules never fire. Rooms adopted from a stopped process
+  # have no rule on purpose: every planned restart hands its rooms over, so it would fire at each one.
+  - name: tetrizz-cluster
+    rules:
+      - alert: TetrizzBackplaneDown
+        expr: tetrizz_backplane_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} cannot reach the shared store"
+          description: While the store is out of reach no room can be created or taken over, and the process answers 503 on /readyz. Check Redis or Valkey and the network to it.
+
+      - alert: TetrizzNoJanitor
+        expr: max by (job) (tetrizz_lease_held{lease="janitor"}) == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: No server process runs the maintenance job
+          description: No process has held the janitor lease for 5 minutes, so rollups, purging and the size budget are paused. Look for lease warnings in the servers' logs.
+
+      - alert: TetrizzTwoJanitors
+        # A moment of two is normal while the job changes hands; five minutes is not.
+        expr: sum by (job) (tetrizz_lease_held{lease="janitor"}) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than one server process runs the maintenance job
+          description: "{{ $value }} processes hold the janitor lease, so they do not see one shared store. Check that REDIS_URL and REDIS_KEY_PREFIX are the same on all of them."
+
+      - alert: TetrizzLeaseLost
+        expr: sum by (job) (increase(tetrizz_lease_lost_total[30m])) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: The maintenance lease keeps changing hands
+          description: Processes lost it more than 3 times in 30 minutes. A slow store, or a process that stalls (CPU or memory limit), is the usual cause.
+
+      - alert: TetrizzRoomsAbandoned
+        expr: sum by (job) (increase(tetrizz_rooms_abandoned_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A server process was taken for stopped while it was running
+          description: Its rooms were taken over by another process and their players had to reconnect. A stall longer than POD_TTL_SECONDS, or a lost connection to the store, does this.
 
   - name: host
     rules:

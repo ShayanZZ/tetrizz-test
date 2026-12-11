@@ -113,17 +113,7 @@ export const gridScale = () => configState.gridVis / 36;
 
 export const BLOCK_SHAPES = ["rounded", "square", "flat", "circle", "tile"];
 
-export const SHAPE_LABEL = {
-  rounded: "ROUNDED",
-  square: "SQUARE",
-  flat: "FLAT",
-  circle: "CIRCLE",
-  tile: "TILE",
-};
-
 export const BLOCK_FINISHES = ["matt", "bevel", "glossy", "glassy"];
-
-export const FINISH_LABEL = { matt: "MATT", bevel: "BEVEL", glossy: "GLOSSY", glassy: "GLASSY" };
 
 export const HAS_PATH2D = typeof Path2D !== "undefined";
 
@@ -150,6 +140,6 @@ export const isReducedMotion = () =>
 
 export const deepCopy = (o) => JSON.parse(JSON.stringify(o));
 
-export const VS = "\uFE0E";
+export { VS } from "./glyphs";
 
 export const noop = () => {};

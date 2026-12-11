@@ -3,8 +3,13 @@ import { PIECES } from "@tetrizz/core";
 import { log } from "../core/logger";
 import { configState } from "../core/config";
 import { $, savePractice } from "../ui/layout";
+import { tPlain } from "../i18n";
 import { showEditNote } from "../ui/settings";
+import { FACT_SEPARATOR, boardName } from "./board-labels";
 import { addBoardEntry, renderBoardList, selectedBoard } from "./board-library";
+
+/** Single-file build only: the multi-file site bundles the library. */
+const FUMEN_CDN_URL = "https://cdn.jsdelivr.net/npm/tetris-fumen@1.1.3/+esm";
 
 const fumenState = {
   FUMEN_LIB: null,
@@ -17,10 +22,14 @@ async function fumenLib() {
   fumenState.FUMEN_LOADING = (async () => {
     let ns;
     try {
-      ns = await import("https://cdn.jsdelivr.net/npm/tetris-fumen@1.1.3/+esm");
+      ns = __BUNDLED_LIBS__
+        ? await import("tetris-fumen")
+        : await import(/* @vite-ignore */ FUMEN_CDN_URL);
     } catch (e) {
       fumenState.FUMEN_LOADING = null;
-      throw new Error("Could not load the fumen library (internet connection needed).");
+      throw new Error(
+        __BUNDLED_LIBS__ ? tPlain("fumen.loadFailed") : tPlain("fumen.loadFailedOnline"),
+      );
     }
 
     let decode = null,
@@ -39,7 +48,7 @@ async function fumenLib() {
     }
     if (!decode || !encode) {
       fumenState.FUMEN_LOADING = null;
-      throw new Error("Unexpected fumen library API.");
+      throw new Error(tPlain("fumen.unexpectedApi"));
     }
     fumenState.FUMEN_LIB = { encode: encode, decode: decode, Field: Field };
     fumenState.FUMEN_LOADING = null;
@@ -119,7 +128,7 @@ export async function fumenExport() {
   const inp = $("fumenInput");
   const sb = selectedBoard();
   if (!sb || !sb.grid) {
-    showEditNote("Tap a board in Saved Boards to select it, then press EXPORT SELECTED.");
+    showEditNote(tPlain("fumen.selectFirst"));
     return;
   }
   const cols = sb.cols || 10,
@@ -132,7 +141,7 @@ export async function fumenExport() {
     return;
   }
   if (!lib.Field) {
-    showEditNote("Fumen export needs the Field class — library incomplete.");
+    showEditNote(tPlain("fumen.noField"));
     return;
   }
   const ox = Math.max(0, Math.floor((10 - cols) / 2));
@@ -168,7 +177,7 @@ export async function fumenExport() {
       }
     }
   } catch (e) {
-    showEditNote("Fumen export failed.");
+    showEditNote(tPlain("fumen.exportFailed"));
     return;
   }
   if (inp) inp.value = code;
@@ -179,8 +188,8 @@ export async function fumenExport() {
   }
   showEditNote(
     ok
-      ? 'Fumen of "' + sb.name + '" copied ✓' + (comment ? " (includes queue/hold)" : "")
-      : "Fumen exported (verify the code before sharing).",
+      ? tPlain(comment ? "fumen.copiedQuiz" : "fumen.copied", { name: boardName(sb) })
+      : tPlain("fumen.unverified"),
   );
 }
 
@@ -188,7 +197,7 @@ export async function fumenImport() {
   const inp = $("fumenInput");
   const raw = inp ? inp.value.trim() : "";
   if (!raw) {
-    showEditNote("Paste a fumen code first.");
+    showEditNote(tPlain("fumen.pasteFirst"));
     return;
   }
   const m = raw.replace(/\s+/g, "").match(/[vmd]1[01]\d@[A-Za-z0-9+\/?]+/i);
@@ -207,7 +216,7 @@ export async function fumenImport() {
     pages = null;
   }
   if (!pages || !pages.length) {
-    showEditNote("Invalid fumen code.");
+    showEditNote(tPlain("fumen.invalid"));
     return;
   }
   let pg0 = null;
@@ -218,7 +227,7 @@ export async function fumenImport() {
     }
   }
   if (!pg0) {
-    showEditNote("That fumen has no board data.");
+    showEditNote(tPlain("fumen.noBoard"));
     return;
   }
 
@@ -226,26 +235,23 @@ export async function fumenImport() {
   const dropped = g.slice(0, g.length - 20).some((r) => r.some((v) => v));
   const grid = g.slice(g.length - 20);
   if (!grid.some((r) => r.some((v) => v))) {
-    showEditNote("That fumen board is empty.");
+    showEditNote(tPlain("fumen.empty"));
     return;
   }
   addBoardEntry(grid, 10, 20, true);
   const ent = selectedBoard();
-  let extra = "";
+  const facts = [];
   if (ent) {
-    ent.name = "FUMEN " + configState.practice.boards.length;
+    ent.name = tPlain("library.fumenName", { n: String(configState.practice.boards.length) });
     const sq = fumenParseQuiz(pages);
     if (sq) {
       ent.seq = sq;
-      extra = " · queue/hold loaded";
+      facts.push(tPlain("fumen.extraQueue"));
     }
-    if (pages.length > 1) extra += " · page 1 of " + pages.length;
+    if (pages.length > 1) facts.push(tPlain("fumen.extraPage", { n: String(pages.length) }));
     savePractice();
     renderBoardList();
   }
-  showEditNote(
-    "Fumen imported & saved to boards list ✓" +
-      extra +
-      (dropped ? " · blocks above row 20 dropped" : ""),
-  );
+  if (dropped) facts.push(tPlain("fumen.extraDropped"));
+  showEditNote([tPlain("fumen.imported"), ...facts].join(FACT_SEPARATOR));
 }

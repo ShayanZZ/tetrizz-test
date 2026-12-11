@@ -1,6 +1,13 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
-import { log, swallow } from "../core/logger";
+import { onEvent } from "../core/events";
+import {
+  DISMISS_ACKNOWLEDGED_DAYS,
+  DISMISS_CLOSED_DAYS,
+  parseDismissedUntil,
+  shouldOfferInstall,
+} from "../core/install-prompt";
+import { log } from "../core/logger";
 import { storage } from "../core/storage";
 import { setDVH } from "../core/config";
 import { game } from "../game/state";
@@ -11,6 +18,7 @@ import { onlineSessionState } from "../net/online-session";
 import { isStandalone, replayState } from "../replay/replay";
 import {
   closeInstallPop,
+  fillInstallPop,
   installDismiss,
   installPopShown,
   openInstallPop,
@@ -22,16 +30,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
   replayState._installEvt = e;
   const b = $("installBtn");
   if (b) b.style.display = "";
-  if (installPopShown()) {
-    const s = $("ipopSteps"),
-      sub = $("ipopSub"),
-      btn = $("ipopInstall");
-    if (s) s.classList.remove("show");
-    if (btn) btn.textContent = "INSTALL APP";
-    if (sub)
-      sub.textContent =
-        "Install the app for full screen, offline play and its own home-screen icon.";
-  }
+  if (installPopShown()) fillInstallPop();
 });
 
 window.addEventListener("appinstalled", () => {
@@ -44,7 +43,7 @@ window.addEventListener("appinstalled", () => {
 document.addEventListener("click", (e) => {
   if (e.target && e.target.id === "installPop") {
     closeInstallPop();
-    installDismiss(1);
+    installDismiss(DISMISS_CLOSED_DAYS);
     return;
   }
   const t = e.target.closest ? e.target.closest("button") : null;
@@ -53,7 +52,7 @@ document.addEventListener("click", (e) => {
     if (replayState._installEvt) runInstallFlow();
     else {
       closeInstallPop();
-      installDismiss(7);
+      installDismiss(DISMISS_ACKNOWLEDGED_DAYS);
     }
     return;
   }
@@ -64,23 +63,65 @@ if (isStandalone()) {
   if (_ib) _ib.style.display = "none";
 }
 
-setTimeout(() => {
-  if (isStandalone()) return;
-  if (onlineSessionState.onlineRoomId !== undefined && onlineSessionState.onlineRoomId) return;
-  if (replayState._autoRoom !== undefined && replayState._autoRoom) return;
-  let until = 0;
-  try {
-    until = parseInt(storage.get("tetris_ipop")) || 0;
-  } catch (_) {
-    log.debug("boot/36-install", _);
-  }
-  if (clock.wall() < until) return;
-  openInstallPop();
-}, 1200);
+/**
+ * How long after a game ends the install offer waits: the result screen opens 1.5 s after the
+ * game ends, and the player gets a moment with it before anything covers it.
+ */
+const INSTALL_OFFER_DELAY_MS = 2600;
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch(swallow("boot/install.serviceWorker"));
+/** True when a finished game's result screen is the only thing showing and the player is idle. */
+function resultsAreShowing() {
+  if (game.state !== "over" || game.editMode) return false;
+  const open = document.querySelectorAll(".overlay:not(.hidden)");
+  if (open.length !== 1 || open[0].id !== "ovOver") return false;
+  if (document.querySelector(".cf-modal:not([hidden])")) return false;
+  const focus = document.activeElement;
+  return !(focus && (/^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable));
 }
+
+function offerInstallIfDue() {
+  if (installPopShown()) return;
+  let saved = null;
+  try {
+    saved = storage.get("tetris_ipop");
+  } catch (_) {
+    log.debug("boot/36-install.offer", _);
+  }
+  const due = shouldOfferInstall({
+    standalone: isStandalone(),
+    inRoom: !!(
+      onlineSessionState.onlineRoomId ||
+      onlineSessionState.isOnlineGame ||
+      onlineSessionState.isLanMode ||
+      onlineSessionState.isSpectator ||
+      replayState._autoRoom
+    ),
+    dismissedUntil: parseDismissedUntil(saved),
+    now: clock.wall(),
+    resultsShowing: resultsAreShowing(),
+  });
+  if (due) openInstallPop();
+}
+
+let installOfferTimer;
+
+function scheduleInstallOffer() {
+  clearTimeout(installOfferTimer);
+  installOfferTimer = setTimeout(offerInstallIfDue, INSTALL_OFFER_DELAY_MS);
+}
+
+/** A new game or match covers the offer: it is closed and counts as "not now". */
+function withdrawInstallOffer() {
+  clearTimeout(installOfferTimer);
+  if (!installPopShown()) return;
+  closeInstallPop();
+  installDismiss(DISMISS_CLOSED_DAYS);
+}
+
+onEvent("gameOver", scheduleInstallOffer);
+onEvent("vsMatchEnd", scheduleInstallOffer);
+onEvent("startCountdown", withdrawInstallOffer);
+onEvent("vsStartMatch", withdrawInstallOffer);
 
 requestAnimationFrame((ts) => {
   game.lastTs = ts;

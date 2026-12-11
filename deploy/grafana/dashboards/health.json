@@ -250,7 +250,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "tetrizz_retention_cut_level",
+          "expr": "max(tetrizz_retention_cut_level)",
           "instant": true
         }
       ],
@@ -304,7 +304,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - tetrizz_janitor_last_ok_timestamp_seconds{exported_job=\"settle\"}",
+          "expr": "time() - max(tetrizz_janitor_last_ok_timestamp_seconds{exported_job=\"settle\"})",
           "instant": true
         }
       ],
@@ -654,7 +654,7 @@
         },
         {
           "refId": "B",
-          "expr": "tetrizz_janitor_last_job_seconds",
+          "expr": "max by (exported_job) (tetrizz_janitor_last_job_seconds)",
           "legendFormat": "last {{exported_job}}"
         }
       ],

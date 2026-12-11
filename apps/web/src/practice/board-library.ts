@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
+import { onLocaleChange, t, tPlain } from "../i18n";
 import { log } from "../core/logger";
 import { HID, clamp, configState } from "../core/config";
 import { themeState } from "../render/theme";
@@ -14,10 +15,14 @@ import {
   savePractice,
 } from "../ui/layout";
 import { drawCell, drawFlatComps } from "../render/render";
-import { askConfirm, showEditNote } from "../ui/settings";
+import { showEditNote } from "../ui/settings";
+import { askConfirm } from "../ui/confirm";
+import { toast } from "../ui/toast";
 import { boardBagText } from "./practice";
 import { bvqMount } from "./capture";
 import { refreshPractice } from "./snapshot";
+import { FACT_SEPARATOR, boardCategory, boardName, boardNote } from "./board-labels";
+import { isPresetBoard } from "./presets";
 import { versusLobbyState } from "../versus/lobby";
 import { ensureStream } from "../versus/garbage";
 
@@ -34,42 +39,6 @@ export const boardLibraryState = {
   bvqTgt: "q",
   bvDraft: null,
 };
-
-const PRESET_LET = "IJLOSTZ";
-
-export function presetGrid(p) {
-  const g = [];
-  for (let i = 0; i < 20 - p.rows.length; i++) g.push(new Array(10).fill(0));
-  for (const r of p.rows) {
-    const a = new Array(10).fill(0);
-    for (let x = 0; x < 10; x++) {
-      const ch = r[x] || ".";
-      a[x] = ch === "." ? 0 : ch === "#" ? 8 : PRESET_LET.indexOf(ch) + 1;
-    }
-    g.push(a);
-  }
-  return g;
-}
-
-export function presetTypes(str) {
-  return String(str || "")
-    .split("")
-    .map((c) => PRESET_LET.indexOf(c))
-    .filter((t) => t >= 0);
-}
-
-export function isPresetBoard(b) {
-  if (!b || b.edited) return false;
-  if (b.preset === true) return true;
-  try {
-    return PRACTICE_PRESETS.some(
-      (p) =>
-        p.n === b.name && b.cols === 10 && JSON.stringify(b.grid) === JSON.stringify(presetGrid(p)),
-    );
-  } catch (_) {
-    return false;
-  }
-}
 
 export function syncPracticeToBoard(b) {
   if (!b || !b.cols || !b.vis) return;
@@ -101,27 +70,10 @@ function moveBoard(i, d) {
   renderBoardList();
 }
 
-export function toast(msg) {
-  let t = $("tzToast");
-  if (!t) {
-    t = document.createElement("div");
-    t.id = "tzToast";
-    t.style.cssText =
-      "position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:120;background:rgba(18,24,38,.96);color:#fff;border:1px solid rgba(255,255,255,.22);padding:10px 16px;border-radius:12px;font:600 13px 'IBM Plex Mono',monospace;letter-spacing:.05em;max-width:86vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s";
-    document.body.appendChild(t);
-  }
-  t.textContent = msg;
-  t.style.opacity = "1";
-  clearTimeout(t._t);
-  t._t = setTimeout(() => {
-    t.style.opacity = "0";
-  }, 2600);
-}
-
 export function exportBoardsFile() {
   const list = (configState.practice.boards || []).filter((b) => b && b.grid && !isPresetBoard(b));
   if (!list.length) {
-    showEditNote("No saved boards to export (presets are not included).", "list");
+    showEditNote(tPlain("library.noExport"), "list");
     return;
   }
   const data = {
@@ -156,13 +108,7 @@ export function exportBoardsFile() {
     a.remove();
     URL.revokeObjectURL(url);
   }, 1500);
-  showEditNote(
-    list.length +
-      " board" +
-      (list.length > 1 ? "s" : "") +
-      " exported ✓ (presets are not included)",
-    "list",
-  );
+  showEditNote(tPlain("library.exported", { n: list.length }), "list");
 }
 
 export function importBoardsText(text) {
@@ -170,12 +116,12 @@ export function importBoardsText(text) {
   try {
     data = JSON.parse(text);
   } catch (_) {
-    showEditNote("That file is not valid JSON.", "list");
+    showEditNote(tPlain("library.notJson"), "list");
     return;
   }
   const arr = Array.isArray(data) ? data : data && Array.isArray(data.boards) ? data.boards : null;
   if (!arr) {
-    showEditNote("No boards found in that file.", "list");
+    showEditNote(tPlain("library.noBoardsInFile"), "list");
     return;
   }
   migrateBoards();
@@ -217,7 +163,7 @@ export function importBoardsText(text) {
       skipped++;
       continue;
     }
-    const name = String(b.name || "IMPORTED").slice(0, 18),
+    const name = String(b.name || tPlain("library.importedName")).slice(0, 18),
       sig = JSON.stringify(grid);
     if (
       configState.practice.boards.some((x) => x.name === name && JSON.stringify(x.grid) === sig)
@@ -241,12 +187,10 @@ export function importBoardsText(text) {
   savePractice();
   renderBoardList();
   showEditNote(
-    added +
-      " board" +
-      (added === 1 ? "" : "s") +
-      " imported" +
-      (skipped ? " · " + skipped + " skipped (invalid or already in your list)" : "") +
-      " ✓",
+    tPlain(skipped ? "library.importedSkipped" : "library.imported", {
+      n: added,
+      skipped: String(skipped),
+    }),
     "list",
   );
 }
@@ -281,8 +225,8 @@ export function saveCurrentPracticeBoard() {
   addBoardEntry(grid, cols, vis, false);
   const ent = configState.practice.boards[configState.practice.boards.length - 1];
   if (ent) {
-    ent.name = "PRACTICE " + configState.practice.boards.length;
-    ent.note = "Saved from a practice game — queue and hold included.";
+    ent.name = tPlain("library.practiceName", { n: String(configState.practice.boards.length) });
+    ent.note = tPlain("library.practiceNote");
     ent.seq = {
       q: q,
       rem: [],
@@ -291,7 +235,7 @@ export function saveCurrentPracticeBoard() {
   }
   savePractice();
   renderBoardList();
-  toast(blocks ? "Board saved to Board Library ✓" : "Empty board saved to Board Library ✓");
+  toast(tPlain(blocks ? "library.savedToast" : "library.savedEmptyToast"));
 }
 
 export function drawStyledGrid(c, grid, cols, vis, cs, ox, oy) {
@@ -359,173 +303,6 @@ export function boardThumb(grid, cols, vis) {
   }
 }
 
-export const PRACTICE_PRESETS = [
-  {
-    n: "TETRIS WELL RIGHT",
-    note: "Flat stack, well on the right: drop the I for a Tetris.",
-    rows: ["...LOOJ...", "TTTLOOJJJ.", "LTTLLSSZJ.", "LTTTSSZZJ.", "LLIIIIZJJ."],
-    q: "",
-    rem: "IOSZ",
-    cat: "TETRIS",
-  },
-  {
-    n: "TETRIS WELL LEFT",
-    note: "Flat stack, well on the left: drop the I for a Tetris.",
-    rows: ["...LOOJ...", ".LLLOOJTTT", ".LSZZJJTTJ", ".LSSZZTTTJ", ".LLSIIIIJJ"],
-    q: "",
-    rem: "IOZS",
-    cat: "TETRIS",
-  },
-  {
-    n: "TSD A",
-    note: "T-spin double: slide the T under the overhang, rotate in.",
-    rows: ["L..ZZ.S...", "L...ZZSSOO", "LL.IIIISOO"],
-    q: "",
-    rem: "JT",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TSD A (MIRROR)",
-    note: "Mirrored T-spin double.",
-    rows: ["...Z.SS..J", "OOZZSS...J", "OOZIIII.JJ"],
-    q: "",
-    rem: "LT",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TSD B",
-    note: "T-spin double: slide the T under the overhang, rotate in.",
-    rows: ["...S......", "L..SSOOZZ.", "L...SOOJZZ", "LL.IIIIJJJ"],
-    q: "",
-    rem: "T",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TSD B (MIRROR)",
-    note: "Mirrored T-spin double.",
-    rows: ["......Z...", ".SSOOZZ..J", "SSLOOZ...J", "LLLIIII.JJ"],
-    q: "",
-    rem: "T",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TSD C",
-    note: "T-spin double: slide the T under the overhang, rotate in.",
-    rows: [".....S....", "L..ZZSSJJ.", "L...ZZSJOO", "LL.IIIIJOO"],
-    q: "",
-    rem: "T",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TSD D",
-    note: "T-spin double: slide the T under the overhang, rotate in.",
-    rows: ["...JJJ....", "L..ZZJS...", "L...ZZSSOO", "LL.IIIISOO"],
-    q: "",
-    rem: "T",
-    cat: "T-SPIN DOUBLE",
-  },
-  {
-    n: "TST A",
-    note: "T-spin triple: slide the T over the gap, kick down into the slot.",
-    rows: ["...SS..L..", "..SS...L..", "JJLL.ZZLLT", "JOOL..ZZTT", "JOOL.IIIIT"],
-    q: "",
-    rem: "IJOSTZ",
-    cat: "T-SPIN TRIPLE",
-  },
-  {
-    n: "TST A (MIRROR)",
-    note: "Mirrored T-spin triple.",
-    rows: ["..J..ZZ...", "..J...ZZ..", "TJJSS.JJLL", "TTSS..JOOL", "TIIII.JOOL"],
-    q: "",
-    rem: "ILOZTS",
-    cat: "T-SPIN TRIPLE",
-  },
-  {
-    n: "TST B",
-    note: "T-spin triple: slide the T over the gap, kick down into the slot.",
-    rows: ["...ZZ.I...", "....ZZI...", "TTT.OOISLL", "JT..OOISSL", "JJJ.IIIISL"],
-    q: "",
-    rem: "JLOSTZ",
-    cat: "T-SPIN TRIPLE",
-  },
-  {
-    n: "TST B (MIRROR)",
-    note: "Mirrored T-spin triple.",
-    rows: ["...I.SS...", "...ISS....", "JJZIOO.TTT", "JZZIOO..TL", "JZIIII.LLL"],
-    q: "",
-    rem: "LJOZTS",
-    cat: "T-SPIN TRIPLE",
-  },
-  {
-    n: "TST C",
-    note: "T-spin triple: slide the T over the gap, kick down into the slot.",
-    rows: ["...IIII...", "....OO....", "LLL.OOSSZJ", "LT..JSSZZJ", "TTT.JJJZJJ"],
-    q: "",
-    rem: "ILOSTZ",
-    cat: "T-SPIN TRIPLE",
-  },
-  {
-    n: "PC SETUP 1",
-    note: "Perfect clear: the next 3 pieces complete it — hold helps.",
-    rows: ["...IIII...", "...LLLZZ.J", "OO.LSSTZZJ", "OO.SSTTTJJ"],
-    q: "OTIJLSZ",
-    rem: "",
-    cat: "PERFECT CLEAR",
-  },
-  {
-    n: "PC SETUP 2",
-    note: "Perfect clear: the next 3 pieces complete it — hold helps.",
-    rows: ["IIIIL.....", "ZZLLL...S.", "JZZOO..TSS", "JJJOO.TTTS"],
-    q: "TJILOSZ",
-    rem: "",
-    cat: "PERFECT CLEAR",
-  },
-  {
-    n: "4-WIDE START",
-    note: "Start a 4-wide combo: keep clearing inside the centre well.",
-    rows: ["..I.......", ".ZI....JJJ", "ZZI....LSJ", "ZTI....LSS", "TTT....LLS"],
-    q: "",
-    rem: "O",
-    cat: "4-WIDE",
-  },
-  {
-    n: "CLEAN GARBAGE",
-    note: "Holes line up in stretches — dig it out with few pieces.",
-    rows: [
-      "#.########",
-      "#.########",
-      "######.###",
-      "######.###",
-      "######.###",
-      "###.######",
-      "###.######",
-      "###.######",
-    ],
-    q: "",
-    rem: "",
-    cat: "DOWNSTACK",
-  },
-  {
-    n: "CHEESE GARBAGE",
-    note: "Messy single holes — practice downstacking.",
-    rows: [
-      ".#########",
-      "######.###",
-      "###.######",
-      "#########.",
-      "#####.####",
-      "#.########",
-      "########.#",
-      "##.#######",
-      "#######.##",
-      "####.#####",
-    ],
-    q: "",
-    rem: "",
-    cat: "DOWNSTACK",
-  },
-];
-
 export function selectedBoard() {
   if (configState.practice.boardSel === -2) return configState.practice.tempBoard || null;
   if (!Array.isArray(configState.practice.boards)) return null;
@@ -540,7 +317,7 @@ export function migrateBoards() {
       if (!Array.isArray(configState.practice.boards)) configState.practice.boards = [];
       if (!configState.practice.boards.length) {
         configState.practice.boards.push({
-          name: "BOARD 1",
+          name: tPlain("library.defaultName", { n: "1" }),
           cols: configState.practice.startBoard.cols,
           vis: configState.practice.startBoard.vis,
           grid: configState.practice.startBoard.grid.map((r) => r.slice()),
@@ -565,7 +342,7 @@ export function migrateBoards() {
 export function addBoardEntry(grid, cols, vis, select) {
   migrateBoards();
   const entry = {
-    name: "BOARD " + (configState.practice.boards.length + 1),
+    name: tPlain("library.defaultName", { n: String(configState.practice.boards.length + 1) }),
     cols: cols,
     vis: vis,
     grid: grid.map((r) => r.slice()),
@@ -583,9 +360,16 @@ export function addBoardEntry(grid, cols, vis, select) {
   renderBoardList();
 }
 
+/** True once the saved list has been drawn, so a language change draws it again only then. */
+let boardListDrawn = false;
+
+/** A tooltip written into a template string. */
+const tip = (key) => escapeHtml(tPlain(key));
+
 export function renderBoardList() {
   const el = $("capBoardList");
   if (!el) return;
+  boardListDrawn = true;
   migrateBoards();
   const list = configState.practice.boards;
   const selNone = $("capSelNoneBtn");
@@ -594,49 +378,63 @@ export function renderBoardList() {
   if (note)
     note.textContent =
       configState.practice.boardSel === -2
-        ? "A replay position is loaded for START — tap a board to replace it."
+        ? tPlain("library.noteReplay")
         : list.length
-          ? configState.practice.boardSel >= 0
-            ? "The selected board loads on every START and Practice switches to its size — tap it again to deselect."
-            : "No board selected — START uses the Garbage Lines setting."
+          ? tPlain(configState.practice.boardSel >= 0 ? "library.noteSelected" : "library.noteNone")
           : "";
   if (!list.length) {
-    el.innerHTML =
-      '<div class="cbl-empty">No saved boards yet — capture an image, import a fumen, create an empty board, or add the presets.</div>';
+    el.innerHTML = '<div class="cbl-empty">' + t("library.empty") + "</div>";
     return;
   }
   el.innerHTML = list
     .map((b, i) => {
       const blocks = b.grid ? b.grid.reduce((s, r) => s + r.filter((v) => v).length, 0) : 0;
-      const dims = b.cols !== 10 || b.vis !== 20 ? b.cols + "×" + b.vis + " · " : "",
-        tag = isPresetBoard(b) ? "PRESET" + (b.cat ? " · " + b.cat : "") + " · " : "";
+      const facts = [];
+      if (isPresetBoard(b)) {
+        facts.push(tPlain("library.presetTag"));
+        const category = boardCategory(b);
+        if (category) facts.push(category);
+      }
+      if (b.cols !== 10 || b.vis !== 20) facts.push(b.cols + "×" + b.vis);
+      facts.push(tPlain("library.blocks", { n: String(blocks) }));
+      if (b.seq) facts.push(boardBagText(b));
+      const note = boardNote(b);
       return (
         '<div class="cbl-item' +
         (i === configState.practice.boardSel ? " sel" : "") +
         '" data-bi="' +
         i +
         '">' +
-        '<div class="cbl-mv"><button class="cbl-mvb" data-bact="up" title="Move up" type="button"' +
+        '<div class="cbl-mv"><button class="cbl-mvb" data-bact="up" title="' +
+        tip("library.moveUp") +
+        '" type="button"' +
         (i === 0 ? " disabled" : "") +
-        '>▲</button><div class="cbl-grip" title="Drag to reorder"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></div><button class="cbl-mvb" data-bact="down" title="Move down" type="button"' +
+        '>▲</button><div class="cbl-grip" title="' +
+        tip("library.dragReorder") +
+        '"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></div><button class="cbl-mvb" data-bact="down" title="' +
+        tip("library.moveDown") +
+        '" type="button"' +
         (i === list.length - 1 ? " disabled" : "") +
         ">▼</button></div>" +
         '<img alt="" src="' +
         (b.thumb || "") +
         '">' +
         '<div class="cbl-info"><span class="cbl-name">' +
-        escapeHtml(b.name) +
+        escapeHtml(boardName(b)) +
         '</span><span class="cbl-meta">' +
-        escapeHtml(tag + dims) +
-        blocks +
-        " BLOCKS" +
-        (b.seq ? " · " + escapeHtml(boardBagText(b)) : "") +
+        escapeHtml(facts.join(FACT_SEPARATOR)) +
         "</span>" +
-        (b.note ? '<span class="cbl-meta cbl-note">' + escapeHtml(b.note) + "</span>" : "") +
+        (note ? '<span class="cbl-meta cbl-note">' + escapeHtml(note) + "</span>" : "") +
         "</div>" +
-        '<button class="cbl-ic" data-bact="view" title="View & edit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>' +
-        '<button class="cbl-ic" data-bact="name" title="Rename" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' +
-        '<button class="cbl-ic del" data-bact="del" title="Delete" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>' +
+        '<button class="cbl-ic" data-bact="view" title="' +
+        tip("library.viewEdit") +
+        '" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>' +
+        '<button class="cbl-ic" data-bact="name" title="' +
+        tip("library.rename") +
+        '" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' +
+        '<button class="cbl-ic del" data-bact="del" title="' +
+        tip("library.deleteTip") +
+        '" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>' +
         "</div>"
       );
     })
@@ -675,15 +473,20 @@ export function dragMoveBoard(from, to) {
 export function renameBoard(i) {
   const b = configState.practice.boards && configState.practice.boards[i];
   if (!b) return;
+  const shown = boardName(b);
   askConfirm(
-    'Rename this board:<br><input id="boardNameInput" type="text" maxlength="18" class="tp-name" style="margin-top:10px;width:100%" value="' +
-      escapeHtml(b.name) +
+    t("library.renamePrompt") +
+      '<br><input id="boardNameInput" aria-label="' +
+      tip("library.boardNameLabel") +
+      '" type="text" maxlength="18" class="tp-name" style="margin-top:10px;width:100%" value="' +
+      escapeHtml(shown) +
       '">',
-    "SAVE",
+    tPlain("view.save"),
     () => {
       const inp = $("boardNameInput");
-      const nm = (inp && inp.value.trim() ? inp.value.trim() : b.name).toUpperCase().slice(0, 18);
-      b.name = nm;
+      const typed = inp ? inp.value.trim() : "";
+      if (!typed || typed === shown) return;
+      b.name = typed.toUpperCase().slice(0, 18);
       savePractice();
       renderBoardList();
     },
@@ -693,17 +496,13 @@ export function renameBoard(i) {
 export function deleteBoard(i) {
   const b = configState.practice.boards && configState.practice.boards[i];
   if (!b) return;
-  askConfirm(
-    "Delete <b>" + escapeHtml(b.name) + "</b>?<br>This cannot be undone.",
-    "DELETE",
-    () => {
-      configState.practice.boards.splice(i, 1);
-      if (configState.practice.boardSel === i) configState.practice.boardSel = -1;
-      else if (configState.practice.boardSel > i) configState.practice.boardSel--;
-      savePractice();
-      renderBoardList();
-    },
-  );
+  askConfirm(t("library.deleteConfirm", { name: boardName(b) }), tPlain("common.delete"), () => {
+    configState.practice.boards.splice(i, 1);
+    if (configState.practice.boardSel === i) configState.practice.boardSel = -1;
+    else if (configState.practice.boardSel > i) configState.practice.boardSel--;
+    savePractice();
+    renderBoardList();
+  });
 }
 
 function bvPad(b) {
@@ -744,14 +543,18 @@ export function bvqRender() {
   hold.innerHTML = h;
   nx.innerHTML = boardLibraryState.bvSeq.rem.length
     ? boardLibraryState.bvSeq.rem
-        .map((t, i) => bvqChip(t, "", 'data-bvrm="rem:' + i + '" title="Remove"'))
+        .map((t, i) =>
+          bvqChip(t, "", 'data-bvrm="rem:' + i + '" title="' + tip("view.removePiece") + '"'),
+        )
         .join("")
-    : '<span class="bvq-empty">NONE</span>';
+    : '<span class="bvq-empty">' + t("view.leftoverNone") + "</span>";
   th.innerHTML = boardLibraryState.bvSeq.q.length
     ? boardLibraryState.bvSeq.q
-        .map((t, i) => bvqChip(t, "", 'data-bvrm="q:' + i + '" title="Remove"'))
+        .map((t, i) =>
+          bvqChip(t, "", 'data-bvrm="q:' + i + '" title="' + tip("view.removePiece") + '"'),
+        )
         .join("")
-    : '<span class="bvq-empty">EMPTY — RANDOM BAG</span>';
+    : '<span class="bvq-empty">' + t("view.queueEmpty") + "</span>";
   pal.innerHTML = [0, 1, 2, 3, 4, 5, 6]
     .map((t) => bvqChip(t, "pal", 'data-bvadd="' + t + '"'))
     .join("");
@@ -763,7 +566,7 @@ export function bvqRender() {
 
 function bvqLoad(b) {
   const sz = $("bvSize");
-  if (sz) sz.textContent = "BOARD IS " + b.cols + "×" + b.vis;
+  if (sz) sz.textContent = tPlain("view.boardIs", { size: b.cols + "×" + b.vis });
   const s = b && b.seq;
   boardLibraryState.bvSeq = {
     q: s && Array.isArray(s.q) ? s.q.slice() : [],
@@ -870,10 +673,10 @@ export function bvOpen(i) {
   if (!ov) return;
   ov.classList.remove("hidden");
   ov.removeAttribute("inert");
-  const t = $("bvTitle");
-  if (t) t.textContent = b.name;
+  const title = $("bvTitle");
+  if (title) title.textContent = boardName(b);
   const bn = $("bvName");
-  if (bn) bn.value = b.name;
+  if (bn) bn.value = boardName(b);
   bvqLoad(b);
   bvDraw();
   bvUpdateBtns();
@@ -886,10 +689,11 @@ export function bvSave() {
     const b = configState.practice.boards[boardLibraryState.bvIdx];
     if (b && b.grid) {
       const bn = $("bvName");
-      if (bn && bn.value.trim() && bn.value.trim().toUpperCase().slice(0, 18) !== b.name) {
-        b.name = bn.value.trim().toUpperCase().slice(0, 18);
-        const t = $("bvTitle");
-        if (t) t.textContent = b.name;
+      const typed = bn ? bn.value.trim() : "";
+      if (typed && typed !== boardName(b) && typed.toUpperCase().slice(0, 18) !== b.name) {
+        b.name = typed.toUpperCase().slice(0, 18);
+        const title = $("bvTitle");
+        if (title) title.textContent = boardName(b);
       }
       if (boardLibraryState.bvDirty) {
         b.edited = true;
@@ -899,7 +703,7 @@ export function bvSave() {
       b.thumb = boardThumb(b.grid, b.cols, b.vis);
       savePractice();
       renderBoardList();
-      toast("Board saved ✓");
+      toast(tPlain("view.saved"));
     }
   }
   boardLibraryState.bvDirty = false;
@@ -908,19 +712,19 @@ export function bvSave() {
 export function bvClose(force) {
   if (!force && boardLibraryState.bvDirty) {
     askConfirm(
-      "You have <b>unsaved changes</b>.<br>Save them before leaving?",
-      "SAVE & EXIT",
+      t("view.unsavedConfirm"),
+      tPlain("view.saveExit"),
       () => {
         bvSave();
         bvClose(true);
       },
       {
-        cancelLabel: "DISCARD",
+        cancelLabel: tPlain("view.discard"),
         onCancel: () => {
           boardLibraryState.bvDirty = false;
           bvClose(true);
         },
-        stayLabel: "KEEP EDITING",
+        stayLabel: tPlain("view.keepEditing"),
       },
     );
     return;
@@ -1055,3 +859,7 @@ export function bvPointerUp() {
   }
   bvUpdateBtns();
 }
+
+onLocaleChange(() => {
+  if (boardListDrawn) renderBoardList();
+});

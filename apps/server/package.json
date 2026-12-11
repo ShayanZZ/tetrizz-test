@@ -17,6 +17,7 @@
     "@tetrizz/protocol": "*",
     "bowser": "^2.15.0",
     "fastify": "^5.12.8",
+    "ioredis": "^6.1.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {

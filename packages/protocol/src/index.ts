@@ -150,4 +150,5 @@ export * from "./room";
 export * from "./identity";
 export * from "./server";
 export * from "./server-room";
+export * from "./backplane";
 export * from "./telemetry";

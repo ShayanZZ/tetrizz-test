@@ -1,3 +1,5 @@
+import { forcedLeaveText, nowHostText } from "../online-labels";
+
 /** What a seat's `state` column holds, as far as the channel handlers read it. */
 export interface SeatState {
   ready?: boolean;
@@ -109,7 +111,7 @@ export function createRoomChannelHandlers(deps: RoomChannelDeps): RoomChannelHan
       if (session.isOnlineHost) return;
       if (session.onlineJoinedRoomAt && deps.now() - session.onlineJoinedRoomAt < JUST_JOINED_MS)
         return;
-      deps.forcedLeave("You were kicked from the room.");
+      deps.forcedLeave(forcedLeaveText("kicked"));
       return;
     }
     deps.markLeft(old.id as string, (old.username || "PLAYER") + " LEFT");
@@ -181,7 +183,7 @@ export function createRoomChannelHandlers(deps: RoomChannelDeps): RoomChannelHan
     session.onlineHostId = row.host_id;
     session.isOnlineHost = session.onlineHostId === session.myPlayerId;
     if (session.isOnlineHost) {
-      if (!wasHost) deps.note("You are now the HOST");
+      if (!wasHost) deps.note(nowHostText());
       deps.renderLists();
       if (deps.gameState() === "vsround" && !match.vsMatchOver) {
         deps.cancel(match.vsRoundT);
@@ -225,7 +227,7 @@ export function createRoomChannelHandlers(deps: RoomChannelDeps): RoomChannelHan
 
   function onRoomDelete() {
     if (session.leavingRoom || !session.onlineRoomId) return;
-    deps.forcedLeave("The room was closed (expired or empty).");
+    deps.forcedLeave(forcedLeaveText("expired"));
   }
 
   let chained = false;

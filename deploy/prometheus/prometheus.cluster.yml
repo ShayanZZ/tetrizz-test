@@ -1,0 +1,55 @@
+# Prometheus for the TetriZZ stack with several room servers (compose.cluster.monitoring.yaml). It is
+# prometheus.yml with the "tetrizz" job and one rule file changed. Everything is reached by name
+# on the private network. Reloaded by restarting the container: docker compose restart prometheus
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+  - /etc/prometheus/rules-cluster/*.yml
+
+# Firing alerts go to Alertmanager, which decides who hears about them (deploy/alertmanager).
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # The room servers of compose.cluster.yaml, each asked by itself: the name "server" resolves to
+  # every container. (Maintenance series carry the server's own "job" label, which Prometheus
+  # renames to exported_job.)
+  - job_name: tetrizz
+    scrape_interval: 15s
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: ["server"]
+        type: A
+        port: 8787
+        refresh_interval: 15s
+
+  - job_name: node
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: prometheus
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The logging pipeline and the alert delivery: up == 0 for one of these is the alert MonitoringComponentDown.
+  - job_name: loki
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: alloy
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["alloy:12345"]
+
+  - job_name: alertmanager
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["alertmanager:9093"]

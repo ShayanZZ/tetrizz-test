@@ -132,3 +132,25 @@ def wait_until(page, expression, timeout_ms=20000):
         return True
     except PlaywrightTimeout:
         return False
+
+
+# A setting with three or more choices is a drop-down menu (`ui/dropdown.ts`): pressing its button
+# opens a list, pressing a choice in the list sets it. `pick_choice` does both with real clicks on
+# the page's elements and returns what the list offered, so a check can read the choices as well.
+PICK_CHOICE_JS = """([sel, id]) => {
+  const trigger = document.querySelector(sel);
+  trigger.click();
+  const menu = document.querySelector('.dd-menu.open');
+  if (!menu) return null;
+  const offered = [...menu.querySelectorAll('.dd-opt')].map((o) => [o.dataset.id, o.textContent]);
+  const option = menu.querySelector('.dd-opt[data-id="' + id + '"]');
+  if (!option) { trigger.click(); return { ok: false, offered }; }
+  option.click();
+  return { ok: true, offered };
+}"""
+
+
+def pick_choice(page, selector, option_id):
+    """Opens the menu of the button `selector` and picks `option_id`. `page` is a Playwright page.
+    Returns {ok, offered} (offered = [[id, label], ...]), or None when the menu did not open."""
+    return page.evaluate(PICK_CHOICE_JS, [selector, option_id])

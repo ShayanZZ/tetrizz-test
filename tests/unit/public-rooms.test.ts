@@ -68,6 +68,7 @@ describe("room list rows", () => {
 
   it("reads a mode name as a label", () => {
     expect(modeLabel("battle")).toBe("BATTLE");
+    expect(modeLabel("wide")).toBe("4 WIDE");
     expect(modeLabel("wide-4")).toBe("WIDE 4");
     expect(modeLabel("")).toBe("");
   });

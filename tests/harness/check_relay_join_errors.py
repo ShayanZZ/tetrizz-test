@@ -45,8 +45,8 @@ def main(dist):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--disable-gpu"])
 
-        def fresh(mqtt_script):
-            ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+        def fresh(mqtt_script, **options):
+            ctx = browser.new_context(viewport={"width": 1280, "height": 720}, **options)
             ctx.add_init_script(HOOK + mqtt_script + "try{localStorage.setItem('tetris_ipop','9999999999999')}catch(e){}")
             return ctx
 
@@ -95,9 +95,12 @@ def main(dist):
         record("no broker: the button is usable again", guest.evaluate(BUTTON_FREE))
         ctx.close()
 
-        # 4: the MQTT library cannot be loaded (no stand-in, the CDN is blocked)
-        ctx = fresh("")
+        # 4: the MQTT library cannot be loaded (no stand-in; the single file's CDN script is blocked
+        # by `open_page`, the multi-file build's lazy chunk is made to fail here; no service worker,
+        # so the page's own route sees the request)
+        ctx = fresh("", service_workers="block")
         guest = open_page(ctx, url, "GUESTY")
+        guest.route("**/assets/mqtt*.js", lambda r: r.abort())
         to_lobby(guest)
         join_room(guest, "ABCDEF")
         guest.wait_for_timeout(6000)

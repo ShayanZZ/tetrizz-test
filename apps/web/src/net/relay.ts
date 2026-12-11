@@ -1,6 +1,13 @@
 // @ts-nocheck
 import { checkPeerVersion, PROTOCOL_VERSION, type JoinRoomResult } from "@tetrizz/protocol";
 import { clock } from "../core/clock";
+import {
+  defaultPlayerName,
+  forcedLeaveText,
+  kickedBannerText,
+  leftBannerText,
+  nowHostText,
+} from "./online-labels";
 import { fxRandom } from "../core/random";
 import { log } from "../core/logger";
 import { game } from "../game/state";
@@ -137,17 +144,17 @@ export function onNetGameOver(p) {
 export function onNetLeft(p) {
   p = p || {};
   if (p.sender === onlineSessionState.myPlayerId) return;
-  markOnlineLeft(p.sender, (p.name || "PLAYER") + " LEFT");
+  markOnlineLeft(p.sender, leftBannerText(p.name || defaultPlayerName()));
 }
 
 export function onNetKick(p) {
   p = p || {};
   if (!p.target) return;
   if (p.target === onlineSessionState.myPlayerId) {
-    forcedLeave("You were kicked from the room.");
+    forcedLeave(forcedLeaveText("kicked"));
     return;
   }
-  markOnlineLeft(p.target, "KICKED");
+  markOnlineLeft(p.target, kickedBannerText());
 }
 
 export function onNetStart(p) {
@@ -767,7 +774,7 @@ function mqOnMessage(topic, buf) {
       );
       const newHost = players.length ? players[0] : onlineSessionState.onlinePlayersList[0];
       if (!newHost) {
-        forcedLeave("The room was closed.");
+        forcedLeave(forcedLeaveText("closed"));
         return;
       }
       onlineSessionState.onlineHostId = newHost.id;
@@ -778,7 +785,7 @@ function mqOnMessage(topic, buf) {
           clearInterval(MQ.pingT);
           MQ.pingT = null;
         }
-        showEditNote("You are now the HOST");
+        showEditNote(nowHostText());
         if (MQ.client) {
           try {
             MQ.client.unsubscribe(mqTopicBase() + "/all");

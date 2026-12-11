@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { storage } from "../core/storage";
 import { log } from "../core/logger";
+import { formatInt, formatTrimmed } from "../i18n";
 import { HID, MOBILE, clamp, configState } from "../core/config";
 import { emitEvent } from "../core/events";
 import { bindingsState } from "../input/bindings";
@@ -11,6 +12,19 @@ import { mpTouchOwner } from "../ui/controls";
 import { MODE_MOD, PLAYER_COLORS, VS_DEFAULTS } from "../ui/brand";
 import { mpWatchHud } from "./rounds";
 import { onlineSessionState } from "../net/online-session";
+import { onOff } from "../ui/option-labels";
+import {
+  arenaHeadings,
+  arenaNames,
+  autoValueText,
+  botRowLabels,
+  deviceLabelText,
+  deviceNoteHtml,
+  slotNameText,
+  slotTypeText,
+  targetLabelText,
+  touchSwitchText,
+} from "./lobby-labels";
 
 export const versusLobbyState = {
   vs: undefined,
@@ -41,14 +55,6 @@ export const versusLobbyState = {
 
 export const TARGET_OPTS = ["random", "attacker", "least", "most", "lowest"];
 
-const TARGET_LABEL = {
-  random: "RANDOM",
-  attacker: "LAST ATTACKER",
-  least: "LEAST GARBAGE",
-  most: "MOST GARBAGE",
-  lowest: "LOWEST STACK",
-};
-
 const GARBAGE_TRAVEL = 500;
 
 export const MP = {
@@ -76,12 +82,13 @@ export const vnum = (v, d) => {
   return isNaN(n) ? d : n;
 };
 
-const trimN = (n, d) => parseFloat((+n).toFixed(d)).toString();
+const trimN = (n, d) => formatTrimmed(+n, d);
 
 /** Text a bot's LEVEL or BOT PPS stepper shows; used when the lobby is drawn and when a value changes in place. */
 function botStepText(p, key) {
-  if (key === "pps") return p.autoPps ? "AUTO" : trimN(p.pps || versusLobbyState.vs.pps, 2);
-  return String(p.diff || versusLobbyState.vs.diff);
+  if (key === "pps")
+    return p.autoPps ? autoValueText() : trimN(p.pps || versusLobbyState.vs.pps, 2);
+  return formatInt(p.diff || versusLobbyState.vs.diff);
 }
 
 /**
@@ -117,8 +124,8 @@ export function vsGarbageMode() {
 function mpDevs() {
   const list = [];
   if (!MOBILE.matches) {
-    list.push({ id: "key", label: "KEYBOARD" });
-    if (bindingsState.mouseEnabled) list.push({ id: "mouse", label: "MOUSE" });
+    list.push({ id: "key", label: deviceLabelText("key") });
+    if (bindingsState.mouseEnabled) list.push({ id: "mouse", label: deviceLabelText("mouse") });
   }
   padList().forEach((pi, k) => list.push({ id: "pad" + k, label: "GP" + (k + 1) }));
   return list;
@@ -326,14 +333,14 @@ function renderLobby(container) {
     const types = (canOff ? ["user", "bot", "off"] : ["user", "bot"])
       .map(
         (t) =>
-          `<button type="button" class="mp-type-btn${p.type === t ? " on" : ""}" data-slot="${i}" data-type="${t}">${t.toUpperCase()}</button>`,
+          `<button type="button" class="mp-type-btn${p.type === t ? " on" : ""}" data-slot="${i}" data-type="${t}">${slotTypeText(t)}</button>`,
       )
       .join("");
     let devs = "";
     if (p.type === "user") {
       let inner = "";
       if (MOBILE.matches) {
-        inner += `<button type="button" class="mp-dev-btn${p.touch ? " on" : ""}" data-slot="${i}" data-toggle="touch">TOUCH</button><button type="button" class="mp-dev-btn${p.swipe ? " on" : ""}" data-slot="${i}" data-toggle="swipe">SWIPE</button>`;
+        inner += `<button type="button" class="mp-dev-btn${p.touch ? " on" : ""}" data-slot="${i}" data-toggle="touch">${touchSwitchText("touch")}</button><button type="button" class="mp-dev-btn${p.swipe ? " on" : ""}" data-slot="${i}" data-toggle="swipe">${touchSwitchText("swipe")}</button>`;
       }
       const list = mpDevs();
       inner += list
@@ -342,12 +349,13 @@ function renderLobby(container) {
             `<button type="button" class="mp-dev-btn${p.dev === d.id ? " on" : ""}" data-slot="${i}" data-dev="${d.id}">${d.label}</button>`,
         )
         .join("");
-      devs = inner || '<span class="mp-dev-none">NO CONTROLLER AVAILABLE</span>';
+      devs = inner || `<span class="mp-dev-none">${deviceNoteHtml("none")}</span>`;
     } else if (versusLobbyState.mpErrSlot === i)
-      devs = '<span class="mp-dev-none mp-err">NO FREE CONTROLLER<br>REASSIGN ONE FIRST</span>';
+      devs = `<span class="mp-dev-none mp-err">${deviceNoteHtml("noFree")}</span>`;
     else
-      devs = '<span class="mp-dev-none">' + (p.type === "bot" ? "CPU CONTROLLED" : "—") + "</span>";
-    html += `<div class="mp-card${p.type === "off" ? " off" : ""}" style="--pc:${color}"><div class="mp-head"><span class="mp-tile">${p.type === "bot" ? "B" : "P"}${i + 1}</span><span class="mp-name">${p.type === "bot" ? "CPU" : p.type === "off" ? "EMPTY" : "HUMAN"}</span></div><div class="mp-types">${types}</div><div class="mp-devs">${devs}</div></div>`;
+      devs =
+        '<span class="mp-dev-none">' + (p.type === "bot" ? deviceNoteHtml("cpu") : "—") + "</span>";
+    html += `<div class="mp-card${p.type === "off" ? " off" : ""}" style="--pc:${color}"><div class="mp-head"><span class="mp-tile">${p.type === "bot" ? "B" : "P"}${i + 1}</span><span class="mp-name">${slotNameText(p.type)}</span></div><div class="mp-types">${types}</div><div class="mp-devs">${devs}</div></div>`;
   }
   container.innerHTML = html;
   if (!first) {
@@ -355,19 +363,6 @@ function renderLobby(container) {
       c.style.animation = "none";
     });
   }
-}
-
-export function mpLobbySummary() {
-  const maxSlots = MOBILE.matches ? 2 : 4;
-  let n = 0,
-    u = 0;
-  for (let i = 0; i < maxSlots; i++) {
-    if (versusLobbyState.vs.players[i] && versusLobbyState.vs.players[i].type !== "off") {
-      n++;
-      if (versusLobbyState.vs.players[i].type === "user") u++;
-    }
-  }
-  return n + "P · " + u + " HUMAN";
 }
 
 export function refreshVs() {
@@ -384,9 +379,9 @@ export function refreshVsBody() {
     const val = st.querySelector(".val");
     if (!val || val.querySelector("input")) return;
     let txt;
-    if (k === "diff" || k === "rounds") txt = versusLobbyState.vs[k];
+    if (k === "diff" || k === "rounds") txt = formatInt(versusLobbyState.vs[k]);
     else if (k === "pps")
-      txt = versusLobbyState.vs.autoPps ? "AUTO" : trimN(versusLobbyState.vs.pps, 2);
+      txt = versusLobbyState.vs.autoPps ? autoValueText() : trimN(versusLobbyState.vs.pps, 2);
     else if (k === "grav") txt = trimN(versusLobbyState.vs.grav, 3);
     else if (k === "gravInc") txt = trimN(versusLobbyState.vs.gravInc, 4);
     else if (k === "gravMargin") txt = trimN(versusLobbyState.vs.gravMargin / 1000, 1);
@@ -398,10 +393,10 @@ export function refreshVsBody() {
   document.querySelectorAll("[data-vtgl]").forEach((b) => {
     const k = b.dataset.vtgl;
     if (k === "target") {
-      b.textContent = TARGET_LABEL[versusLobbyState.vs.target] || "RANDOM";
+      b.textContent = targetLabelText(versusLobbyState.vs.target);
       b.classList.remove("off");
     } else {
-      b.textContent = versusLobbyState.vs[k] ? "ON" : "OFF";
+      b.textContent = onOff(!!versusLobbyState.vs[k]);
       b.classList.toggle("off", !versusLobbyState.vs[k]);
     }
   });
@@ -420,11 +415,12 @@ export function refreshVsBody() {
     bots.forEach((p) => {
       const slot = versusLobbyState.vs.players.indexOf(p);
       const pc = PLAYER_COLORS[slot] || "var(--mut)";
-      html += `<div class="grp-title grp-title-cpu" style="font-size:12px;margin-top:12px;color:${pc}"><span style="display:inline-block;width:6px;height:6px;border-radius:2px;background:${pc};box-shadow:0 0 8px ${pc}"></span>CPU ${slot + 1}</div>`;
-      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="diff" data-min="1" data-max="10"><span class="lb">LEVEL</span><span class="ctl"><button data-d="-1">−</button><b class="val editable">${botStepText(p, "diff")}</b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst title="Reset">↺</button></span></div>`;
-      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="autoPps"><span class="lb">AUTO PPS</span><span class="ctl"><button class="tgl ${p.autoPps ? "" : "off"}">${p.autoPps ? "ON" : "OFF"}</button></span></div>`;
+      const words = botRowLabels(slot);
+      html += `<div class="grp-title grp-title-cpu" style="font-size:12px;margin-top:12px;color:${pc}"><span style="display:inline-block;width:6px;height:6px;border-radius:2px;background:${pc};box-shadow:0 0 8px ${pc}"></span>${words.title}</div>`;
+      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="diff" data-min="1" data-max="10"><span class="lb">${words.level}</span><span class="ctl"><button data-d="-1">−</button><b class="val editable">${botStepText(p, "diff")}</b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
+      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="autoPps"><span class="lb">${words.autoPps}</span><span class="ctl"><button class="tgl ${p.autoPps ? "" : "off"}">${onOff(!!p.autoPps)}</button></span></div>`;
       const ppsDisabled = p.autoPps ? ' style="opacity:0.4;pointer-events:none"' : "";
-      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-float ${ppsDisabled}><span class="lb">BOT PPS</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="Reset">↺</button></span></div>`;
+      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-float ${ppsDisabled}><span class="lb">${words.botPps}</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
     });
     _botSteps.forEach((s) => {
       s.innerHTML = html;
@@ -452,16 +448,18 @@ export function botInitDom() {
 
 function mpArenaTemplate(k) {
   const p = "st" + k;
-  return `<aside class="col bot-col-left">
-<div class="panel"><h3>Hold</h3><canvas id="${p}Hold"></canvas></div>
+  const names = arenaNames(k);
+  const w = arenaHeadings();
+  return `<aside class="col bot-col-left" aria-label="${names.holdAndScore}">
+<div class="panel"><h3 aria-level="2">${w.hold}</h3><canvas id="${p}Hold" role="img" aria-label="${names.holdPiece}"></canvas></div>
 <div class="spacer"></div>
 <div class="actionWrap"><div class="action" id="${p}Action"></div></div>
-<div class="chips"><div class="chip comboChipX" id="${p}Combo"></div><div class="chip b2bChipX" id="${p}B2b">B2B</div></div>
-<div class="panel score-panel"><h3 id="${p}ScoreH3">Score</h3><div class="score" id="${p}Score">0</div><div class="duo" style="margin-top:calc(var(--u)*.36)"><div class="mini"><div class="v" id="${p}Level">1</div><div class="k" id="${p}LvlK">LEVEL</div></div><div class="mini"><div class="v" id="${p}Lines">0</div><div class="k" id="${p}LnK">LINES</div></div></div></div>
-<div class="panel trio-panel"><div class="trio"><div><div class="v" id="${p}Time">0:00</div><div class="k">TIME</div></div><div><div class="v" id="${p}Pieces">0</div><div class="k">PIECES</div></div><div><div class="v" id="${p}Pps">0.00</div><div class="k">PPS</div></div></div></div>
+<div class="chips"><div class="chip comboChipX" id="${p}Combo"></div><div class="chip b2bChipX" id="${p}B2b">${w.b2b}</div></div>
+<div class="panel score-panel"><h3 aria-level="2" id="${p}ScoreH3">${w.score}</h3><div class="score" id="${p}Score">0</div><div class="duo" style="margin-top:calc(var(--u)*.36)"><div class="mini"><div class="v" id="${p}Level">1</div><div class="k" id="${p}LvlK">${w.level}</div></div><div class="mini"><div class="v" id="${p}Lines">0</div><div class="k" id="${p}LnK">${w.lines}</div></div></div></div>
+<div class="panel trio-panel"><div class="trio"><div><div class="v" id="${p}Time">0:00</div><div class="k">${w.time}</div></div><div><div class="v" id="${p}Pieces">0</div><div class="k">${w.pieces}</div></div><div><div class="v" id="${p}Pps">0.00</div><div class="k">${w.pps}</div></div></div></div>
 </aside>
-<section class="stage bot-stage"><div class="mpWrap" id="${p}Wrap"><canvas class="mpBoardCv" id="${p}Board"></canvas><div class="mpBanner" id="${p}Banner"></div><div class="vgauge vgs" id="${p}G"><i class="gv-t"></i><i class="gv-p"></i></div></div></section>
-<aside class="col bot-col-right"><div class="panel next-panel"><h3>Next</h3><div class="nextList">${[0, 1, 2, 3, 4].map((j) => `<div class="nextItem"><canvas id="${p}Next${j}"></canvas></div>`).join("")}</div></div><div class="panel ping-panel"><h3>PING</h3><div class="ping-val" id="st${k}Ping">--</div></div><div class="panel bot-level" id="${p}LvlP" style="display:none"><h3>CPU LEVEL</h3><div class="blv-v" id="${p}LvlV">1</div></div></aside>`;
+<section class="stage bot-stage"><div class="mpWrap" id="${p}Wrap"><canvas class="mpBoardCv" id="${p}Board" role="img" aria-label="${names.playfield}"></canvas><div class="mpBanner" id="${p}Banner"></div><div class="vgauge vgs" id="${p}G"><i class="gv-t"></i><i class="gv-p"></i></div></div></section>
+<aside class="col bot-col-right" aria-label="${names.nextPieces}"><div class="panel next-panel"><h3 aria-level="2">${w.next}</h3><div class="nextList">${[0, 1, 2, 3, 4].map((j) => `<div class="nextItem"><canvas id="${p}Next${j}" role="img" aria-label="${names.nextPiece(j)}"></canvas></div>`).join("")}</div></div><div class="panel ping-panel"><h3 aria-level="2">${w.ping}</h3><div class="ping-val" id="st${k}Ping">--</div></div><div class="panel bot-level" id="${p}LvlP" style="display:none"><h3 aria-level="2">${w.cpuLevel}</h3><div class="blv-v" id="${p}LvlV">1</div></div></aside>`;
 }
 
 function mpCreateArena(k) {
@@ -470,6 +468,8 @@ function mpCreateArena(k) {
   const el = document.createElement("div");
   el.className = "arenaBot arenaExtra";
   el.id = "arena" + k;
+  el.setAttribute("role", "region");
+  el.setAttribute("aria-label", arenaNames(k).region);
   el.innerHTML = mpArenaTemplate(k);
   document.body.appendChild(el);
   return el;

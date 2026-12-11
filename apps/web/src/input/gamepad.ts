@@ -16,7 +16,9 @@ import {
   softStep,
 } from "../game/game";
 import { kbNavDir } from "../ui/menus";
-import { cancelPending, capture, cfButtons, cfIsOpen, cfNav, closeCf } from "../ui/settings";
+import { activateFocus, activeLayer, layerBack, navigate } from "../ui/focus-layers";
+import { cancelPending, capture } from "../ui/settings";
+import { cfButtons, cfIsOpen, cfNav, closeCf } from "../ui/confirm";
 import {
   fireDown,
   fireUp,
@@ -29,6 +31,7 @@ import {
 import { MP, versusLobbyState } from "../versus/lobby";
 import { stHardDrop, stHold, stPressDir, stReleaseDir, stRotate } from "../versus/stations";
 import { onlineSessionState } from "../net/online-session";
+import { closeDropdown, dropdownConfirm, dropdownMove, isDropdownOpen } from "../ui/dropdown";
 
 const gamepadState = {
   gpPrev: null,
@@ -40,8 +43,14 @@ const GP_DAS = 250,
   GP_ARR = 90;
 
 function gpNav(dir) {
-  if (cfIsOpen()) {
+  const layer = activeLayer();
+  if (isDropdownOpen()) {
+    dropdownMove(dir);
+  } else if (cfIsOpen()) {
     cfNav(dir === "left" || dir === "up" ? -1 : 1);
+  } else if (layer) {
+    gameState.kbNavActive = true;
+    navigate(layer, dir);
   } else if (menuOpen()) {
     gameState.kbNavActive = true;
     kbNavDir(dir);
@@ -145,7 +154,8 @@ export function pollGamepad(dt) {
     }
     return;
   }
-  const inUi = menuOpen() || cfIsOpen();
+  const layer = activeLayer();
+  const inUi = menuOpen() || cfIsOpen() || !!layer;
   for (let i = 0; i < gp.buttons.length; i++) {
     const p = gp.buttons[i].pressed,
       w = gamepadState.gpPrev.b[i];
@@ -153,7 +163,10 @@ export function pollGamepad(dt) {
     const isNav = i >= 12 && i <= 15;
     if (isNav && inUi) continue;
     if (p && !w) {
-      if (cfIsOpen()) {
+      if (isDropdownOpen()) {
+        if (i === 0 || i === 9) dropdownConfirm();
+        else if (i === 1) closeDropdown({ focusTrigger: true });
+      } else if (cfIsOpen()) {
         if (i === 0 || i === 9) {
           const ae = document.activeElement;
           if (ae && cfButtons().indexOf(ae) >= 0) ae.click();
@@ -162,6 +175,10 @@ export function pollGamepad(dt) {
           if (bindingsState.pending) cancelPending();
           else closeCf();
         }
+      } else if (layer) {
+        gameState.kbNavActive = true;
+        if (i === 0 || i === 9) activateFocus(layer);
+        else if (i === 1) layerBack(layer);
       } else if (menuOpen()) {
         gameState.kbNavActive = true;
         if (i === 0 || i === 9) confirmMenu();

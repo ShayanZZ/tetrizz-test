@@ -5,8 +5,8 @@
 #   --target web      Caddy with the built page (apps/web/dist) and deploy/Caddyfile
 # compose.yaml builds both. Versions are looked up live when this file changes (docs/DOCKER.md).
 
-ARG NODE_VERSION=26.13.1
-ARG CADDY_VERSION=2.11.7
+ARG NODE_VERSION=26.15.0
+ARG CADDY_VERSION=2.11.9
 
 # Only the package manifests, so the dependency layers are reused until a dependency changes.
 FROM node:${NODE_VERSION}-trixie-slim AS manifests

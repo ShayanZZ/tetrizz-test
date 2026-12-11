@@ -3,6 +3,8 @@
  * file and nothing here is secret. A value that is set but wrong is a problem the operator must fix:
  * `loadConfig` lists every one instead of quietly falling back to a default.
  */
+import { randomBytes } from "node:crypto";
+import { hostname } from "node:os";
 import { isIP } from "node:net";
 import { SERVER_SEAT_GRACE_MS } from "@tetrizz/protocol";
 import type { OriginPolicy } from "./origin";
@@ -23,6 +25,14 @@ export type DatabaseSettings =
   | { driver: "off" }
   | { driver: "sqlite"; path: string }
   | { driver: "postgres"; url: string; schema?: string; poolMax: number };
+
+/**
+ * What several server processes share. `memory` is one process: the room directory lives in it.
+ * `redis` keeps the directory in a Redis-compatible store (Valkey or Redis) and lets a page be
+ * connected to any process; see docs/SERVER.md. The address may hold a password: it is never logged.
+ */
+export type BackplaneSettings =
+  { kind: "memory" } | { kind: "redis"; url: string; keyPrefix: string; podId: string };
 
 /** How long each kind of row is kept, in days. Daily rollups are kept for ever. */
 export interface RetentionSettings {
@@ -108,6 +118,32 @@ export interface ServerConfig {
   /** Zero turns the periodic summary line off. */
   statsLogMs: number;
   database: DatabaseSettings;
+  backplane: BackplaneSettings;
+  /**
+   * How often this process looks for rooms whose owner stopped and takes them over. Used only
+   * with a shared backplane; a stopped process's heartbeat runs out after 10 seconds, so the
+   * wait before its rooms are adopted is that plus up to this.
+   */
+  failoverSweepMs: number;
+  /**
+   * How long a process's heartbeat lives without a renewal; it renews at a third of this. Another
+   * process takes this one's rooms over once the heartbeat is gone. Too short and a process that
+   * is only busy is taken for stopped (it finds out, ends its copies, and its players reconnect);
+   * too long and a crash is noticed late. Used only with a shared backplane.
+   */
+  podTtlMs: number;
+  /**
+   * A process that stops on SIGTERM leaves its rooms for the other processes instead of ending
+   * them: the others adopt them from their snapshots and the players reconnect to their seats.
+   * Used only with a shared backplane that can fail over; off, a stopping process releases its
+   * rooms (they end, and their codes are free at once).
+   */
+  handoverOnStop: boolean;
+  /**
+   * How long the lease for the jobs that run on one process at a time lives without a renewal
+   * (with the Redis backplane), in milliseconds. A process renews it at a third of this.
+   */
+  leaseTtlMs: number;
   retention: RetentionSettings;
   /** Soft ceiling for the database in megabytes; 0 means no ceiling. */
   dbMaxMb: number;
@@ -237,6 +273,53 @@ export function loadConfig(env: Env): LoadedConfig {
     problems.push(`DB_DRIVER must be off, sqlite or postgres (got "${dbRaw}")`);
   }
 
+  const backplaneRaw = read("BACKPLANE")?.toLowerCase();
+  let backplane: BackplaneSettings = { kind: "memory" };
+  if (backplaneRaw === undefined || backplaneRaw === "memory") {
+    if (read("REDIS_URL") !== undefined) {
+      problems.push(
+        "REDIS_URL is set but BACKPLANE is not redis; the server would run alone and its rooms would not be shared (set BACKPLANE=redis, or remove REDIS_URL)",
+      );
+    }
+  } else if (backplaneRaw === "redis") {
+    const url = read("REDIS_URL");
+    let urlOk = false;
+    if (url !== undefined) {
+      try {
+        const parsed = new URL(url);
+        urlOk =
+          (parsed.protocol === "redis:" || parsed.protocol === "rediss:") && !!parsed.hostname;
+      } catch {
+        urlOk = false;
+      }
+    }
+    if (!urlOk) {
+      problems.push(
+        "REDIS_URL must look like redis://host:6379 (rediss:// for TLS) when BACKPLANE=redis",
+      );
+    }
+    const keyPrefix = read("REDIS_KEY_PREFIX") ?? "tetrizz";
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(keyPrefix)) {
+      problems.push(
+        `REDIS_KEY_PREFIX must be 1 to 40 letters, digits, "_" or "-" (got "${keyPrefix}")`,
+      );
+    }
+    const givenPod = read("POD_ID");
+    if (givenPod !== undefined && !/^[A-Za-z0-9._-]{1,64}$/.test(givenPod)) {
+      problems.push(`POD_ID must be 1 to 64 letters, digits, ".", "_" or "-" (got "${givenPod}")`);
+    }
+    // A restarted process must not reuse the id of its old self: the store may still hold rooms
+    // and links under it. So the default is the host name plus something new every start.
+    const podId =
+      givenPod ??
+      `${hostname()
+        .replace(/[^A-Za-z0-9._-]/g, "-")
+        .slice(0, 40)}-${randomBytes(3).toString("hex")}`;
+    backplane = { kind: "redis", url: url ?? "", keyPrefix, podId };
+  } else {
+    problems.push(`BACKPLANE must be memory or redis (got "${backplaneRaw}")`);
+  }
+
   const telegramToken = read("TELEGRAM_BOT_TOKEN");
   const telegramChat = read("TELEGRAM_CHAT_ID");
   if ((telegramToken === undefined) !== (telegramChat === undefined)) {
@@ -297,6 +380,11 @@ export function loadConfig(env: Env): LoadedConfig {
     shutdownGraceMs: int("SHUTDOWN_GRACE_SECONDS", 5, 0, 120) * 1000,
     statsLogMs: int("STATS_LOG_SECONDS", 300, 0, 86_400) * 1000,
     database,
+    backplane,
+    failoverSweepMs: int("FAILOVER_SWEEP_SECONDS", 3, 1, 60) * 1000,
+    podTtlMs: int("POD_TTL_SECONDS", 10, 3, 300) * 1000,
+    handoverOnStop: bool("HANDOVER_ON_STOP", true),
+    leaseTtlMs: int("LEASE_SECONDS", 15, 3, 300) * 1000,
     retention: {
       eventsDays: int("RETENTION_EVENTS_DAYS", 30, 1, 3650),
       gamesDays: int("RETENTION_GAMES_DAYS", 180, 1, 3650),

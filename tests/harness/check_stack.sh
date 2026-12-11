@@ -4,9 +4,9 @@
 # backups/ exist, and it leaves data/ and backups/ behind (files owned by the containers' users;
 # remove them with sudo). Run by CI; also fine on a Linux machine.
 #
-#   tests/harness/check_stack.sh lite|postgres|monitoring|analytics
+#   tests/harness/check_stack.sh lite|postgres|monitoring|analytics|cluster
 set -Eeuo pipefail
-variant=${1:?usage: check_stack.sh lite|postgres|monitoring|analytics}
+variant=${1:?usage: check_stack.sh lite|postgres|monitoring|analytics|cluster}
 cd "$(dirname "$0")/../.."
 for path in .env data backups; do
   [[ ! -e $path ]] || {
@@ -20,6 +20,7 @@ case $variant in
   postgres) files=compose.yaml:compose.postgres.yaml ;;
   monitoring) files=compose.yaml:compose.monitoring.yaml ;;
   analytics) files=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml:compose.analytics.yaml ;;
+  cluster) files=compose.yaml:compose.postgres.yaml:compose.cluster.yaml:compose.monitoring.yaml:compose.cluster.monitoring.yaml ;;
   *)
     echo "unknown variant: $variant" >&2
     exit 1
@@ -35,6 +36,7 @@ GRAFANA_PORT=13000
 POSTGRES_PASSWORD=$pw
 GRAFANA_ADMIN_PASSWORD=$pw
 ANALYTICS_DB_PASSWORD=$pw
+VALKEY_PASSWORD=$pw
 ALERT_HEARTBEAT_URL=http://heartbeat-sink:8080/ping
 ENV
 site=http://127.0.0.1:18080
@@ -53,7 +55,7 @@ cleanup() {
     done
     docker compose logs --tail=30 --no-log-prefix 2>&1 | cut -c1-300 || true
   fi
-  docker rm -f heartbeat-sink >/dev/null 2>&1 || true
+  docker rm -f heartbeat-sink cluster-player >/dev/null 2>&1 || true
   docker compose down -v --remove-orphans || true
   rm -f .env
   exit "$status"
@@ -104,7 +106,7 @@ bash scripts/restore.sh --yes "$file"
 check_body '"database":"ok"' "the database is not ok after the restore" "$site/readyz"
 bash scripts/healthcheck.sh
 
-if [[ $variant == monitoring || $variant == analytics ]]; then
+if [[ $variant == monitoring || $variant == analytics || $variant == cluster ]]; then
   step "Prometheus scrapes the server, the machine and the logging and alerting parts"
   targets=""
   for _ in $(seq 1 40); do
@@ -204,6 +206,77 @@ for path in sorted(glob.glob("deploy/grafana/analytics/dashboards/*.json")):
 print(f"{ran} queries run through Grafana, {bad} failed")
 sys.exit(1 if bad or ran == 0 else 0)
 PY
+fi
+
+if [[ $variant == cluster ]]; then
+  # prom_number QUERY (URL-encoded): the value of an instant query with one result, 0 without one.
+  prom_number() {
+    local res value
+    res=$(inside "http://127.0.0.1:9090/api/v1/query?query=$1" 2>/dev/null || true)
+    value=$(grep -o '"[0-9]*"\]' <<<"$res" | tr -cd '0-9' || true)
+    printf '%s' "${value:-0}"
+  }
+
+  step "Prometheus scrapes each of the three servers"
+  # count(up{job="tetrizz"} == 1)
+  for _ in $(seq 1 30); do
+    (($(prom_number 'count(up%7Bjob%3D%22tetrizz%22%7D%3D%3D1)') == 3)) && break
+    sleep 3
+  done
+  (($(prom_number 'count(up%7Bjob%3D%22tetrizz%22%7D%3D%3D1)') == 3)) || fail "not three tetrizz targets up"
+
+  # A player's view through Caddy (check_cluster.mjs), run in the server image for its "ws" package.
+  step "players share a room across the servers"
+  docker run -d --name cluster-player --network host \
+    -v "$PWD/tests/harness/check_cluster.mjs:/app/check_cluster.mjs:ro" \
+    --entrypoint node tetrizz-server:local /app/check_cluster.mjs "$site" 2 >/dev/null
+  # await_line TEXT: until the player check has printed that line.
+  await_line() {
+    local out
+    for _ in $(seq 1 120); do
+      out=$(docker logs cluster-player 2>&1)
+      grep -qxF -- "$1" <<<"$out" && return 0
+      [[ $(docker inspect -f '{{.State.Running}}' cluster-player) == true ]] || break
+      sleep 1
+    done
+    docker logs cluster-player >&2
+    fail "the player check did not get to: $1"
+  }
+  # The server that runs the room is the one that says it holds one.
+  room_owner() {
+    local id
+    for id in $(docker compose ps -q server); do
+      if docker exec "$id" node -e 'fetch("http://127.0.0.1:8787/metrics").then(async (r) => process.exit(/^tetrizz_backplane_rooms_held 1$/m.test(await r.text()) ? 0 : 1))'; then
+        printf '%s' "$id"
+        return 0
+      fi
+    done
+    return 1
+  }
+  await_line 'HOLDING 1'
+
+  step "the connections were shared out"
+  # count(tetrizz_connections_accepted_total > 0)
+  for _ in $(seq 1 30); do
+    (($(prom_number 'count(tetrizz_connections_accepted_total%3E0)') >= 2)) && break
+    sleep 3
+  done
+  (($(prom_number 'count(tetrizz_connections_accepted_total%3E0)') >= 2)) || fail "all connections went to one server"
+
+  step "the room survives the server that runs it being stopped"
+  owner=$(room_owner) || fail "no server holds the room"
+  docker stop "$owner" >/dev/null
+  await_line 'HOLDING 2'
+  docker start "$owner" >/dev/null
+  wait_ready server 120 || fail "the stopped server did not come back"
+
+  step "the room survives the server that runs it being killed"
+  owner=$(room_owner) || fail "no server holds the room"
+  docker kill "$owner" >/dev/null
+  await_line 'DONE'
+  docker logs cluster-player
+  docker compose up -d server
+  wait_ready server 120 || fail "the killed server did not come back"
 fi
 
 step "all good ($variant)"

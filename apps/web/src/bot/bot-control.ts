@@ -1,5 +1,7 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
+import { tPlain } from "../i18n";
+import { actionSubText } from "../game/action-labels";
 import { recordPagePlan, recordPageThink } from "../core/metrics";
 import { gameRandom } from "../core/random";
 import { PIECES, calcAttack, calcLockScore, tryRotateOn } from "@tetrizz/core";
@@ -889,15 +891,16 @@ function botLockPiece() {
   if (rows.length && versusLobbyState.bot.combo >= 1) SFX.combo(versusLobbyState.bot.combo);
   if (willPC && rows.length) {
     SFX.pc();
-    stBanner(versusLobbyState.bot, "PERFECT CLEAR", "#ffd23f", null);
+    stBanner(versusLobbyState.bot, tPlain("banner.perfectClear"), "#ffd23f", null);
   }
   if (label) {
     let sub = "";
     if (!vsGarbageMode()) {
-      const _p = ["+" + pts];
-      if (difficult && versusLobbyState.bot.b2b >= 2) _p.push("B2B ×" + versusLobbyState.bot.b2b);
-      if (comboPts) _p.push("COMBO ×" + versusLobbyState.bot.combo);
-      sub = _p.join(" · ");
+      sub = actionSubText(
+        pts,
+        difficult && versusLobbyState.bot.b2b >= 2 ? versusLobbyState.bot.b2b : null,
+        comboPts ? versusLobbyState.bot.combo : null,
+      );
     }
     showStAction(versusLobbyState.bot, label, sub, cls, labelCol);
   }

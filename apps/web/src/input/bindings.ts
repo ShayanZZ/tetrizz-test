@@ -1,8 +1,9 @@
 // @ts-nocheck
 import { log } from "../core/logger";
 import { storage } from "../core/storage";
-import { VS, deepCopy } from "../core/config";
+import { deepCopy } from "../core/config";
 import { renderBindLists } from "../ui/settings";
+import { keyName, mouseButtonName, padButtonName, stickName, wheelName } from "./binding-names";
 
 export const bindingsState = {
   bindings: {},
@@ -24,23 +25,21 @@ export const bindingsState = {
   menuView: undefined,
   ctrlDev: undefined,
   openOverlayEl: undefined,
-  KEYNAME: undefined,
-  PADBTN: undefined,
 };
 
 export const ACTIONS = [
-  { id: "moveLeft", label: "MOVE LEFT", mode: "hold" },
-  { id: "moveRight", label: "MOVE RIGHT", mode: "hold" },
-  { id: "softDrop", label: "SOFT DROP", mode: "hold" },
-  { id: "hardDrop", label: "HARD DROP", mode: "press" },
-  { id: "rotateCW", label: "ROTATE CW", mode: "press" },
-  { id: "rotateCCW", label: "ROTATE CCW", mode: "press" },
-  { id: "rotate180", label: "ROTATE 180", mode: "press" },
-  { id: "holdPiece", label: "HOLD", mode: "press" },
-  { id: "pause", label: "PAUSE", mode: "press" },
-  { id: "restart", label: "RESTART", mode: "press" },
-  { id: "mute", label: "MUTE", mode: "press" },
-  { id: "editBoard", label: "EDIT (PRACTICE)", mode: "press" },
+  { id: "moveLeft", labelKey: "action.moveLeft", mode: "hold" },
+  { id: "moveRight", labelKey: "action.moveRight", mode: "hold" },
+  { id: "softDrop", labelKey: "action.softDrop", mode: "hold" },
+  { id: "hardDrop", labelKey: "action.hardDrop", mode: "press" },
+  { id: "rotateCW", labelKey: "action.rotateCW", mode: "press" },
+  { id: "rotateCCW", labelKey: "action.rotateCCW", mode: "press" },
+  { id: "rotate180", labelKey: "action.rotate180", mode: "press" },
+  { id: "holdPiece", labelKey: "action.holdPiece", mode: "press" },
+  { id: "pause", labelKey: "action.pause", mode: "press" },
+  { id: "restart", labelKey: "action.restart", mode: "press" },
+  { id: "mute", labelKey: "action.mute", mode: "press" },
+  { id: "editBoard", labelKey: "action.editBoard", mode: "press" },
 ];
 
 export const ACTION_MAP = {};
@@ -124,27 +123,15 @@ const PAD_DEFAULTS = {
 
 export const heldSet = new Set();
 
-function prettyKey(code) {
-  if (bindingsState.KEYNAME[code]) return bindingsState.KEYNAME[code];
-  if (code.startsWith("Key")) return code.slice(3);
-  if (code.startsWith("Digit")) return code.slice(5);
-  if (code.startsWith("Numpad")) return "NUM" + code.slice(6);
-  return code;
-}
-
+/** The name the binding lists show for a binding; the words come from the string table (`input/binding-names.ts`). */
 export function prettyDesc(d) {
-  if (d.t === "key") return prettyKey(d.code);
+  if (d.t === "key") return keyName(d.code);
   if (d.t === "mouse") {
-    if (typeof d.w === "number") return (d.w > 0 ? "WHEEL ▼" : "WHEEL ▲") + VS;
-    const names = { 0: "LEFT", 1: "MID", 2: "RIGHT", 3: "BACK", 4: "FWD" };
-    return "MOUSE " + (names[d.b] || "B" + d.b);
+    if (typeof d.w === "number") return wheelName(d.w);
+    return mouseButtonName(d.b);
   }
-  if (typeof d.axis === "number") {
-    const horiz = d.axis === 0;
-    const arrow = horiz ? (d.dir < 0 ? "STICK ◀" : "STICK ▶") : d.dir < 0 ? "STICK ▲" : "STICK ▼";
-    return arrow + VS;
-  }
-  return bindingsState.PADBTN[d.b] || "GP B" + d.b;
+  if (typeof d.axis === "number") return stickName(d.axis, d.dir);
+  return padButtonName(d.b);
 }
 
 export function devOf(d) {

@@ -1,4 +1,25 @@
 // @ts-nocheck
+import { applyStatic } from "../i18n";
+import {
+  bindingsResetQuestion,
+  clearScoresQuestion,
+  confirmDeleteAllLabel,
+  confirmDeleteLabel,
+  confirmLeaveLabel,
+  confirmQuitLabel,
+  confirmResetLabel,
+  confirmRestartLabel,
+  keepOneInputNote,
+  keepTouchOrSwipeNote,
+  leaveToMenuQuestion,
+  practiceResetQuestion,
+  quitToMenuQuestion,
+  restartGameQuestion,
+  settingsSavedNote,
+  touchPresetDeleteQuestion,
+  touchResetQuestion,
+  versusResetQuestion,
+} from "./screen-text";
 import { clock } from "../core/clock";
 import {
   createAdaptiveController,
@@ -16,7 +37,6 @@ import {
   DEFAULTS,
   LOCK_MS,
   MAX_RESETS,
-  MOTION_MODES,
   PRACTICE_DEFAULTS,
   ULTRA_MS,
   clamp,
@@ -32,7 +52,7 @@ import {
   saveBindings,
 } from "../input/bindings";
 import { game, input } from "../game/state";
-import { SFX, collide, curCells, cycleGesture, emptyRow, fxStep } from "../engine/engine";
+import { SFX, collide, curCells, emptyRow, fxStep } from "../engine/engine";
 import { $, clampPractice, layoutSoon, layoutState, savePractice, shapeRR } from "./layout";
 import { checkDanger, movePiece, updateParticlesArr } from "../render/render";
 import {
@@ -55,15 +75,10 @@ import {
 } from "../game/game";
 import { fmtTime, setText, updateStats } from "./menus";
 import {
-  askConfirm,
   cancelListen,
   cancelPending,
   clearScores,
-  closeCf,
   confirmPending,
-  cycleBlockShape,
-  cycleBlockStyle,
-  cycleColorTheme,
   maybeSpawnFloater,
   onVolChange,
   onVolInput,
@@ -84,6 +99,8 @@ import {
   syncBg,
   syncToggles,
 } from "./settings";
+import { askConfirm, closeCf } from "./confirm";
+import { handleSettingsIoClick } from "./settings-io";
 import { closePieceModal, mirrorBoard } from "../practice/practice";
 import {
   capApply,
@@ -117,7 +134,6 @@ import {
 } from "./controls";
 import { VS_DEFAULTS } from "./brand";
 import {
-  TARGET_OPTS,
   clampVs,
   mpAssignDev,
   mpComputeU,
@@ -154,21 +170,30 @@ import {
 } from "../net/lan";
 import { netSend } from "../net/transport";
 import { initSupabase, leaveOnlineRoom } from "../net/online-lobby";
-import { nextBackendChoice } from "../net/backend-choice";
-import { netConfig } from "../net/net-config";
+import { mountLanguagePicker } from "./language-picker";
+import { choiceMenuFor } from "./choice-menus";
+import { dropdownSpecOf, toggleDropdown } from "./dropdown";
 import { backToOnlineLobby, sendOnlineState } from "../net/online-sync";
 import {
   downloadReplayFile,
   exitReplay,
   renderReplaysList,
   replayState,
-  replayTitle,
   replayTogglePlay,
   rpEntryData,
-  saveReplayToStorage,
+  saveReplayAsking,
   startReplay,
   updateReplayUI,
 } from "../replay/replay";
+import {
+  replayDeleteConfirmHtml,
+  replayDeleteOkLabel,
+  replayNameLabelAttr,
+  replayRenamePromptHtml,
+  replaySaveOkLabel,
+  replaySaveReplayLabel,
+  replayTitleText,
+} from "../replay/replay-labels";
 import { runInstallFlow } from "./install";
 
 export const screensState = {
@@ -542,27 +567,27 @@ export function stopHiddenLoop() {
   screensState.hiddenTimer = null;
 }
 
-const OPTIONS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Options</span><span class="bar-right"><button class="save-btn" type="button">SAVE</button></span></div><div class="screen-body"><div class="settings"><div class="grp-title">Handling</div><div class="step" data-s="das" data-min="50" data-max="300"><span class="lb" title="Delayed Auto Shift — delay before a held move key starts repeating.">DAS</span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">ms</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-s="arr" data-min="0" data-max="100"><span class="lb" title="Auto Repeat Rate — interval between repeated moves. 0 = instant.">ARR</span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u">ms</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-s="sdf"><span class="lb" title="Soft Drop Factor — speed multiplier while holding soft drop.">SDF</span><span class="ctl"><button data-d="-1">−</button><b class="val"></b><button data-d="1">+</button><span class="u">×</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="grp-title">Audio</div><div class="step" data-s="vol"><span class="lb" title="Master volume for sound effects.">VOLUME</span><span class="ctl"><input type="range" class="slider vol-slider" min="0" max="100" step="1"><b class="val vol-val"></b><span class="u">%</span></span></div><div class="grp-title">Effects</div><div class="step" data-s="fx" data-min="0" data-max="100"><span class="lb" title="Board impact physics.">BOARD BOUNCINESS</span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-s="clearFx" data-min="0" data-max="100"><span class="lb" title="Particle burst strength when lines clear.">CLEAR PARTICLES</span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-s="bg"><span class="lb" title="Animated floating pieces in the background.">BACKGROUND EFFECT</span><span class="ctl"><button class="tgl" data-bg>ON</button></span></div><div class="grp-title">Display</div><div class="step" data-s="grid" data-min="0" data-max="100"><span class="lb" title="Visibility of grid lines in the playfield.">GRID LINES</span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="theme-picker"><div class="theme-steps"><div class="step" data-s="blockshape"><span class="lb" title="Silhouette of each block.">BLOCK SHAPE</span><span class="ctl"><button class="tgl" data-blockshape>ROUNDED</button></span></div><div class="step" data-s="blockstyle"><span class="lb" title="Surface style painted onto each block.">BLOCK STYLE</span><span class="ctl"><button class="tgl" data-blockstyle>MATT</button></span></div><div class="step" data-s="colortheme"><span class="lb" title="Piece color palette.">COLOR THEME</span><span class="ctl"><button class="tgl" data-colortheme>CLASSIC</button></span></div></div><canvas class="theme-preview" width="1" height="1" aria-hidden="true"></canvas></div><div class="step" data-s="ghost"><span class="lb" title="Render the ghost (drop preview).">GHOST PIECE</span><span class="ctl"><button class="tgl" data-ghost>GRAY</button></span></div><div class="step" data-s="ghostOpacity" data-min="0" data-max="100"><span class="lb" title="Opacity of the ghost piece.">GHOST OPACITY</span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="grp-title">Motion</div><div class="step" data-s="motion"><span class="lb" title="Turns off the floating background, board bounce, clear particles and logo animation. Auto follows your device setting.">REDUCE MOTION</span><span class="ctl"><button class="tgl" data-motion>AUTO</button></span></div><div class="step" data-s="adaptive"><span class="lb" title="Lowers effects automatically while the game runs slowly, and brings them back when it speeds up.">ADAPTIVE QUALITY</span><span class="ctl"><button class="tgl" data-adaptive>ON</button></span></div><div class="grp-title" data-netgrp style="display:none">Online</div><div class="step" data-s="netbackend" data-netgrp style="display:none"><span class="lb" title="Which server online rooms use first. Auto uses the best one available; if it is down the others are tried.">SERVER</span><span class="ctl"><button class="tgl" data-netbackend>AUTO</button></span></div><div class="dev-note warn" data-editnote></div></div></div>`;
+const OPTIONS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="options.title"></span><span class="bar-right"><button class="save-btn" type="button" data-i18n="options.save"></button></span></div><div class="screen-body"><div class="settings"><div class="grp-title"><span data-i18n="options.handling"></span><button class="grp-reset" data-grp="handling" type="button" data-i18n="options.reset" data-i18n-attr="title:options.resetTip"></button></div><div class="step" data-s="das" data-min="50" data-max="300"><span class="lb" data-i18n="options.das" data-i18n-attr="title:options.dasTip"></span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u" data-i18n="options.ms"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-s="arr" data-min="0" data-max="100"><span class="lb" data-i18n="options.arr" data-i18n-attr="title:options.arrTip"></span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u" data-i18n="options.ms"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-s="sdf"><span class="lb" data-i18n="options.sdf" data-i18n-attr="title:options.sdfTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val"></b><button data-d="1">+</button><span class="u">×</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="dev-note" style="margin-top:10px" data-i18n="options.presetsSetDasArr"></div><div class="hp-list"></div><div class="tp-saverow"><input class="hp-name" type="text" maxlength="14" enterkeyhint="done" autocomplete="off" data-i18n-attr="placeholder:options.presetNamePlaceholder"><button class="hp-save" type="button" data-i18n="common.saveCurrent"></button></div><div class="grp-title"><span data-i18n="options.audio"></span><button class="grp-reset" data-grp="audio" type="button" data-i18n="options.reset" data-i18n-attr="title:options.resetTip"></button></div><div class="step" data-s="vol"><span class="lb" data-i18n="options.volume" data-i18n-attr="title:options.volumeTip"></span><span class="ctl"><input type="range" class="slider vol-slider" min="0" max="100" step="1"><b class="val vol-val"></b><span class="u">%</span></span></div><div class="grp-title"><span data-i18n="options.effects"></span><button class="grp-reset" data-grp="effects" type="button" data-i18n="options.reset" data-i18n-attr="title:options.resetTip"></button></div><div class="step" data-s="fx" data-min="0" data-max="100"><span class="lb" data-i18n="options.boardBounciness" data-i18n-attr="title:options.boardBouncinessTip"></span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-s="clearFx" data-min="0" data-max="100"><span class="lb" data-i18n="options.clearParticles" data-i18n-attr="title:options.clearParticlesTip"></span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-s="bg"><span class="lb" data-i18n="options.backgroundEffect" data-i18n-attr="title:options.backgroundEffectTip"></span><span class="ctl"><button class="tgl" data-bg>ON</button></span></div><div class="grp-title"><span data-i18n="options.display"></span><button class="grp-reset" data-grp="display" type="button" data-i18n="options.reset" data-i18n-attr="title:options.resetTip"></button></div><div class="step" data-s="grid" data-min="0" data-max="100"><span class="lb" data-i18n="options.gridLines" data-i18n-attr="title:options.gridLinesTip"></span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="theme-picker"><div class="theme-steps"><div class="step" data-s="blockshape"><span class="lb" data-i18n="options.blockShape" data-i18n-attr="title:options.blockShapeTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-blockshape>ROUNDED</button></span></div><div class="step" data-s="blockstyle"><span class="lb" data-i18n="options.blockStyle" data-i18n-attr="title:options.blockStyleTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-blockstyle>MATT</button></span></div><div class="step" data-s="colortheme"><span class="lb" data-i18n="options.colorTheme" data-i18n-attr="title:options.colorThemeTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-colortheme>CLASSIC</button></span></div></div><canvas class="theme-preview" width="1" height="1" aria-hidden="true"></canvas></div><div class="step" data-s="ghost"><span class="lb" data-i18n="options.ghostPiece" data-i18n-attr="title:options.ghostPieceTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-ghost>GRAY</button></span></div><div class="step" data-s="ghostOpacity" data-min="0" data-max="100"><span class="lb" data-i18n="options.ghostOpacity" data-i18n-attr="title:options.ghostOpacityTip"></span><span class="ctl"><button data-d="-10">−</button><b class="val editable"></b><button data-d="10">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title"><span data-i18n="options.motion"></span><button class="grp-reset" data-grp="motion" type="button" data-i18n="options.reset" data-i18n-attr="title:options.resetTip"></button></div><div class="step" data-s="motion"><span class="lb" data-i18n="options.reduceMotion" data-i18n-attr="title:options.reduceMotionTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-motion>AUTO</button></span></div><div class="step" data-s="adaptive"><span class="lb" data-i18n="options.adaptiveQuality" data-i18n-attr="title:options.adaptiveQualityTip"></span><span class="ctl"><button class="tgl" data-adaptive>ON</button></span></div><div class="grp-title" data-netgrp style="display:none" data-i18n="options.onlineTitle"></div><div class="step" data-s="netbackend" data-netgrp style="display:none"><span class="lb" data-i18n="options.server" data-i18n-attr="title:options.serverTip"></span><span class="ctl"><button class="tgl dd-trigger" aria-haspopup="listbox" data-netbackend>AUTO</button></span></div><div class="grp-title" data-i18n="options.settingsFileTitle"></div><div class="dev-note" data-i18n="options.exportYourSavedSettings"></div><div class="krow" style="justify-content:flex-end;margin-top:6px"><button class="resetbind sf-export" type="button" data-i18n="options.export"></button><button class="resetbind sf-import" type="button" data-i18n="options.import"></button></div><div class="dev-note warn" data-editnote></div></div></div>`;
 
-const TOUCH_LEGEND = `<div class="step" data-s="touchbtns"><span class="lb" title="Show the on-screen touch buttons while playing (single player only).">TOUCH BUTTONS</span><span class="ctl"><button class="tgl" data-touchbtns>ON</button></span></div><div class="step" data-s="swipeges"><span class="lb" title="Swipe gestures on the play area (single player only).">SWIPE GESTURES</span><span class="ctl"><button class="tgl" data-swipeges>ON</button></span></div><div class="step" data-s="swipeSens"><span class="lb" title="Horizontal swipe steering — how far you drag to move one column. Higher = more responsive.">SWIPE SENSITIVITY</span><span class="ctl"><button data-d="-1">−</button><b class="val"></b><button data-d="1">+</button><button class="rst" data-rst title="Reset">↺</button></span></div><div class="dev-note">These apply to single player only. In Versus, each player chooses TOUCH / SWIPE separately in the Versus lobby.</div><div class="grp-title" style="margin-top:16px">Button Layout</div><div class="dev-note">Tap a button below, then tap another button to swap their positions.</div><div class="touch-edit-grid"></div><div class="krow" style="margin-top:10px;justify-content:flex-end;"><button class="resetbind touch-layout-reset" type="button">RESET TOUCH LAYOUT</button></div><div class="grp-title" style="margin-top:16px">Layout Presets</div><div class="tp-saverow"><input class="tp-name" type="text" maxlength="14" placeholder="PRESET NAME" enterkeyhint="done" autocomplete="off"><button class="tp-save" type="button">SAVE CURRENT</button></div><div class="touch-preset-list"></div><div class="grp-title" style="margin-top:16px">Gestures</div><div class="dev-note">Tap the value to cycle. Each action can only be assigned to one gesture.</div><div class="step" data-g="tap"><span class="lb" title="Action performed on a quick tap on the board.">TAP</span><span class="ctl"><button class="tgl wide" data-gesture="tap">ROT CW</button></span></div><div class="step" data-g="swipeUp"><span class="lb" title="Action performed when you swipe up on the board.">SWIPE UP</span><span class="ctl"><button class="tgl wide" data-gesture="swipeUp">ROT 180</button></span></div><div class="step" data-g="flickUp"><span class="lb" title="Action performed on a fast upward flick.">FLICK UP</span><span class="ctl"><button class="tgl wide" data-gesture="flickUp">HOLD</button></span></div><div class="step" data-g="swipeDown"><span class="lb" title="Action performed while dragging down on the board.">SWIPE DOWN (HOLD)</span><span class="ctl"><button class="tgl wide" data-gesture="swipeDown">SOFT</button></span></div><div class="step" data-g="flickDown"><span class="lb" title="Action performed on a fast downward flick.">FLICK DOWN</span><span class="ctl"><button class="tgl wide" data-gesture="flickDown">HARD</button></span></div><div class="krow" style="margin-top:10px;justify-content:flex-end;"><button class="resetbind gesture-reset" type="button">RESET GESTURES</button></div>`;
+const TOUCH_LEGEND = `<div class="step" data-s="touchbtns"><span class="lb" data-i18n="controls.touchButtons" data-i18n-attr="title:controls.touchButtonsTip"></span><span class="ctl"><button class="tgl" data-touchbtns>ON</button></span></div><div class="step" data-s="swipeges"><span class="lb" data-i18n="controls.swipeGestures" data-i18n-attr="title:controls.swipeGesturesTip"></span><span class="ctl"><button class="tgl" data-swipeges>ON</button></span></div><div class="step" data-s="swipeSens"><span class="lb" data-i18n="controls.swipeSensitivity" data-i18n-attr="title:controls.swipeSensitivityTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val"></b><button data-d="1">+</button><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="dev-note" data-i18n="controls.theseApplyToSingle"></div><div class="grp-title" style="margin-top:16px" data-i18n="controls.buttonLayoutTitle"></div><div class="dev-note" data-i18n="controls.tapAButtonBelow"></div><div class="touch-edit-grid"></div><div class="krow" style="margin-top:10px;justify-content:flex-end;"><button class="resetbind touch-layout-reset" type="button" data-i18n="controls.resetTouchLayout"></button></div><div class="grp-title" style="margin-top:16px" data-i18n="controls.layoutPresetsTitle"></div><div class="tp-saverow"><input class="tp-name" type="text" maxlength="14" enterkeyhint="done" autocomplete="off" data-i18n-attr="placeholder:controls.presetNamePlaceholder"><button class="tp-save" type="button" data-i18n="common.saveCurrent"></button></div><div class="touch-preset-list"></div><div class="grp-title" style="margin-top:16px" data-i18n="controls.gesturesTitle"></div><div class="dev-note" data-i18n="controls.tapTheValueTo"></div><div class="step" data-g="tap"><span class="lb" data-i18n="controls.tap" data-i18n-attr="title:controls.tapTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-gesture="tap">ROT CW</button></span></div><div class="step" data-g="swipeUp"><span class="lb" data-i18n="controls.swipeUp" data-i18n-attr="title:controls.swipeUpTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-gesture="swipeUp">ROT 180</button></span></div><div class="step" data-g="flickUp"><span class="lb" data-i18n="controls.flickUp" data-i18n-attr="title:controls.flickUpTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-gesture="flickUp">HOLD</button></span></div><div class="step" data-g="swipeDown"><span class="lb" data-i18n="controls.swipeDownHold" data-i18n-attr="title:controls.swipeDownHoldTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-gesture="swipeDown">SOFT</button></span></div><div class="step" data-g="flickDown"><span class="lb" data-i18n="controls.flickDown" data-i18n-attr="title:controls.flickDownTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-gesture="flickDown">HARD</button></span></div><div class="krow" style="margin-top:10px;justify-content:flex-end;"><button class="resetbind gesture-reset" type="button" data-i18n="controls.resetGestures"></button></div>`;
 
-const CONTROLS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Controls</span><span class="bar-right"><button class="resetbind" type="button">RESET ALL</button></span></div><div class="screen-body"><div class="ctrl-tabs"><button class="ctrl-tab" data-ctrltab="key" type="button">KEYBOARD</button><button class="ctrl-tab" data-ctrltab="mouse" type="button">MOUSE</button><button class="ctrl-tab" data-ctrltab="pad" type="button">GAMEPAD</button><button class="ctrl-tab touch-only" data-ctrltab="touch" type="button">TOUCH</button></div><div class="ctrl-page" data-dev="key"><div class="bindList" data-dev="key"></div></div><div class="ctrl-page" data-dev="mouse"><div class="step" data-s="mouse"><span class="lb" title="Enable mouse buttons + wheel as game controls.">MOUSE CONTROL</span><span class="ctl"><button class="tgl" data-mouse>OFF</button></span></div><div class="step" data-s="mousesteer"><span class="lb" title="Moving the mouse over the board steers the piece horizontally.">MOUSE STEERING</span><span class="ctl"><button class="tgl" data-mousesteer>ON</button></span></div><div class="bindList" data-dev="mouse"></div><div class="dev-note" data-mousenote></div></div><div class="ctrl-page" data-dev="pad"><div class="bindList" data-dev="pad"></div></div><div class="ctrl-page touch-only" data-dev="touch">${TOUCH_LEGEND}</div><div class="bind-note" data-bindnote></div></div>`;
+const CONTROLS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="controls.title"></span><span class="bar-right"><button class="resetbind" type="button" data-i18n="common.resetAll"></button></span></div><div class="screen-body"><div class="ctrl-tabs"><button class="ctrl-tab" data-ctrltab="key" type="button" data-i18n="controls.keyboard"></button><button class="ctrl-tab" data-ctrltab="mouse" type="button" data-i18n="controls.mouse"></button><button class="ctrl-tab" data-ctrltab="pad" type="button" data-i18n="controls.gamepad"></button><button class="ctrl-tab touch-only" data-ctrltab="touch" type="button" data-i18n="controls.touch"></button></div><div class="ctrl-page" data-dev="key"><div class="bindList" data-dev="key"></div></div><div class="ctrl-page" data-dev="mouse"><div class="step" data-s="mouse"><span class="lb" data-i18n="controls.mouseControl" data-i18n-attr="title:controls.mouseControlTip"></span><span class="ctl"><button class="tgl" data-mouse>OFF</button></span></div><div class="step" data-s="mousesteer"><span class="lb" data-i18n="controls.mouseSteering" data-i18n-attr="title:controls.mouseSteeringTip"></span><span class="ctl"><button class="tgl" data-mousesteer>ON</button></span></div><div class="bindList" data-dev="mouse"></div><div class="dev-note" data-mousenote></div></div><div class="ctrl-page" data-dev="pad"><div class="bindList" data-dev="pad"></div></div><div class="ctrl-page touch-only" data-dev="touch">${TOUCH_LEGEND}</div><div class="bind-note" data-bindnote></div></div>`;
 
-const REPLAYS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Replays</span><span class="bar-right"><button class="save-btn" id="loadReplayBtn" type="button">LOAD FILE</button><input type="file" id="replayFileInput" accept=".json,.tzzreplay" style="display:none"></span></div><div class="screen-body"><div class="replay-list"></div></div>`;
+const REPLAYS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="replays.title"></span><span class="bar-right"><button class="save-btn" id="loadReplayBtn" type="button" data-i18n="replays.loadFile"></button><input type="file" id="replayFileInput" accept=".json,.tzzreplay" style="display:none"></span></div><div class="screen-body"><div class="replay-list"></div></div>`;
 
-const SCORES_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Scoreboard</span><span class="bar-right"><button class="clearscores" type="button">CLEAR</button></span></div><div class="screen-body"><div class="ctrl-tabs"><button class="ctrl-tab" data-scoretab="endless" type="button">ENDLESS</button><button class="ctrl-tab" data-scoretab="sprint" type="button">SPRINT</button><button class="ctrl-tab" data-scoretab="ultra" type="button">ULTRA</button><button class="ctrl-tab" data-scoretab="wide" type="button">4 WIDE</button></div><div class="scoreList"></div></div>`;
+const SCORES_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="scores.title"></span><span class="bar-right"><button class="clearscores" type="button" data-i18n="scores.clear"></button></span></div><div class="screen-body"><div class="ctrl-tabs"><button class="ctrl-tab" data-scoretab="endless" type="button" data-i18n="common.endless"></button><button class="ctrl-tab" data-scoretab="sprint" type="button" data-i18n="common.sprint"></button><button class="ctrl-tab" data-scoretab="ultra" type="button" data-i18n="common.ultra"></button><button class="ctrl-tab" data-scoretab="wide" type="button" data-i18n="common.fourWide"></button></div><div class="scoreList"></div></div>`;
 
-const MODES_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Single Player</span><span class="bar-right"></span></div><div class="screen-body mode-body"><div class="mode-grid"><button class="mode-card mc-endless" data-mode="endless" type="button"><span class="mc-glyph">∞</span><span class="mc-name">ENDLESS</span><span class="mc-desc">MARATHON · LEVEL UP EVERY 10 LINES</span><span class="mc-best">BEST —</span></button><button class="mode-card mc-ultra" data-mode="ultra" type="button"><span class="mc-glyph">2:00</span><span class="mc-name">ULTRA</span><span class="mc-desc">TIME ATTACK · MAX SCORE IN 2:00</span><span class="mc-best">BEST —</span></button><button class="mode-card mc-sprint" data-mode="sprint" type="button"><span class="mc-glyph">40</span><span class="mc-name">SPRINT</span><span class="mc-desc">CLEAR 40 LINES AS FAST AS YOU CAN</span><span class="mc-best">BEST —</span></button><button class="mode-card mc-wide" data-mode="wide" type="button"><span class="mc-glyph">4W</span><span class="mc-name">4 WIDE</span><span class="mc-desc">NARROW BOARD · SURVIVE &amp; SCORE</span><span class="mc-best">BEST —</span></button><button class="mode-card mc-practice" data-mode="practice" type="button"><span class="mc-glyph">PR</span><span class="mc-name">PRACTICE</span><span class="mc-desc">CUSTOM BOARD · EDIT · UNDO/REDO</span><span class="mc-best">CUSTOM</span></button></div></div>`;
+const MODES_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="modes.title"></span><span class="bar-right"></span></div><div class="screen-body mode-body"><div class="mode-grid"><button class="mode-card mc-endless" data-mode="endless" type="button"><span class="mc-glyph">∞</span><span class="mc-name" data-i18n="common.endless"></span><span class="mc-desc" data-i18n="modes.endlessDesc"></span><span class="mc-best">BEST —</span></button><button class="mode-card mc-ultra" data-mode="ultra" type="button"><span class="mc-glyph">2:00</span><span class="mc-name" data-i18n="common.ultra"></span><span class="mc-desc" data-i18n="modes.ultraDesc"></span><span class="mc-best">BEST —</span></button><button class="mode-card mc-sprint" data-mode="sprint" type="button"><span class="mc-glyph">40</span><span class="mc-name" data-i18n="common.sprint"></span><span class="mc-desc" data-i18n="modes.sprintDesc"></span><span class="mc-best">BEST —</span></button><button class="mode-card mc-wide" data-mode="wide" type="button"><span class="mc-glyph">4W</span><span class="mc-name" data-i18n="common.fourWide"></span><span class="mc-desc" data-i18n="modes.fourWideDesc"></span><span class="mc-best">BEST —</span></button><button class="mode-card mc-practice" data-mode="practice" type="button"><span class="mc-glyph">PR</span><span class="mc-name" data-i18n="modes.practice"></span><span class="mc-desc" data-i18n="modes.practiceDesc"></span><span class="mc-best">CUSTOM</span></button></div></div>`;
 
-const MULTIPLAYER_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Multi Player</span><span class="bar-right"></span></div><div class="screen-body mode-body"><div class="mode-grid mp-grid"><button class="mode-card mc-local" data-mode="local" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5.2 5.5-5.2s5.1 2 5.5 5.2"/><circle cx="16.8" cy="9" r="2.6"/><path d="M16 14.1c2.6-.3 4.6 1.5 5 4.4"/></svg></span><span class="mc-name">SAME DEVICE</span><span class="mc-desc">FRIENDS &amp; BOTS · ONE DEVICE</span></button><button class="mode-card mc-lan" data-mode="lan" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span class="mc-name">LAN</span><span class="mc-desc">SAME NETWORK · NO INTERNET</span></button><button class="mode-card mc-online" data-mode="online" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 2.6 4.2 5.6 4.2 9S14.8 18.4 12 21c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z"/></svg></span><span class="mc-name">ONLINE</span><span class="mc-desc">PLAY OVER THE INTERNET</span></button></div></div>`;
+const MULTIPLAYER_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="multiplayer.title"></span><span class="bar-right"></span></div><div class="screen-body mode-body"><div class="mode-grid mp-grid"><button class="mode-card mc-local" data-mode="local" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5.2 5.5-5.2s5.1 2 5.5 5.2"/><circle cx="16.8" cy="9" r="2.6"/><path d="M16 14.1c2.6-.3 4.6 1.5 5 4.4"/></svg></span><span class="mc-name" data-i18n="multiplayer.sameDevice"></span><span class="mc-desc" data-i18n="multiplayer.sameDeviceDesc"></span></button><button class="mode-card mc-lan" data-mode="lan" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span class="mc-name" data-i18n="multiplayer.lan"></span><span class="mc-desc" data-i18n="multiplayer.lanDesc"></span></button><button class="mode-card mc-online" data-mode="online" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 2.6 4.2 5.6 4.2 9S14.8 18.4 12 21c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z"/></svg></span><span class="mc-name" data-i18n="multiplayer.online"></span><span class="mc-desc" data-i18n="multiplayer.onlineDesc"></span></button></div></div>`;
 
-export const VSM_GRID_HTML = `<div class="vsm-grid"><button class="vsm-card" data-vsm="battle" type="button"><span class="vsm-name">BATTLE (NORMAL)</span><span class="vsm-desc">10-WIDE · TRADE GARBAGE</span></button><button class="vsm-card" data-vsm="wide" type="button"><span class="vsm-name">BATTLE (4 WIDE)</span><span class="vsm-desc">4-WIDE · TRADE GARBAGE</span></button><button class="vsm-card" data-vsm="endless" type="button"><span class="vsm-name">ENDLESS</span><span class="vsm-desc">SURVIVE LONGER THAN OTHERS</span></button><button class="vsm-card" data-vsm="ultra" type="button"><span class="vsm-name">ULTRA</span><span class="vsm-desc">HIGHEST SCORE IN 2:00</span></button><button class="vsm-card" data-vsm="sprint" type="button"><span class="vsm-name">SPRINT</span><span class="vsm-desc">FIRST TO 40 LINES</span></button></div>`;
+export const VSM_GRID_HTML = `<div class="vsm-grid"><button class="vsm-card" data-vsm="battle" type="button"><span class="vsm-name" data-i18n="vsMode.battleNormal"></span><span class="vsm-desc" data-i18n="vsMode.battleNormalDesc"></span></button><button class="vsm-card" data-vsm="wide" type="button"><span class="vsm-name" data-i18n="vsMode.battle4Wide"></span><span class="vsm-desc" data-i18n="vsMode.battle4WideDesc"></span></button><button class="vsm-card" data-vsm="endless" type="button"><span class="vsm-name" data-i18n="vsMode.endless"></span><span class="vsm-desc" data-i18n="vsMode.endlessDesc"></span></button><button class="vsm-card" data-vsm="ultra" type="button"><span class="vsm-name" data-i18n="vsMode.ultra"></span><span class="vsm-desc" data-i18n="vsMode.ultraDesc"></span></button><button class="vsm-card" data-vsm="sprint" type="button"><span class="vsm-name" data-i18n="vsMode.sprint"></span><span class="vsm-desc" data-i18n="vsMode.sprintDesc"></span></button></div>`;
 
-export const MP_RULES_HTML = `<div class="grp-title">Rules</div><div class="step" data-v="rounds" data-min="1" data-max="9"><span class="lb" title="Rounds needed to win the match.">ROUNDS TO WIN</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="target"><span class="lb" title="How your attack chooses a target when there are multiple opponents.">TARGET STRATEGY</span><span class="ctl"><button class="tgl wide" data-vtgl="target">RANDOM</button></span></div><div class="mp-rules"><div class="mp-rules-in"><div class="step" data-v="grav" data-min="0.001" data-max="2" data-float><span class="lb" title="starting gravity. how fast blocks drop">GRAVITY</span><span class="ctl"><button data-d="-0.005">−</button><b class="val editable"></b><button data-d="0.005">+</button><span class="u">G</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="gravInc" data-min="0" data-max="0.05" data-float><span class="lb" title="the amount of gravity increase per second">GRAVITY INCREASE</span><span class="ctl"><button data-d="-0.0005">−</button><b class="val editable"></b><button data-d="0.0005">+</button><span class="u">G/S</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="gravMargin" data-min="0" data-max="600" data-unit="s"><span class="lb" title="amount of time until gravity start to increase">GRAVITY MARGIN</span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u">SEC</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="gMult" data-min="0" data-max="10" data-float><span class="lb" title="starting garbage multiplier. 1 means normal 2 means double">GARBAGE MULT</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable"></b><button data-d="0.25">+</button><span class="u">×</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="gMargin" data-min="0" data-max="600" data-unit="s"><span class="lb" title="amount of time until garbage multiplier starts to increase">GARBAGE MARGIN</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">SEC</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-v="gInc" data-min="0" data-max="0.1" data-float><span class="lb" title="the amount of garbage multiplier increases per second">GARBAGE INCREASE</span><span class="ctl"><button data-d="-0.001">−</button><b class="val editable"></b><button data-d="0.001">+</button><span class="u">/S</span><button class="rst" data-rst title="Reset">↺</button></span></div></div></div>`;
+export const MP_RULES_HTML = `<div class="grp-title" data-i18n="rules.rulesTitle"></div><div class="step" data-v="rounds" data-min="1" data-max="9"><span class="lb" data-i18n="rules.roundsToWin" data-i18n-attr="title:rules.roundsToWinTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="target"><span class="lb" data-i18n="rules.targetStrategy" data-i18n-attr="title:rules.targetStrategyTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-vtgl="target">RANDOM</button></span></div><div class="mp-rules"><div class="mp-rules-in"><div class="step" data-v="grav" data-min="0.001" data-max="2" data-float><span class="lb" data-i18n="rules.gravity" data-i18n-attr="title:rules.gravityTip"></span><span class="ctl"><button data-d="-0.005">−</button><b class="val editable"></b><button data-d="0.005">+</button><span class="u">G</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gravInc" data-min="0" data-max="0.05" data-float><span class="lb" data-i18n="rules.gravityIncrease" data-i18n-attr="title:rules.gravityIncreaseTip"></span><span class="ctl"><button data-d="-0.0005">−</button><b class="val editable"></b><button data-d="0.0005">+</button><span class="u">G/S</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gravMargin" data-min="0" data-max="600" data-unit="s"><span class="lb" data-i18n="rules.gravityMargin" data-i18n-attr="title:rules.gravityMarginTip"></span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u" data-i18n="rules.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gMult" data-min="0" data-max="10" data-float><span class="lb" data-i18n="rules.garbageMult" data-i18n-attr="title:rules.garbageMultTip"></span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable"></b><button data-d="0.25">+</button><span class="u">×</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gMargin" data-min="0" data-max="600" data-unit="s"><span class="lb" data-i18n="rules.garbageMargin" data-i18n-attr="title:rules.garbageMarginTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="rules.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gInc" data-min="0" data-max="0.1" data-float><span class="lb" data-i18n="rules.garbageIncrease" data-i18n-attr="title:rules.garbageIncreaseTip"></span><span class="ctl"><button data-d="-0.001">−</button><b class="val editable"></b><button data-d="0.001">+</button><span class="u">/S</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div></div></div>`;
 
-const PRACTICE_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Practice</span><span class="bar-right"><button class="resetbind practicereset" type="button">RESET ALL</button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-nav="play" type="button">START</button></div><div class="start-wrap"><button class="menu-btn" id="capOpenBtn" type="button">BOARD LIBRARY</button></div><div class="grp-title">Gravity</div><div class="step" data-t="level" data-min="0" data-max="20"><span class="lb" title="Start level / gravity speed.">START LEVEL</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="levelUp"><span class="lb" title="When enabled, level increases every 10 lines.">LEVEL UP</span><span class="ctl"><button class="tgl" data-tgl="levelUp">OFF</button></span></div><div class="grp-title">Board Size</div><div class="step" data-t="width" data-min="4" data-max="20"><span class="lb" title="Board width.">WIDTH</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">COLS</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="height" data-min="4" data-max="40"><span class="lb" title="Visible board height.">HEIGHT</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">ROWS</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="grp-title">Garbage</div><div class="step" data-t="garbage" data-min="0" data-max="40"><span class="lb" title="Starting garbage lines.">GARBAGE LINES</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">LINES</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="mess" data-min="0" data-max="100"><span class="lb" title="0 = holes aligned, 100 = random.">MESSINESS</span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u">%</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="grp-title">Auto Garbage</div><div class="step" data-t="autoGarbage"><span class="lb" title="Automatically add garbage over time.">AUTO GARBAGE</span><span class="ctl"><button class="tgl" data-tgl="autoGarbage">OFF</button></span></div><div class="step" data-t="autoIntervalMin" data-min="1" data-max="120"><span class="lb" title="Minimum seconds between garbage spawns.">MIN INTERVAL</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">SEC</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="autoIntervalMax" data-min="1" data-max="120"><span class="lb" title="Maximum seconds between garbage spawns.">MAX INTERVAL</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">SEC</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="autoMin" data-min="0" data-max="20"><span class="lb" title="Minimum garbage lines per spawn.">MIN LINES</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">LINES</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="step" data-t="autoMax" data-min="0" data-max="20"><span class="lb" title="Maximum garbage lines per spawn.">MAX LINES</span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u">LINES</span><button class="rst" data-rst title="Reset">↺</button></span></div><div class="grp-title">Rules</div><div class="step" data-t="disableHold"><span class="lb" title="Disable HOLD completely.">DISABLE HOLD</span><span class="ctl"><button class="tgl" data-tgl="disableHold">OFF</button></span></div><div class="step" data-t="infiniteHold"><span class="lb" title="Allow HOLD as often as you want.">INFINITE HOLD</span><span class="ctl"><button class="tgl" data-tgl="infiniteHold">OFF</button></span></div><div class="step" data-t="disableLock"><span class="lb" title="Unlimited lock resets.">UNLIMITED LOCK RESETS</span><span class="ctl"><button class="tgl" data-tgl="disableLock">OFF</button></span></div><div class="dev-note warn" data-editnote></div></div></div>`;
+const PRACTICE_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="practice.title"></span><span class="bar-right"><button class="resetbind practicereset" type="button" data-i18n="common.resetAll"></button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-nav="play" type="button" data-i18n="practice.start"></button></div><div class="start-wrap"><button class="menu-btn" id="capOpenBtn" type="button" data-i18n="practice.boardLibrary"></button></div><div class="grp-title" data-i18n="practice.gravityTitle"></div><div class="step" data-t="level" data-min="0" data-max="20"><span class="lb" data-i18n="practice.startLevel" data-i18n-attr="title:practice.startLevelTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="levelUp"><span class="lb" data-i18n="practice.levelUp" data-i18n-attr="title:practice.levelUpTip"></span><span class="ctl"><button class="tgl" data-tgl="levelUp">OFF</button></span></div><div class="grp-title" data-i18n="practice.boardSizeTitle"></div><div class="step" data-t="width" data-min="4" data-max="20"><span class="lb" data-i18n="practice.width" data-i18n-attr="title:practice.widthTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.cols"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="height" data-min="4" data-max="40"><span class="lb" data-i18n="practice.height" data-i18n-attr="title:practice.heightTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.rows"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.garbageTitle"></div><div class="step" data-t="garbage" data-min="0" data-max="40"><span class="lb" data-i18n="practice.garbageLines" data-i18n-attr="title:practice.garbageLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="mess" data-min="0" data-max="100"><span class="lb" data-i18n="practice.messiness" data-i18n-attr="title:practice.messinessTip"></span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.autoGarbageTitle"></div><div class="step" data-t="autoGarbage"><span class="lb" data-i18n="practice.autoGarbage" data-i18n-attr="title:practice.autoGarbageTip"></span><span class="ctl"><button class="tgl" data-tgl="autoGarbage">OFF</button></span></div><div class="step" data-t="autoIntervalMin" data-min="1" data-max="120"><span class="lb" data-i18n="practice.minInterval" data-i18n-attr="title:practice.minIntervalTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoIntervalMax" data-min="1" data-max="120"><span class="lb" data-i18n="practice.maxInterval" data-i18n-attr="title:practice.maxIntervalTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoMin" data-min="0" data-max="20"><span class="lb" data-i18n="practice.minLines" data-i18n-attr="title:practice.minLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoMax" data-min="0" data-max="20"><span class="lb" data-i18n="practice.maxLines" data-i18n-attr="title:practice.maxLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.rulesTitle"></div><div class="step" data-t="disableHold"><span class="lb" data-i18n="practice.disableHold" data-i18n-attr="title:practice.disableHoldTip"></span><span class="ctl"><button class="tgl" data-tgl="disableHold">OFF</button></span></div><div class="step" data-t="infiniteHold"><span class="lb" data-i18n="practice.infiniteHold" data-i18n-attr="title:practice.infiniteHoldTip"></span><span class="ctl"><button class="tgl" data-tgl="infiniteHold">OFF</button></span></div><div class="step" data-t="disableLock"><span class="lb" data-i18n="practice.unlimitedLockResets" data-i18n-attr="title:practice.unlimitedLockResetsTip"></span><span class="ctl"><button class="tgl" data-tgl="disableLock">OFF</button></span></div><div class="dev-note warn" data-editnote></div></div></div>`;
 
-const VS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button">‹ BACK</button><span class="bar-title">Local</span><span class="bar-right"><button class="resetbind vsreset" type="button">RESET ALL</button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-vnav="start" type="button">START MATCH</button></div><div class="grp-title">Players</div><div class="mp-lobby"></div><div class="grp-title">Game Mode</div>${VSM_GRID_HTML}<div class="grp-title mob-only">Layout</div><div class="step mob-only" data-v="reverse"><span class="lb" title="Flip the top board upside-down so two players can sit face-to-face with the phone on the table.">FACE-TO-FACE (REVERSE TOP)</span><span class="ctl"><button class="tgl" data-vtgl="reverse">OFF</button></span></div><div id="botSettingsBlock" style="display:none"><div class="grp-title">Bot Settings</div><div id="botSettingsSteps"></div></div>${MP_RULES_HTML}<div class="dev-note warn" data-editnote></div></div></div>`;
+const VS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="versus.title"></span><span class="bar-right"><button class="resetbind vsreset" type="button" data-i18n="common.resetAll"></button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-vnav="start" type="button" data-i18n="versus.startMatch"></button></div><div class="grp-title" data-i18n="versus.playersTitle"></div><div class="mp-lobby"></div><div class="grp-title" data-i18n="versus.gameModeTitle"></div>${VSM_GRID_HTML}<div class="grp-title mob-only" data-i18n="versus.layoutTitle"></div><div class="step mob-only" data-v="reverse"><span class="lb" data-i18n="versus.faceToFaceReverse" data-i18n-attr="title:versus.faceToFaceReverseTip"></span><span class="ctl"><button class="tgl" data-vtgl="reverse">OFF</button></span></div><div id="botSettingsBlock" style="display:none"><div class="grp-title" data-i18n="versus.botSettingsTitle"></div><div id="botSettingsSteps"></div></div>${MP_RULES_HTML}<div class="dev-note warn" data-editnote></div></div></div>`;
 
 export function showTip(el) {
   const txt = el.getAttribute("title") || "";
@@ -595,30 +620,40 @@ function blur(t) {
 export function wireUI() {
   document.querySelectorAll('[data-screen="options"]').forEach((el) => {
     el.innerHTML = OPTIONS_INNER;
+    applyStatic(el);
   });
+  mountLanguagePicker();
   document.querySelectorAll('[data-screen="controls"]').forEach((el) => {
     el.innerHTML = CONTROLS_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="scores"]').forEach((el) => {
     el.innerHTML = SCORES_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="replays"]').forEach((el) => {
     el.innerHTML = REPLAYS_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="singleplayer"]').forEach((el) => {
     el.innerHTML = MODES_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="multiplayer"]').forEach((el) => {
     el.innerHTML = MULTIPLAYER_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="online-lobby"]').forEach((el) => {
     el.innerHTML = screensState.ONLINE_LOBBY_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="practice"]').forEach((el) => {
     el.innerHTML = PRACTICE_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll('[data-screen="vsbot"]').forEach((el) => {
     el.innerHTML = VS_INNER;
+    applyStatic(el);
   });
   document.querySelectorAll(".vol-slider").forEach((s) => {
     s.addEventListener("input", onVolInput);
@@ -697,10 +732,15 @@ export function wireUI() {
   });
   document.addEventListener("keydown", (e) => {
     const tg = e.target;
-    if (tg && tg.classList && tg.classList.contains("tp-name") && e.key === "Enter") {
+    if (
+      tg &&
+      tg.classList &&
+      (tg.classList.contains("tp-name") || tg.classList.contains("hp-name")) &&
+      e.key === "Enter"
+    ) {
       e.preventDefault();
       const row = tg.closest(".tp-saverow");
-      const b = row && row.querySelector(".tp-save");
+      const b = row && row.querySelector(".tp-save, .hp-save");
       if (b) b.click();
     }
   });
@@ -756,7 +796,7 @@ export function wireUI() {
     if (t.classList.contains("save-btn")) {
       saveAll();
       settingsState.optsSnapshot = snapOpts();
-      showEditNote("Settings saved ✓");
+      showEditNote(settingsSavedNote());
       return blur(t);
     }
     if (t.classList.contains("touch-edit-btn")) {
@@ -779,15 +819,14 @@ export function wireUI() {
       saveOpts();
       return blur(t);
     }
+    if (handleSettingsIoClick(t)) return blur(t);
     if (t.classList.contains("tp-apply")) {
       applyTouchPreset(t.dataset.name);
       return blur(t);
     }
     if (t.classList.contains("tp-del")) {
       const nm = t.dataset.name;
-      askConfirm("Delete preset <b>" + nm + "</b>?<br>This cannot be undone.", "DELETE", () =>
-        deleteTouchPreset(nm),
-      );
+      askConfirm(touchPresetDeleteQuestion(nm), confirmDeleteLabel(), () => deleteTouchPreset(nm));
       return blur(t);
     }
     if (t.classList.contains("tp-save")) {
@@ -812,7 +851,7 @@ export function wireUI() {
         if (k === "touch" || k === "swipe") {
           const other = k === "touch" ? "swipe" : "touch";
           if (p[k] && !p[other]) {
-            showEditNote("At least one of TOUCH / SWIPE must stay on");
+            showEditNote(keepTouchOrSwipeNote());
           } else {
             p[k] = !p[k];
             saveVs();
@@ -827,20 +866,16 @@ export function wireUI() {
       mpAssignDev(+mdb.dataset.slot, mdb.dataset.dev);
       return blur(mdb);
     }
-    const gestBtn = t.closest("[data-gesture]");
-    if (gestBtn) {
-      cycleGesture(gestBtn.dataset.gesture);
-      return blur(gestBtn);
+    const menuBtn = t.closest(".dd-trigger");
+    if (menuBtn) {
+      const spec = dropdownSpecOf(menuBtn) ?? choiceMenuFor(menuBtn);
+      if (spec) toggleDropdown(menuBtn, spec, e.detail === 0);
+      return;
     }
     const vtgl = t.closest("[data-vtgl]");
     if (vtgl) {
       const k = vtgl.dataset.vtgl;
-      if (k === "target") {
-        const ci = TARGET_OPTS.indexOf(versusLobbyState.vs.target);
-        versusLobbyState.vs.target = TARGET_OPTS[(ci + 1) % TARGET_OPTS.length];
-      } else {
-        versusLobbyState.vs[k] = !versusLobbyState.vs[k];
-      }
+      versusLobbyState.vs[k] = !versusLobbyState.vs[k];
       clampVs();
       saveVs();
       refreshVs();
@@ -850,7 +885,7 @@ export function wireUI() {
     const tgb = t.closest("[data-touchbtns]");
     if (tgb) {
       if (bindingsState.touchBtnsOn && !bindingsState.swipeOn) {
-        showNote("Keep at least one input method enabled");
+        showNote(keepOneInputNote());
       } else {
         bindingsState.touchBtnsOn = !bindingsState.touchBtnsOn;
         saveOpts();
@@ -862,7 +897,7 @@ export function wireUI() {
     const swb = t.closest("[data-swipeges]");
     if (swb) {
       if (bindingsState.swipeOn && !bindingsState.touchBtnsOn) {
-        showNote("Keep at least one input method enabled");
+        showNote(keepOneInputNote());
       } else {
         bindingsState.swipeOn = !bindingsState.swipeOn;
         saveOpts();
@@ -915,21 +950,21 @@ export function wireUI() {
       return blur(t);
     }
     if (t.classList.contains("clearscores")) {
-      askConfirm(
-        "Delete <b>all scoreboard records</b>?<br>This cannot be undone.",
-        "DELETE ALL",
-        clearScores,
-      );
+      askConfirm(clearScoresQuestion(), confirmDeleteAllLabel(), clearScores);
       return blur(t);
     }
     if (t.id === "saveReplayBtn") {
       if (replayState.replayData) {
-        saveReplayToStorage(replayState.replayData);
-        const _rl = t.querySelector(".mm-label");
-        if (_rl) _rl.textContent = "SAVED ✓";
-        else t.textContent = "REPLAY SAVED ✓";
-        t.style.opacity = ".65";
-        t.style.pointerEvents = "none";
+        saveReplayAsking(replayState.replayData, {
+          onDone: () => {
+            const _rl = t.querySelector(".mm-label");
+            const savedLabel = replaySaveReplayLabel(true);
+            if (_rl) _rl.textContent = savedLabel;
+            else t.textContent = savedLabel;
+            t.style.opacity = ".65";
+            t.style.pointerEvents = "none";
+          },
+        });
       }
       return blur(t);
     }
@@ -952,7 +987,7 @@ export function wireUI() {
     }
     if (t.dataset.replayDel) {
       const id = t.dataset.replayDel;
-      askConfirm("Delete this <b>replay</b>?", "DELETE", () => {
+      askConfirm(replayDeleteConfirmHtml(), replayDeleteOkLabel(), () => {
         let replays = [];
         try {
           replays = JSON.parse(storage.get("tetris_replays") || "[]");
@@ -975,16 +1010,19 @@ export function wireUI() {
       }
       const r = replays.find((x) => x.id === id);
       if (r) {
-        const cur = r.name && r.name.trim() ? r.name : replayTitle(r.meta);
+        const cur = r.name && r.name.trim() ? r.name : replayTitleText(r.meta);
         askConfirm(
-          'Rename this replay:<br><input id="replayNameInput" type="text" maxlength="40" class="tp-name" style="margin-top:10px;width:100%" value="' +
+          replayRenamePromptHtml() +
+            '<br><input id="replayNameInput" aria-label="' +
+            replayNameLabelAttr() +
+            '" type="text" maxlength="40" class="tp-name" style="margin-top:10px;width:100%" value="' +
             escapeHtml(cur) +
             '">',
-          "SAVE",
+          replaySaveOkLabel(),
           () => {
             const inp = $("replayNameInput");
             const nm = inp ? inp.value.trim() : "";
-            r.name = nm || replayTitle(r.meta);
+            r.name = nm || replayTitleText(r.meta);
             try {
               storage.set("tetris_replays", JSON.stringify(replays));
             } catch (_) {
@@ -1035,31 +1073,25 @@ export function wireUI() {
       return blur(t);
     }
     if (t.classList.contains("practicereset")) {
-      askConfirm(
-        "Reset <b>Practice settings</b> to defaults?<br>Your saved boards are kept.",
-        "RESET",
-        () => {
-          const keep = Array.isArray(configState.practice.boards)
-            ? configState.practice.boards
-            : [];
-          configState.practice = { ...PRACTICE_DEFAULTS };
-          configState.practice.boards = keep;
-          configState.practice.boardSel = -1;
-          configState.practice.startExtras = null;
-          clampPractice();
-          savePractice();
-          refreshPractice();
-          try {
-            renderBoardList();
-          } catch (_) {
-            log.debug("ui/screens.wireUI#6", _);
-          }
-        },
-      );
+      askConfirm(practiceResetQuestion(), confirmResetLabel(), () => {
+        const keep = Array.isArray(configState.practice.boards) ? configState.practice.boards : [];
+        configState.practice = { ...PRACTICE_DEFAULTS };
+        configState.practice.boards = keep;
+        configState.practice.boardSel = -1;
+        configState.practice.startExtras = null;
+        clampPractice();
+        savePractice();
+        refreshPractice();
+        try {
+          renderBoardList();
+        } catch (_) {
+          log.debug("ui/screens.wireUI#6", _);
+        }
+      });
       return blur(t);
     }
     if (t.classList.contains("vsreset")) {
-      askConfirm("Reset <b>Versus settings</b> to defaults?", "RESET", () => {
+      askConfirm(versusResetQuestion(), confirmResetLabel(), () => {
         versusLobbyState.vs = JSON.parse(JSON.stringify(VS_DEFAULTS));
         clampVs();
         saveVs();
@@ -1082,7 +1114,7 @@ export function wireUI() {
     if (t.classList.contains("resetbind")) {
       const dev = bindingsState.ctrlDev;
       if (dev === "touch") {
-        askConfirm("Reset <b>touch layout</b> and <b>gestures</b> to defaults?", "RESET", () => {
+        askConfirm(touchResetQuestion(), confirmResetLabel(), () => {
           touchState.touchOrder = TOUCH_DEFAULT_ORDER.slice();
           touchState.touchSel = null;
           saveTouchOrder();
@@ -1100,9 +1132,7 @@ export function wireUI() {
           saveOpts();
         });
       } else {
-        askConfirm("Reset <b>" + dev + "</b> bindings to defaults?", "RESET", () =>
-          resetBindingsForDev(dev),
-        );
+        askConfirm(bindingsResetQuestion(dev), confirmResetLabel(), () => resetBindingsForDev(dev));
       }
       return blur(t);
     }
@@ -1251,18 +1281,12 @@ export function wireUI() {
           onlineSessionState.isSpectator
         ) {
           if (onlineSessionState.isOnlineGame) {
-            askConfirm("Leave the room and return to <b>MAIN MENU</b>?", "LEAVE", () =>
-              leaveOnlineRoom(true),
-            );
+            askConfirm(leaveToMenuQuestion(), confirmLeaveLabel(), () => leaveOnlineRoom(true));
           } else {
             backToOnlineLobby();
           }
         } else if (game.state === "paused" && game.pausedFrom !== "countdown")
-          askConfirm(
-            "Quit to <b>MAIN MENU</b>?<br>Your current game will be lost.",
-            "QUIT",
-            quitToMenu,
-          );
+          askConfirm(quitToMenuQuestion(), confirmQuitLabel(), quitToMenu);
         else quitToMenu();
       } else if (v === "local") {
         selectMode("vsbot");
@@ -1286,11 +1310,7 @@ export function wireUI() {
         else startCountdown();
       } else if (v === "restart") {
         if (game.state === "paused" && game.pausedFrom !== "countdown")
-          askConfirm(
-            "Restart this game?<br>Your current progress will be lost.",
-            "RESTART",
-            startCountdown,
-          );
+          askConfirm(restartGameQuestion(), confirmRestartLabel(), startCountdown);
         else startCountdown();
       } else if (v === "resume") togglePause();
       return blur(t);
@@ -1299,18 +1319,6 @@ export function wireUI() {
       const st = t.closest(".step");
       const s = st.dataset.s;
       if (t.classList.contains("tgl")) {
-        if (s === "blockshape") {
-          cycleBlockShape();
-          return blur(t);
-        }
-        if (s === "blockstyle") {
-          cycleBlockStyle();
-          return blur(t);
-        }
-        if (s === "colortheme") {
-          cycleColorTheme();
-          return blur(t);
-        }
         if (s === "mouse") {
           bindingsState.mouseEnabled = !bindingsState.mouseEnabled;
           if (bindingsState.mouseEnabled) {
@@ -1328,31 +1336,10 @@ export function wireUI() {
             log.debug("ui/screens.wireUI#7", _);
           }
           syncToggles();
-        } else if (s === "ghost") {
-          bindingsState.ghostMode =
-            bindingsState.ghostMode === "off"
-              ? "gray"
-              : bindingsState.ghostMode === "gray"
-                ? "color"
-                : "off";
-          saveOpts();
-          syncToggles();
-          render();
         } else if (s === "bg") {
           bindingsState.bgEnabled = !bindingsState.bgEnabled;
           syncToggles();
           syncBg();
-        } else if (s === "motion") {
-          configState.motion =
-            MOTION_MODES[(MOTION_MODES.indexOf(configState.motion) + 1) % MOTION_MODES.length];
-          syncToggles();
-          syncBg();
-        } else if (s === "netbackend") {
-          configState.onlineBackend = nextBackendChoice(
-            netConfig.current,
-            configState.onlineBackend,
-          );
-          syncToggles();
         } else if (s === "adaptive") {
           perfState.adaptive = !perfState.adaptive;
           syncToggles();

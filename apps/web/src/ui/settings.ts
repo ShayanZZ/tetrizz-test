@@ -5,19 +5,19 @@ import { PIECES } from "@tetrizz/core";
 import { storage } from "../core/storage";
 import { perfState } from "../core/metrics";
 import { log } from "../core/logger";
+import { escapeHtml } from "../core/escape";
 import { netConfig } from "../net/net-config";
 import { backendChoices, effectiveBackendChoice, parseBackendChoice } from "../net/backend-choice";
 import {
   BLOCK_FINISHES,
   BLOCK_SHAPES,
-  FINISH_LABEL,
   HAS_PATH2D,
   HID,
   MOBILE,
   MODE_SET,
+  MOTION_MODES,
   isReducedMotion,
   SDF_OPTS,
-  SHAPE_LABEL,
   SPRINT_LINES,
   clamp,
   colsForMode,
@@ -37,14 +37,34 @@ import {
   rebuildReverse,
   saveBindings,
 } from "../input/bindings";
-import { GESTURE_ACTS, GESTURE_ACT_LABEL, game } from "../game/state";
+import { GESTURE_ACTS, game } from "../game/state";
 import { voice } from "../engine/engine";
 import { $, applyGeometry, layout, layoutState, savePractice } from "./layout";
 import { drawHold, drawNexts, drawThemePreview, invalidateCellCache } from "../render/render";
-import { fmtTimeP } from "./menus";
+import { fmtStamp, fmtTimeP } from "./format-text";
 import { render } from "./screens";
-import { MP, mpLobbySummary, versusLobbyState } from "../versus/lobby";
+import { MP, versusLobbyState } from "../versus/lobby";
 import { onlineSessionState } from "../net/online-session";
+import { renderHandlingPresets } from "./settings-io";
+import {
+  applyStatic,
+  formatInt,
+  formatNumber,
+  formatTrimmed,
+  onLocaleChange,
+  t,
+  tPlain,
+} from "../i18n";
+import {
+  backendLabel,
+  colorThemeLabel,
+  finishLabel,
+  gestureLabel,
+  ghostLabel,
+  motionLabel,
+  onOff,
+  shapeLabel,
+} from "./option-labels";
 
 export const settingsState = {
   optsSnapshot: null,
@@ -231,21 +251,26 @@ export function refreshOpts() {
     const s = st.dataset.s;
     const val = st.querySelector(".val");
     if (!val || val.querySelector("input")) return;
-    if (s === "das") val.textContent = configState.DAS;
-    else if (s === "arr") val.textContent = configState.ARR;
+    if (s === "das") val.textContent = formatTrimmed(configState.DAS, 3);
+    else if (s === "arr") val.textContent = formatTrimmed(configState.ARR, 3);
     else if (s === "sdf") {
       const f = SDF_OPTS[configState.sdfIdx];
-      val.textContent = f === Infinity ? "∞" : f;
+      val.textContent = f === Infinity ? "∞" : formatInt(f);
     } else if (s === "fx")
-      val.textContent = configState.fxStrength > 0 ? configState.fxStrength : "OFF";
+      val.textContent =
+        configState.fxStrength > 0
+          ? formatTrimmed(configState.fxStrength, 3)
+          : tPlain("common.off");
     else if (s === "clearFx")
-      val.textContent = configState.clearFx > 0 ? configState.clearFx : "OFF";
-    else if (s === "grid") val.textContent = configState.gridVis;
-    else if (s === "swipeSens") val.textContent = configState.swipeSens;
-    else if (s === "ghostOpacity") val.textContent = bindingsState.ghostOpacity;
+      val.textContent =
+        configState.clearFx > 0 ? formatTrimmed(configState.clearFx, 3) : tPlain("common.off");
+    else if (s === "grid") val.textContent = formatTrimmed(configState.gridVis, 3);
+    else if (s === "swipeSens") val.textContent = formatTrimmed(configState.swipeSens, 3);
+    else if (s === "ghostOpacity") val.textContent = formatTrimmed(bindingsState.ghostOpacity, 3);
   });
   updateVolUI();
   syncToggles();
+  renderHandlingPresets();
 }
 
 /** Shows the online backend pick only when the build has more than one backend to pick from. */
@@ -257,100 +282,114 @@ export function syncOnlineBackendToggle() {
   });
   const shown = effectiveBackendChoice(cfg, configState.onlineBackend);
   document.querySelectorAll("[data-netbackend]").forEach((b) => {
-    b.textContent = shown.toUpperCase();
+    b.textContent = backendLabel(shown);
   });
 }
 
 export function syncToggles() {
   document.querySelectorAll("[data-ghost]").forEach((b) => {
-    b.textContent = bindingsState.ghostMode.toUpperCase();
+    b.textContent = ghostLabel(bindingsState.ghostMode);
     b.classList.toggle("off", bindingsState.ghostMode === "off");
   });
   document.querySelectorAll("[data-bg]").forEach((b) => {
-    b.textContent = bindingsState.bgEnabled ? "ON" : "OFF";
+    b.textContent = onOff(bindingsState.bgEnabled);
     b.classList.toggle("off", !bindingsState.bgEnabled);
   });
   document.querySelectorAll("[data-motion]").forEach((b) => {
-    b.textContent = configState.motion.toUpperCase();
+    b.textContent = motionLabel(configState.motion);
     b.classList.toggle("off", configState.motion === "off");
   });
   syncOnlineBackendToggle();
   document.querySelectorAll("[data-adaptive]").forEach((b) => {
-    b.textContent = perfState.adaptive ? "ON" : "OFF";
+    b.textContent = onOff(perfState.adaptive);
     b.classList.toggle("off", !perfState.adaptive);
   });
   document.querySelectorAll("[data-mouse]").forEach((b) => {
-    b.textContent = bindingsState.mouseEnabled ? "ON" : "OFF";
+    b.textContent = onOff(bindingsState.mouseEnabled);
     b.classList.toggle("off", !bindingsState.mouseEnabled);
   });
   document.querySelectorAll("[data-mousesteer]").forEach((b) => {
-    b.textContent = bindingsState.mouseSteerOn ? "ON" : "OFF";
+    b.textContent = onOff(bindingsState.mouseSteerOn);
     b.classList.toggle("off", !bindingsState.mouseSteerOn);
   });
   document.querySelectorAll("[data-blockshape]").forEach((b) => {
-    b.textContent = SHAPE_LABEL[configState.blockShape];
+    b.textContent = shapeLabel(configState.blockShape);
   });
   document.querySelectorAll("[data-blockstyle]").forEach((b) => {
-    b.textContent = FINISH_LABEL[configState.blockStyle];
+    b.textContent = finishLabel(configState.blockStyle);
   });
   document.querySelectorAll("[data-colortheme]").forEach((b) => {
-    b.textContent = configState.colorTheme.toUpperCase();
+    b.textContent = colorThemeLabel(configState.colorTheme);
   });
   document.querySelectorAll("[data-gesture]").forEach((b) => {
-    b.textContent = GESTURE_ACT_LABEL[game.gestures[b.dataset.gesture]] || "—";
+    b.textContent = gestureLabel(game.gestures[b.dataset.gesture]);
   });
   document.querySelectorAll("[data-touchbtns]").forEach((b) => {
-    b.textContent = bindingsState.touchBtnsOn ? "ON" : "OFF";
+    b.textContent = onOff(bindingsState.touchBtnsOn);
     b.classList.toggle("off", !bindingsState.touchBtnsOn);
   });
   document.querySelectorAll("[data-swipeges]").forEach((b) => {
-    b.textContent = bindingsState.swipeOn ? "ON" : "OFF";
+    b.textContent = onOff(bindingsState.swipeOn);
     b.classList.toggle("off", !bindingsState.swipeOn);
   });
 }
 
-export function cycleBlockShape() {
-  let i = BLOCK_SHAPES.indexOf(configState.blockShape);
-  do {
-    i = (i + 1) % BLOCK_SHAPES.length;
-  } while (!HAS_PATH2D && BLOCK_SHAPES[i] === "flat");
-  configState.blockShape = BLOCK_SHAPES[i];
+/** Redraws everything that shows the blocks after the shape, finish or colour theme changed. */
+function redrawBlocks() {
+  refreshOpts();
+  drawHold();
+  drawNexts();
+  drawThemePreview();
+  render();
+}
+
+export function setBlockShape(id: string) {
+  if (!BLOCK_SHAPES.includes(id) || (id === "flat" && !HAS_PATH2D)) return;
+  configState.blockShape = id;
   invalidateCellCache();
-  refreshOpts();
-  drawHold();
-  drawNexts();
-  drawThemePreview();
-  render();
+  redrawBlocks();
 }
 
-export function cycleBlockStyle() {
-  const i = BLOCK_FINISHES.indexOf(configState.blockStyle);
-  configState.blockStyle = BLOCK_FINISHES[(i + 1) % BLOCK_FINISHES.length];
+export function setBlockStyle(id: string) {
+  if (!BLOCK_FINISHES.includes(id)) return;
+  configState.blockStyle = id;
   invalidateCellCache();
-  refreshOpts();
-  drawHold();
-  drawNexts();
-  drawThemePreview();
+  redrawBlocks();
+}
+
+export function setColorTheme(id: string) {
+  if (!COLOR_THEMES.includes(id)) return;
+  applyColorTheme(id);
+  redrawBlocks();
+}
+
+export function setGhostMode(id: string) {
+  if (id !== "off" && id !== "gray" && id !== "color") return;
+  bindingsState.ghostMode = id;
+  saveOpts();
+  syncToggles();
   render();
 }
 
-export function cycleColorTheme() {
-  const i = COLOR_THEMES.indexOf(configState.colorTheme);
-  applyColorTheme(COLOR_THEMES[(i + 1) % COLOR_THEMES.length]);
-  refreshOpts();
-  drawHold();
-  drawNexts();
-  drawThemePreview();
-  render();
+export function setMotionMode(id: string) {
+  if (!MOTION_MODES.includes(id)) return;
+  configState.motion = id;
+  syncToggles();
+  syncBg();
 }
 
-function updateVolUI() {
+export function setOnlineBackend(id: string) {
+  configState.onlineBackend = effectiveBackendChoice(netConfig.current, parseBackendChoice(id));
+  syncToggles();
+}
+
+export function updateVolUI() {
   document.querySelectorAll(".vol-slider").forEach((s) => {
     s.value = game.volume;
     s.style.setProperty("--fill", game.volume + "%");
   });
   document.querySelectorAll(".vol-val").forEach((b) => {
-    b.textContent = game.volume;
+    b.textContent = formatInt(game.volume);
   });
 }
 
@@ -406,23 +445,6 @@ export function bestFor(m) {
   return a[0];
 }
 
-function fmtDate(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return "—";
-  const p = (n) => String(n).padStart(2, "0");
-  return (
-    d.getFullYear() +
-    "-" +
-    p(d.getMonth() + 1) +
-    "-" +
-    p(d.getDate()) +
-    "  " +
-    p(d.getHours()) +
-    ":" +
-    p(d.getMinutes())
-  );
-}
-
 export function renderScoreList(m) {
   if (m === "practice") m = "endless";
   document
@@ -439,19 +461,20 @@ export function renderScoreList(m) {
         .map((e, i) => {
           let main, extra;
           if (m === "sprint") {
-            main = e.l >= SPRINT_LINES ? fmtTimeP(e.t) : e.l + " LINES";
-            extra = e.l >= SPRINT_LINES ? "CLEAR" : "DNF";
+            main =
+              e.l >= SPRINT_LINES ? fmtTimeP(e.t) : tPlain("scores.lines", { n: formatInt(e.l) });
+            extra = tPlain(e.l >= SPRINT_LINES ? "scores.sprintCleared" : "scores.sprintDnf");
           } else if (m === "ultra") {
-            main = e.s.toLocaleString("en-US");
-            extra = e.l + " LINES";
+            main = formatNumber(e.s);
+            extra = tPlain("scores.lines", { n: formatInt(e.l) });
           } else {
-            main = e.s.toLocaleString("en-US");
-            extra = "LV " + e.lv + " · " + e.l + " LINES";
+            main = formatNumber(e.s);
+            extra = tPlain("scores.levelLines", { level: formatInt(e.lv), lines: formatInt(e.l) });
           }
-          return `<div class="srow${i === 0 ? " gold" : ""}"><span class="rk">${i + 1}</span><span class="sm"><span class="sv">${main}</span><span class="sd">${fmtDate(e.d)}</span></span><span class="sx">${extra}</span></div>`;
+          return `<div class="srow${i === 0 ? " gold" : ""}"><span class="rk">${formatInt(i + 1)}</span><span class="sm"><span class="sv">${main}</span><span class="sd">${fmtStamp(e.d, "-")}</span></span><span class="sx">${extra}</span></div>`;
         })
         .join("")
-    : '<div class="dev-note">No records yet — go set one!</div>';
+    : `<div class="dev-note">${t("scores.empty")}</div>`;
   lists.forEach((el) => {
     el.innerHTML = html;
   });
@@ -466,62 +489,6 @@ export function clearScores() {
   const tab = document.querySelector("[data-scoretab].active");
   renderScoreList(tab ? tab.dataset.scoretab : configState.mode);
   updateModeCards();
-}
-
-export function cfIsOpen() {
-  return !$("cfModal").hidden;
-}
-
-export function askConfirm(html, okLabel, cb, extra) {
-  extra = extra || {};
-  bindingsState.pending = null;
-  bindingsState.confirmCb = cb;
-  bindingsState.cancelCb = extra.onCancel || null;
-  $("cfText").innerHTML = html;
-  $("cfOk").textContent = okLabel;
-  $("cfOk").hidden = !!extra.hideOk;
-  $("cfCancel").textContent = extra.cancelLabel || "CANCEL";
-  $("cfCancel").hidden = !!extra.hideCancel;
-  const stay = $("cfStay");
-  if (extra.stayLabel) {
-    stay.hidden = false;
-    stay.textContent = extra.stayLabel;
-  } else stay.hidden = true;
-  $("cfModal").hidden = false;
-  setTimeout(() => {
-    try {
-      $("cfOk").focus();
-    } catch (_) {
-      log.debug("ui/settings.askConfirm", _);
-    }
-  }, 0);
-}
-
-export function showGameAlert(html) {
-  askConfirm(html, "OK", () => {}, { hideCancel: true });
-}
-
-export function closeCf() {
-  bindingsState.confirmCb = null;
-  bindingsState.cancelCb = null;
-  bindingsState.pending = null;
-  $("cfModal").hidden = true;
-}
-
-export function cfButtons() {
-  return [$("cfOk"), $("cfStay"), $("cfCancel")].filter((b) => b && !b.hidden);
-}
-
-export function cfNav(dir) {
-  const bs = cfButtons();
-  if (!bs.length) return;
-  let i = bs.indexOf(document.activeElement);
-  i = i < 0 ? (dir > 0 ? 0 : bs.length - 1) : (i + dir + bs.length) % bs.length;
-  try {
-    bs[i].focus();
-  } catch (_) {
-    log.debug("ui/settings.cfNav", _);
-  }
 }
 
 export function setTheme(t) {
@@ -550,30 +517,14 @@ export function syncPracticeButtons() {
 export function syncVsButtons() {
   const online = onlineSessionState.isOnlineGame !== undefined && onlineSessionState.isOnlineGame;
   const show = configState.mode === "vsbot" || online;
-  const lbl = "BACK TO LOBBY";
   const p = $("pauseVsBtn");
-  if (p) {
-    p.style.display = show ? "" : "none";
-    const _ptx = p.querySelector(".mm-bar-tx");
-    if (_ptx) _ptx.textContent = lbl;
-    else p.textContent = lbl;
-  }
+  if (p) p.style.display = show ? "" : "none";
   const o = $("overVsBtn");
-  if (o) {
-    o.style.display = show ? "" : "none";
-    const _otx = o.querySelector(".mm-label");
-    if (_otx) _otx.textContent = lbl;
-    else o.textContent = lbl;
-  }
+  if (o) o.style.display = show ? "" : "none";
   const ov = $("ovOver");
   if (ov) {
     const again = ov.querySelector('[data-nav="again"]');
     if (again) again.style.display = online ? "none" : "";
-    ov.querySelectorAll('[data-nav="menu"]').forEach((b) => {
-      const _ml = b.querySelector(".mm-label");
-      if (_ml) _ml.textContent = "MAIN MENU";
-      else b.textContent = "MAIN MENU";
-    });
   }
 
   const _og = ov.querySelector(".over-grid");
@@ -614,24 +565,22 @@ export function updateModeCards() {
     const el = c.querySelector(".mc-best");
     if (!el) return;
     if (m === "practice") {
-      el.textContent = "CUSTOM";
-      return;
-    }
-    if (m === "vsbot") {
-      el.textContent = mpLobbySummary();
+      el.textContent = tPlain("modes.custom");
       return;
     }
     const b = bestFor(m);
     el.textContent = b
-      ? "BEST " + (m === "sprint" ? fmtTimeP(b.t) : b.s.toLocaleString("en-US"))
-      : "BEST —";
+      ? tPlain("modes.best", {
+          value: m === "sprint" ? fmtTimeP(b.t) : formatNumber(b.s),
+        })
+      : tPlain("modes.bestNone");
   });
 }
 
-const PROMPT = {
-  key: "PRESS A KEY…",
-  mouse: "CLICK ANYWHERE / SCROLL…  (ESC cancel)",
-  pad: "PRESS GP BUTTON / STICK…",
+const PROMPT_KEY = {
+  key: "controls.pressKey",
+  mouse: "controls.clickAnywhere",
+  pad: "controls.pressPad",
 };
 
 export function startListen(id, dev) {
@@ -669,7 +618,7 @@ export function capture(desc) {
     if (bindingsState.bindings[a.id].some((d) => descKey(d) === k)) from.push(a);
   }
   if (from.length) {
-    bindingsState.pending = { id, desc, from, pretty: prettyDesc(desc) };
+    bindingsState.pending = { id, desc, from };
     bindingsState.listening = null;
     renderBindLists();
     return;
@@ -751,7 +700,7 @@ export function renderBindLists() {
       const chips = list
         .map(
           (d) =>
-            `<span class="bchip">${prettyDesc(d)}<button class="rm" type="button" data-act="${a.id}" data-k="${descKey(d)}" title="Remove">×</button></span>`,
+            `<span class="bchip">${escapeHtml(prettyDesc(d))}<button class="rm" type="button" data-act="${a.id}" data-k="${descKey(d)}" data-i18n-attr="title:controls.remove">×</button></span>`,
         )
         .join("");
       const listeningHere =
@@ -759,30 +708,28 @@ export function renderBindLists() {
         bindingsState.listening.id === a.id &&
         bindingsState.listening.dev === dev;
       const add = listeningHere
-        ? `<span class="listening">${PROMPT[dev]}<button class="cancellisten" type="button" title="Cancel">×</button></span>`
-        : `<button class="addbind" type="button" data-act="${a.id}" title="Add binding">+</button>`;
-      const rst = `<button class="rstrow" type="button" data-act="${a.id}" title="Reset">↺</button>`;
-      return `<div class="bindrow" data-act="${a.id}"><span class="bl">${a.label}</span><span class="bchips">${chips}${add}${rst}</span></div>`;
+        ? `<span class="listening">${t(PROMPT_KEY[dev])}<button class="cancellisten" type="button" data-i18n-attr="title:controls.cancelListen">×</button></span>`
+        : `<button class="addbind" type="button" data-act="${a.id}" data-i18n-attr="title:controls.addBinding">+</button>`;
+      const rst = `<button class="rstrow" type="button" data-act="${a.id}" data-i18n-attr="title:common.resetTip">↺</button>`;
+      return `<div class="bindrow" data-act="${a.id}"><span class="bl">${t(a.labelKey)}</span><span class="bchips">${chips}${add}${rst}</span></div>`;
     }).join("");
     document.querySelectorAll('.bindList[data-dev="' + dev + '"]').forEach((el) => {
       el.innerHTML = html;
+      applyStatic(el);
     });
   });
   const m = $("cfModal");
   if (m) {
     if (bindingsState.pending) {
-      $("cfOk").textContent = "MOVE IT HERE";
-      $("cfCancel").textContent = "CANCEL";
+      $("cfOk").textContent = tPlain("controls.moveItHere");
+      $("cfCancel").textContent = tPlain("common.cancel");
       $("cfStay").hidden = true;
       m.hidden = false;
-      $("cfText").innerHTML =
-        "⚠ <b>" +
-        bindingsState.pending.pretty +
-        "</b> is already used by <b>" +
-        bindingsState.pending.from.map((a) => a.label).join(", ") +
-        "</b>. Move it to <b>" +
-        ACTION_MAP[bindingsState.pending.id].label +
-        "</b>?";
+      $("cfText").innerHTML = t("controls.conflict", {
+        key: prettyDesc(bindingsState.pending.desc),
+        actions: bindingsState.pending.from.map((a) => tPlain(a.labelKey)).join(", "),
+        action: tPlain(ACTION_MAP[bindingsState.pending.id].labelKey),
+      });
     } else if (!bindingsState.confirmCb) m.hidden = true;
   }
 }
@@ -1064,3 +1011,12 @@ function vsSessionSnap() {
     }),
   };
 }
+
+/** Everything this file writes as text (values, score rows, mode cards, binding lists) is written again in the new language. */
+onLocaleChange(() => {
+  refreshOpts();
+  updateModeCards();
+  const tab = document.querySelector("[data-scoretab].active");
+  if (tab) renderScoreList(tab.dataset.scoretab);
+  renderBindLists();
+});

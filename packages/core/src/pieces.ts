@@ -341,10 +341,4 @@ export const K180: readonly Cell[] = [
   [-1, 1],
 ];
 
-export const LINE_WORD: Readonly<Record<number, string>> = {
-  1: "SINGLE",
-  2: "DOUBLE",
-  3: "TRIPLE",
-};
-
 export const SPIN_BASE: readonly number[] = [400, 800, 1200, 1600];

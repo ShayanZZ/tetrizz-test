@@ -62,12 +62,9 @@ import {
 } from "../render/render";
 import { bumpScore, fmtTime, fmtTimeP, isBattle, kbDefault, updateStats } from "../ui/menus";
 import {
-  askConfirm,
   bestFor,
   cancelListen,
   cancelPending,
-  cfIsOpen,
-  closeCf,
   optsDirty,
   refreshOpts,
   renderBindLists,
@@ -83,6 +80,9 @@ import {
   syncVsButtons,
   updateModeCards,
 } from "../ui/settings";
+import { askConfirm, cfIsOpen, closeCf } from "../ui/confirm";
+import { formatFixed, formatInt, formatNumber, t, tPlain } from "../i18n";
+import { actionSubText } from "./action-labels";
 import {
   applyBoardSeq,
   applyPracticeStartBoard,
@@ -121,6 +121,7 @@ import { renderTouchEditor, renderTouchPresets } from "../input/touch";
 import { onlineSessionState } from "../net/online-session";
 import { leaveOnlineRoom, showOnlineLobbyUI } from "../net/online-lobby";
 import { RP, renderReplaysList, rpBeginRound } from "../replay/replay";
+import { syncMuteTitle } from "../ui/mute-title";
 
 export const gameState = {
   goTextActive: false,
@@ -319,10 +320,7 @@ export function lockPiece(fromHardDrop) {
   if (rows.length || spin) {
     let sub = "";
     if (!isBattle()) {
-      const _p = ["+" + pts];
-      if (b2bUsed) _p.push("B2B ×" + game.b2bChain);
-      if (comboPts) _p.push("COMBO ×" + game.combo);
-      sub = _p.join(" · ");
+      sub = actionSubText(pts, b2bUsed ? game.b2bChain : null, comboPts ? game.combo : null);
     }
     showAction(label, sub, cls, labelCol);
   }
@@ -340,7 +338,7 @@ export function lockPiece(fromHardDrop) {
   if (rows.length) {
     spliceRows(game.board, rows);
     if (game.board.every((row) => row.every((v) => !v))) {
-      banner("PERFECT CLEAR", "#ffd23f", null);
+      banner(tPlain("banner.perfectClear"), "#ffd23f", null);
       SFX.pc();
     }
     if (configState.mode === "sprint" && game.lines >= SPRINT_LINES) {
@@ -489,7 +487,7 @@ function showCountdownPhase(ph) {
   if (game.state !== "countdown") return;
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive && MP.stations.length) {
     if (ph === "GO") {
-      mpBannerAll("GO", "#4fe08a", "count");
+      mpBannerAll(tPlain("countdown.go"), "#4fe08a", "count");
       SFX.go();
     } else {
       mpBannerAll(ph, "#7c8cc7", "count");
@@ -498,7 +496,8 @@ function showCountdownPhase(ph) {
     return;
   }
   if (ph === "GO") {
-    bannerBoth("GO", "#4fe08a", "count", "GO", "#4fe08a", "count");
+    const go = tPlain("countdown.go");
+    bannerBoth(go, "#4fe08a", "count", go, "#4fe08a", "count");
     SFX.go();
   } else {
     bannerBoth(ph, "#7c8cc7", "count", ph, "#7c8cc7", "count");
@@ -682,25 +681,25 @@ function gameOverBody() {
   const ot = $("overTitle");
   let bTxt, bCol;
   if (configState.mode === "sprint" && game.lines >= SPRINT_LINES) {
-    ot.textContent = "CLEAR!";
+    ot.textContent = tPlain("over.clear");
     ot.style.color = "var(--green)";
     ot.style.webkitTextFillColor = "var(--green)";
     ot.style.textShadow = "0 0 30px rgba(79,224,138,.4)";
-    bTxt = "CLEAR!";
+    bTxt = ot.textContent;
     bCol = "var(--green)";
   } else if (configState.mode === "ultra") {
-    ot.textContent = "TIME'S UP!";
+    ot.textContent = tPlain("over.timesUp");
     ot.style.color = "var(--gold)";
     ot.style.webkitTextFillColor = "var(--gold)";
     ot.style.textShadow = "0 0 30px rgba(255,210,63,.4)";
-    bTxt = "TIME'S UP!";
+    bTxt = ot.textContent;
     bCol = "var(--gold)";
   } else {
-    ot.textContent = "GAME OVER";
+    ot.textContent = tPlain("over.title");
     ot.style.color = "var(--red)";
     ot.style.webkitTextFillColor = "var(--red)";
     ot.style.textShadow = "0 0 30px rgba(245,84,107,.4)";
-    bTxt = "GAME OVER";
+    bTxt = ot.textContent;
     bCol = "var(--red)";
   }
   const gt = $("goText"),
@@ -710,34 +709,39 @@ function gameOverBody() {
   gt.classList.remove("show");
   void gt.offsetWidth;
   gt.classList.add("show");
-  $("finalScore").textContent = game.score.toLocaleString("en-US");
+  $("finalScore").textContent = formatNumber(game.score);
   $("fLines").textContent =
-    configState.mode === "sprint" ? game.lines + "/" + SPRINT_LINES : game.lines;
-  $("fLevel").textContent = game.level;
+    configState.mode === "sprint"
+      ? formatInt(game.lines) + "/" + formatInt(SPRINT_LINES)
+      : formatInt(game.lines);
+  $("fLevel").textContent = formatInt(game.level);
   const _lkS = $("fLevelK");
-  if (_lkS) _lkS.textContent = "LEVEL";
+  if (_lkS) _lkS.textContent = tPlain("stat.level");
   const _lnKS = $("fLinesK");
-  if (_lnKS) _lnKS.textContent = "LINES";
+  if (_lnKS) _lnKS.textContent = tPlain("stat.lines");
   const _cbKS = $("fComboK");
-  if (_cbKS) _cbKS.textContent = "MAX COMBO";
+  if (_cbKS) _cbKS.textContent = tPlain("stat.maxCombo");
   const _tmKS = $("fTimeK");
-  if (_tmKS) _tmKS.textContent = "TIME";
+  if (_tmKS) _tmKS.textContent = tPlain("stat.time");
   const _pcKS = $("fPiecesK");
-  if (_pcKS) _pcKS.textContent = "PIECES";
+  if (_pcKS) _pcKS.textContent = tPlain("stat.pieces");
   const _ppKS = $("fPpsK");
-  if (_ppKS) _ppKS.textContent = "PPS";
-  $("fCombo").textContent = Math.max(game.maxCombo, 0);
-  $("fPieces").textContent = game.pieces;
+  if (_ppKS) _ppKS.textContent = tPlain("stat.pps");
+  $("fCombo").textContent = formatInt(Math.max(game.maxCombo, 0));
+  $("fPieces").textContent = formatInt(game.pieces);
   $("fTime").textContent =
     configState.mode === "sprint" ? fmtTimeP(game.playMs) : fmtTime(game.playMs);
-  $("fPps").textContent = game.playMs > 0 ? (game.pieces / (game.playMs / 1000)).toFixed(2) : "0";
+  $("fPps").textContent =
+    game.playMs > 0 ? formatFixed(game.pieces / (game.playMs / 1000), 2) : formatFixed(0, 2);
   ["gsX1", "gsX2", "gsX3"].forEach(function (_gx) {
     const _ge = $(_gx);
     if (_ge) _ge.style.display = "none";
   });
   if (configState.mode === "practice" || configState.mode === "vsbot") {
     $("bestLine").textContent =
-      configState.mode === "practice" ? "PRACTICE · NO RECORDS" : "VERSUS · NO RECORDS";
+      configState.mode === "practice"
+        ? tPlain("over.practiceNoRecords")
+        : tPlain("over.versusNoRecords");
   } else {
     const prevBest = bestFor(configState.mode);
     saveScoreEntry();
@@ -746,16 +750,17 @@ function gameOverBody() {
       const cleared = game.lines >= SPRINT_LINES;
       isRecord = cleared && (!prevBest || Math.round(game.playMs) < prevBest.t);
       bestHtml = isRecord
-        ? "BEST " + fmtTimeP(Math.round(game.playMs))
+        ? t("modes.best", { value: fmtTimeP(Math.round(game.playMs)) })
         : prevBest
-          ? "BEST " + fmtTimeP(prevBest.t)
-          : "BEST —";
+          ? t("modes.best", { value: fmtTimeP(prevBest.t) })
+          : t("modes.bestNone");
     } else {
       isRecord = game.score > 0 && (!prevBest || game.score > prevBest.s);
       const bs = isRecord ? game.score : prevBest ? prevBest.s : 0;
-      bestHtml = "BEST " + (bs ? bs.toLocaleString("en-US") : "—");
+      bestHtml = bs ? t("modes.best", { value: formatNumber(bs) }) : t("modes.bestNone");
     }
-    $("bestLine").innerHTML = bestHtml + (isRecord ? '<span class="nb">NEW BEST</span>' : "");
+    $("bestLine").innerHTML =
+      bestHtml + (isRecord ? '<span class="nb">' + t("over.newBest") + "</span>" : "");
   }
   updateModeCards();
   syncPracticeButtons();
@@ -1041,7 +1046,7 @@ export function toggleMute() {
   game.muted = !game.muted;
   const b = $("sndBtn");
   b.classList.toggle("muted", game.muted);
-  b.title = game.muted ? "Unmute" : "Mute";
+  syncMuteTitle();
   try {
     storage.set("tetris_muted", game.muted ? "1" : "0");
   } catch (_) {
@@ -1204,7 +1209,7 @@ export function goBack(ov) {
     onlineSessionState.onlineRoomId !== undefined &&
     onlineSessionState.onlineRoomId
   ) {
-    askConfirm("Leave this room and return to menu?", "LEAVE", () => leaveOnlineRoom(true));
+    askConfirm(tPlain("confirm.leaveRoom"), tPlain("confirm.leave"), () => leaveOnlineRoom(true));
     return;
   }
   if (bindingsState.menuView === "options" && optsDirty()) {
@@ -1216,20 +1221,20 @@ export function goBack(ov) {
 
 function confirmLeaveOptions(ov) {
   askConfirm(
-    "You have <b>unsaved changes</b> in Options.<br>Save them before leaving?",
-    "SAVE & EXIT",
+    t("options.unsaved"),
+    tPlain("options.saveExit"),
     () => {
       saveAll();
       settingsState.optsSnapshot = snapOpts();
       doGoBack(ov);
     },
     {
-      cancelLabel: "DISCARD",
+      cancelLabel: tPlain("options.discard"),
       onCancel: () => {
         restoreOpts();
         doGoBack(ov);
       },
-      stayLabel: "KEEP EDITING",
+      stayLabel: tPlain("options.keepEditing"),
     },
   );
 }
@@ -1269,24 +1274,4 @@ export function setKbFocus(el) {
       log.debug("game/game.setKbFocus", _);
     }
   }
-}
-
-export function kbNav(dir) {
-  gameState._ptrInput = false;
-  const ov = bindingsState.openOverlayEl;
-  if (!ov) return;
-  const btns = visibleButtons(ov);
-  if (!btns.length) return;
-  gameState.kbNavActive = true;
-  let i = btns.indexOf(gameState.kbFocusEl);
-  i = i < 0 ? (dir > 0 ? 0 : btns.length - 1) : (i + dir + btns.length) % btns.length;
-  setKbFocus(btns[i]);
-}
-
-export function modeCardsIn(ov) {
-  const scr = ov && ov.querySelector(".menu-screen.active");
-  if (!scr) return [];
-  return [...scr.querySelectorAll(".mode-card,.mm-card")].filter(
-    (b) => !b.disabled && b.offsetParent !== null,
-  );
 }

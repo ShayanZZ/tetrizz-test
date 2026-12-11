@@ -1,0 +1,103 @@
+/*
+ * The drop-down menu (ui/dropdown.ts): the buttons that open it and the list itself. The list
+ * is a fixed element on the page, so every colour comes from the theme variables and nothing
+ * depends on the screen it was opened from.
+ */
+
+/* The arrow: two half triangles. Pointing down while closed, up while the list is open. */
+.step .tgl.dd-trigger,
+.lang-select.dd-trigger {
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 12px) 50%,
+    calc(100% - 8px) 50%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+.step .tgl.dd-trigger[aria-expanded="true"],
+.lang-select.dd-trigger[aria-expanded="true"] {
+  background-image:
+    linear-gradient(135deg, transparent 50%, currentColor 50%),
+    linear-gradient(45deg, currentColor 50%, transparent 50%);
+}
+.step .tgl.dd-trigger {
+  padding: 0 20px 0 0.5em;
+  text-align: start;
+}
+.step .tgl.dd-trigger:not(.wide) {
+  width: var(--ddW);
+}
+
+.dd-menu {
+  position: fixed;
+  z-index: 150;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--cf1), var(--cf2));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--txt);
+  font:
+    600 min(2.2vh, 3.6vw, 15px)/1.15 "IBM Plex Mono",
+    monospace;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease,
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.dd-menu.up {
+  transform: translateY(6px) scale(0.96);
+}
+.dd-menu.open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.dd-menu.closing {
+  transition-duration: 0.12s;
+}
+.dd-menu.instant {
+  transition: none;
+}
+:root[data-theme="light"] .dd-menu {
+  box-shadow: 0 10px 26px rgba(25, 45, 90, 0.22);
+}
+
+.dd-opt {
+  display: block;
+  width: 100%;
+  min-height: min(4.8vh, 38px);
+  padding: 0.55em 0.8em;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0.05em;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dd-opt.act {
+  background: rgba(var(--acchi-rgb), 0.22);
+}
+.dd-opt[aria-selected="true"] {
+  border-inline-start-color: var(--acchi);
+  color: var(--acchi);
+}
+.dd-opt[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

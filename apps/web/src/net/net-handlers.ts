@@ -3,6 +3,7 @@ import { quitToMenu, showScreen } from "../game/game";
 import { $ } from "../ui/layout";
 import { versusLobbyState } from "../versus/lobby";
 import { dispatchTo, type HandlerTable } from "./dispatch";
+import { forcedLeaveText } from "./online-labels";
 import {
   applyHostXferLocal,
   buildRejoinPayload,
@@ -199,7 +200,7 @@ function buildTables(): { relay: HandlerTable; supabase: HandlerTable; server: H
     settings: onNetSettings,
     "host-resume": onNetHostResume,
     "game-active": (payload) => onNetGameActive(payload, false),
-    closed: () => forcedLeave("The host closed the room."),
+    closed: () => forcedLeave(forcedLeaveText("hostClosed")),
   };
   return {
     relay,

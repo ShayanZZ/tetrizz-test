@@ -1,0 +1,62 @@
+# promtool test rules deploy/prometheus/tests/cluster.test.yml
+rule_files:
+  - ../rules-cluster/tetrizz-cluster.yml
+evaluation_interval: 30s
+
+tests:
+  # Three servers up: nothing to say.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="tetrizz", instance="172.18.0.5:8787"}'
+        values: "1x20"
+      - series: 'up{job="tetrizz", instance="172.18.0.6:8787"}'
+        values: "1x20"
+      - series: 'up{job="tetrizz", instance="172.18.0.7:8787"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TetrizzFewerServers
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TetrizzNoServer
+        exp_alerts: []
+
+  # A stopped container leaves the name list: its series ends, and the other two are counted.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="tetrizz", instance="172.18.0.5:8787"}'
+        values: "1x4 stale"
+      - series: 'up{job="tetrizz", instance="172.18.0.6:8787"}'
+        values: "1x30"
+      - series: 'up{job="tetrizz", instance="172.18.0.7:8787"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TetrizzFewerServers
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TetrizzFewerServers
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Fewer room servers than the three that should run
+              description: Only 2 of 3 room servers have answered /metrics for 5 minutes. Look at "docker compose ps server" and its logs.
+      - eval_time: 12m
+        alertname: TetrizzNoServer
+        exp_alerts: []
+
+  # Every one gone: no series at all.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="tetrizz", instance="172.18.0.5:8787"}'
+        values: "1x4 stale"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TetrizzNoServer
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: No room server answers
+              description: Prometheus has reached no room server for 2 minutes. Players cannot create or join server rooms.

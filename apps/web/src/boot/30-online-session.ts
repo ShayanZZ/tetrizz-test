@@ -11,6 +11,7 @@ import { netSend } from "../net/transport";
 import { startIdentity } from "../net/identity";
 import { MQ, mqRemovePlayer } from "../net/relay";
 import { forcedLeave, onlineLobbyState, renderOnlineLists } from "../net/online-lobby";
+import { forcedLeaveText } from "../net/online-labels";
 import { handleHostDeparture, sendOnlineState } from "../net/online-sync";
 
 try {
@@ -76,7 +77,7 @@ setInterval(function () {
         MQ.downSince &&
         clock.wall() - MQ.downSince > 75000
       )
-        forcedLeave("Connection to the room was lost.");
+        forcedLeave(forcedLeaveText("lost"));
       if (
         MQ.joined &&
         !MQ.isHost &&

@@ -1,8 +1,10 @@
 // @ts-nocheck
 import { clamp, configState } from "../core/config";
+import { t, tPlain } from "../i18n";
 import { game } from "../game/state";
 import { $, savePractice } from "../ui/layout";
-import { askConfirm, cfIsOpen, showEditNote } from "../ui/settings";
+import { showEditNote } from "../ui/settings";
+import { askConfirm, cfIsOpen } from "../ui/confirm";
 import {
   capClose,
   capDrawSelect,
@@ -19,7 +21,6 @@ import {
   captureState,
 } from "../practice/capture";
 import {
-  PRACTICE_PRESETS,
   addBoardEntry,
   animMove,
   boardLibraryState,
@@ -32,17 +33,22 @@ import {
   deleteBoard,
   exportBoardsFile,
   importBoardsText,
-  isPresetBoard,
   migrateBoards,
-  presetGrid,
-  presetTypes,
   renameBoard,
   renderBoardList,
   saveCurrentPracticeBoard,
   selectedBoard,
   syncPracticeToBoard,
-  toast,
 } from "../practice/board-library";
+import {
+  PRACTICE_PRESETS,
+  PRESET_CATEGORY_STORED,
+  isPresetBoard,
+  presetGrid,
+  presetTypes,
+} from "../practice/presets";
+import { FACT_SEPARATOR } from "../practice/board-labels";
+import { toast } from "../ui/toast";
 import {
   snapBack,
   snapPlay,
@@ -126,21 +132,19 @@ window.addEventListener("resize", () => {
   if (cra)
     cra.addEventListener("click", () => {
       if (!configState.practice.boards || !configState.practice.boards.length) {
-        showEditNote("No saved boards to remove.", "list");
+        showEditNote(tPlain("library.noneToRemove"), "list");
         return;
       }
       askConfirm(
-        "Delete <b>ALL " +
-          configState.practice.boards.length +
-          " saved boards</b>?<br>This cannot be undone.",
-        "DELETE ALL",
+        t("library.deleteAllConfirm", { n: String(configState.practice.boards.length) }),
+        tPlain("library.deleteAll"),
         () => {
           configState.practice.boards = [];
           configState.practice.boardSel = -1;
           configState.practice.startExtras = null;
           savePractice();
           renderBoardList();
-          showEditNote("All boards removed ✓");
+          showEditNote(tPlain("library.allRemoved"));
         },
       );
     });
@@ -165,7 +169,7 @@ window.addEventListener("resize", () => {
         if (!f) return;
         const rd = new FileReader();
         rd.onload = () => importBoardsText(String(rd.result || ""));
-        rd.onerror = () => showEditNote("Could not read that file.", "list");
+        rd.onerror = () => showEditNote(tPlain("library.readFailed"), "list");
         rd.readAsText(f);
       });
 
@@ -197,8 +201,8 @@ window.addEventListener("resize", () => {
       boardLibraryState.bvDraft = { i: configState.practice.boards.length - 1, pv: _pv };
       const ent = selectedBoard();
       if (ent) {
-        ent.name = "NEW " + w + "×" + h;
-        ent.note = "Empty board — paint it, then add a queue and hold.";
+        ent.name = tPlain("library.newName", { size: w + "×" + h });
+        ent.note = tPlain("library.newNote");
       }
       savePractice();
       renderBoardList();
@@ -255,9 +259,9 @@ window.addEventListener("resize", () => {
         const sv = e.target.closest("#snSave");
         if (sv) {
           if (!sv.disabled && snapSave()) {
-            sv.textContent = "SAVED ✓";
+            sv.textContent = tPlain("snapshot.saved");
             sv.disabled = true;
-            toast("Saved to Board Library ✓");
+            toast(tPlain("snapshot.savedToast"));
           }
           return;
         }
@@ -297,7 +301,6 @@ window.addEventListener("resize", () => {
     if (!btn) return;
     const fresh = btn.cloneNode(true);
     btn.parentNode.replaceChild(fresh, btn);
-    fresh.textContent = "ADD PRESETS";
     const legacyGrid = (rows) => {
       const g = [];
       for (let i = 0; i < 20 - rows.length; i++) g.push(new Array(10).fill(0));
@@ -340,20 +343,21 @@ window.addEventListener("resize", () => {
       let added = 0,
         refreshed = 0;
       for (const p of PRACTICE_PRESETS) {
-        let e = have.get(p.n);
+        let e = have.get(p.name);
         if (e) {
-          have.delete(p.n);
+          have.delete(p.name);
           refreshed++;
         } else {
           const g = presetGrid(p);
-          e = { name: p.n, cols: 10, vis: 20, grid: g, thumb: boardThumb(g, 10, 20) };
+          e = { name: p.name, cols: 10, vis: 20, grid: g, thumb: boardThumb(g, 10, 20) };
           added++;
         }
         e.preset = true;
         e.fixedSize = true;
-        e.cat = p.cat;
+        e.cat = PRESET_CATEGORY_STORED[p.category];
         e.note = p.note;
-        if (p.q || p.rem) e.seq = { q: presetTypes(p.q), rem: presetTypes(p.rem), h: null };
+        if (p.queue || p.leftover)
+          e.seq = { q: presetTypes(p.queue), rem: presetTypes(p.leftover), h: null };
         else delete e.seq;
         pres.push(e);
       }
@@ -363,11 +367,12 @@ window.addEventListener("resize", () => {
         configState.practice.boardSel = configState.practice.boards.indexOf(sel);
       savePractice();
       renderBoardList();
+      const summary = [];
+      if (added) summary.push(tPlain("library.presetsAdded", { n: String(added) }));
+      if (refreshed) summary.push(tPlain("library.presetsRefreshed", { n: String(refreshed) }));
+      if (removed) summary.push(tPlain("library.presetsReplaced", { n: String(removed) }));
       showEditNote(
-        (added ? added + " presets added" : "") +
-          (refreshed ? (added ? " · " : "") + refreshed + " presets refreshed" : "") +
-          (removed ? " · " + removed + " old presets replaced" : "") +
-          " — presets are listed last, from easiest to hardest.",
+        tPlain("library.presetsDone", { summary: summary.join(FACT_SEPARATOR) }),
         "list",
       );
       const _bl = $("capBoardList");

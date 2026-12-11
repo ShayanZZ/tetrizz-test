@@ -1,0 +1,90 @@
+/*
+ * Word gaps in Arabic-script languages (Persian first).
+ *
+ * The page's text fonts have no Arabic letters, so 31-arabic-script-font.css draws them with
+ * Vazirmatn. A space is not in that file's ranges (an English page would otherwise take its
+ * spaces from it too), so a space between two Persian words is drawn by the font of the element:
+ *
+ *   IBM Plex Mono (the page's default)  0.600 em  too wide next to Vazirmatn's letters
+ *   Chakra Petch (titles, buttons)      0.253 em  within 0.02 em of Vazirmatn, left alone
+ *   Vazirmatn (the space it would draw) 0.269 em  the aim
+ *
+ * (advance widths read from the font files: 0.269 - 0.600 = -0.331 em.) `word-spacing` is the
+ * property made for this, with two traps. A length in em is turned into pixels where it is
+ * declared and inherited as that fixed number, which over-tightens every smaller text, so every
+ * element gets its own declaration (the `*` rule). A percentage is no way out: Chromium reads it
+ * against the font size, not the width of the space, so engines would differ.
+ *
+ * The amount comes from a custom property, `--arabic-space-fix`. An unregistered custom property is
+ * inherited as text, so its `em` is worked out on each element against that element's own font
+ * size. ui/arabic-space.ts sets it on the root for these languages only, from a measure of the
+ * space in the page's text font (-0.331em with IBM Plex Mono, 0 when the font's files are missing
+ * and a system font with a narrower space draws the text), and until then it is 0. Every rule that
+ * picks Chakra Petch sets the property to 0px (the list below is checked against the stylesheets by
+ * tests/unit/arabic-word-spacing.test.ts; an inline style that names the font is matched by its
+ * text), and the elements inside it inherit that. Latin words inside a Persian line sit in the same
+ * tighter gap; only the space after a Latin word changes, not the word. The `:lang()` list is the
+ * one in core/i18n.ts (ARABIC_SCRIPT_LANGUAGES).
+ */
+:root:is(:lang(fa), :lang(ar), :lang(ur), :lang(ps), :lang(ckb), :lang(ug), :lang(sd)) * {
+  word-spacing: var(--arabic-space-fix, 0px);
+}
+:root:is(:lang(fa), :lang(ar), :lang(ur), :lang(ps), :lang(ckb), :lang(ug), :lang(sd))
+  :is(
+    .ping-val,
+    .action .at,
+    .chip,
+    .score,
+    .mini .v,
+    .trio .v,
+    #banner,
+    #botBanner,
+    #goText span,
+    .m-title,
+    .mm-continue,
+    .mm-label,
+    .mm-bar,
+    .menu-btn,
+    .final-score,
+    .gs .v,
+    .vs-final .vfr .lb2,
+    .vs-final .vfr .st2 .st2v,
+    .bar-title,
+    .save-btn,
+    .mc-glyph,
+    .mc-name,
+    .srow .rk,
+    .srow .sv,
+    .grp-title,
+    .step b,
+    .val input,
+    .bindrow .bl,
+    .touch-edit-btn,
+    .tp-save,
+    .hp-save,
+    .tp-chip .tp-apply,
+    .tp-chip .hp-apply,
+    .tbtn,
+    .practice-btn,
+    .vs-round,
+    .mpc b,
+    .vsm-name,
+    .mp-tile,
+    .mp-type-btn,
+    .mpBanner,
+    .room-code,
+    .pr-code,
+    .replay-card-title,
+    .rp-btn,
+    .ipop-title,
+    .ipop-btn,
+    .drop-zone-inner,
+    .cbl-name,
+    .bvq-t,
+    .bvq-chip,
+    .cap-v,
+    .bv-btn,
+    [style*="Chakra Petch"]
+  ) {
+  --arabic-space-fix: 0px;
+}

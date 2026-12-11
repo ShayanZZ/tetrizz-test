@@ -8,7 +8,7 @@ Exit code 0 = all checks pass."""
 import sys, pathlib
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from lib import Game
+from lib import Game, pick_choice
 
 CLICK = "(sel)=>document.querySelector(sel).click()"
 TEXT = "(sel)=>document.querySelector(sel).textContent"
@@ -46,11 +46,14 @@ def main(target):
         g.ev(OPEN_OPTIONS)
         g.run(300)
         seen = [g.ev(TEXT, "[data-motion]")]
-        for _ in range(3):
-            g.ev(CLICK, "[data-motion]")
+        offered = None
+        for choice in ("on", "off", "auto"):
+            got = pick_choice(g.page, "[data-motion]", choice)
+            offered = offered or (got and got["offered"])
             seen.append(g.ev(TEXT, "[data-motion]"))
-        check("REDUCE MOTION cycles AUTO, ON, OFF, AUTO", seen == ["AUTO", "ON", "OFF", "AUTO"], seen)
-        g.ev(CLICK, "[data-motion]")
+        check("the REDUCE MOTION menu offers AUTO, ON, OFF", offered == [["auto", "AUTO"], ["on", "ON"], ["off", "OFF"]], offered)
+        check("REDUCE MOTION picks ON, OFF, AUTO", seen == ["AUTO", "ON", "OFF", "AUTO"], seen)
+        pick_choice(g.page, "[data-motion]", "on")
         check("ADAPTIVE QUALITY starts ON", g.ev(TEXT, "[data-adaptive]") == "ON")
         g.ev(CLICK, "[data-adaptive]")
         check("ADAPTIVE QUALITY toggles OFF", g.ev(TEXT, "[data-adaptive]") == "OFF")
@@ -62,7 +65,8 @@ def main(target):
         g.reload()
         g.ev(OPEN_OPTIONS)
         g.run(300)
-        check("a reload restores both", (g.ev(TEXT, "[data-motion]"), g.ev(TEXT, "[data-adaptive]")) == ("ON", "OFF"))
+        restored = (g.ev(TEXT, "[data-motion]"), g.ev(TEXT, "[data-adaptive]"))
+        check("a reload restores both", restored == ("ON", "OFF"), restored)
         check("no page errors in the options screen", not g.errors, g.errors[:2])
         g.close()
 
