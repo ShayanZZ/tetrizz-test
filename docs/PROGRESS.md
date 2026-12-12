@@ -79,9 +79,32 @@
 - **Phase 8g-3c-3 (cluster alerts; the janitor figures and the "maintenance stalled" rule made right for several processes; security patch releases of Node, Caddy, Prometheus, Alertmanager, Loki): done, delivered as `TetriZZ_phase8g3c3.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-3" below.
 - **Phase 8g-3c-4 (`compose.cluster.yaml` with three servers and Valkey, its monitoring files and alerts, tests that start, stop and kill real server processes, a `cluster` variant of `deploy-stack`): done, delivered as `TetriZZ_phase8g3c4.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-4" below.
 - **Phase 8g-3c-4a (the first CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`ShayanZZ/tetrizz-test`, `.../runs/48762963685`, 11 Dec 2026) failed in `check` at Prettier: Valkey had been built inside the checkout. Two harness checks that were stale for several phases were fixed as well. Detail: "Phase 8g-3c-4a".
+- **Phase 8g-3c-4b (the second CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4b.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`.../runs/48872203050`, 12 Dec 2026): `check`, `deploy-files` and all five `deploy-stack` variants passed (`cluster` as containers for the first time); `regression` failed in `check_update_flow.py` (6 of 15), because the check's own test server answered 304 to the update check. Detail: "Phase 8g-3c-4b".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4b - the second CI run of 8g-3c-4 (done)
+
+12 Dec 2026, from `TetriZZ_phase8g3c4a.zip`. The page and the server are unchanged.
+
+### What the run showed
+
+- `.../runs/48872203050`: `check` (85 files, 1280 tests), `deploy-files` and `deploy-stack` lite, postgres, monitoring, analytics and cluster passed. The cluster variant ran as containers for the first time: three servers and Valkey healthy, backup and restore, the monitoring checks.
+- `regression` failed at `check_update_flow.py`, 6 of 15: no new version was found in any of the three situations. The check came with Phase 9b, after the 8f run, so this was its first run in CI. The steps before it, and the ones of Phase 8g-3c-4a's list, passed.
+
+### Cause
+
+- Chromium's update check for `sw.js` sends `If-Modified-Since` with the date of the old file. Python's `SimpleHTTPRequestHandler`, which the check serves the two builds with, answers 304 when the file's modified time, cut to the second, is not later than that date. The two builds end about a second apart in this sandbox and in the same second on the runner, so the new `sw.js` counted as unchanged. The page is not at fault: a real deploy changes the file's validator.
+- Reproduced here by setting the second `sw.js` to the first one's second: the same nine failures as in CI, and 6 of 15. A request log of the test server (what the browser asked, what was answered) is what showed it.
+
+### What changed
+
+- `tests/harness/check_update_flow.py`: the test server drops `If-Modified-Since` and `If-None-Match` before it answers, so it always sends the file.
+
+### Verified here (Node 26.13.1, npm 11.20.0 as on the runner)
+
+- The check from a clean checkout and from a git clone as a user without root rights: 15 of 15 (both passed before the fix too, which is why the sandbox never showed it). With the second `sw.js` set to the first one's second: 6 of 15 before the fix, 15 of 15 after it.
 
 ## Phase 8g-3c-4a - the first CI run of 8g-3c-4 (done)
 

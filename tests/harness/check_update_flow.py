@@ -58,6 +58,12 @@ class Site:
                 return str(site.root / path.split("?")[0].lstrip("/"))
 
             def do_GET(self):
+                # The browser's update check asks "changed since <the old worker's date>?" and this class
+                # answers 304 unless the file's time, to the second, is later. Two builds that end in the
+                # same second (a fast machine) would look alike, and no update would ever be found. A real
+                # deploy changes the file's validator, so a full answer is what the browser gets there.
+                del self.headers["If-Modified-Since"]
+                del self.headers["If-None-Match"]
                 if self.path.split("?")[0] in site.missing:
                     self.send_error(404)
                     return
