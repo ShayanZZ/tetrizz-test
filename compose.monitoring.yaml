@@ -149,7 +149,7 @@ services:
   # behind it is not read-only, so treat this container as trusted). docs/DOCKER.md says how to leave it out.
   alloy:
     <<: *monitor
-    image: grafana/alloy:v1.21.2
+    image: grafana/alloy:v1.22.0
     depends_on:
       loki:
         condition: service_started
