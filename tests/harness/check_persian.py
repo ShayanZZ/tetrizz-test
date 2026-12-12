@@ -19,7 +19,10 @@ Opens the single-file build in Persian and in English at a desktop and a phone s
 - no menu screen scrolls sideways, and no page error is raised;
 - an English page never downloads the Arabic-script font.
 
-Usage: check_persian.py <TetriZZ.html | http://127.0.0.1:PORT/> [--only desktop|phone] [--shots DIR]
+Usage: check_persian.py <TetriZZ.html | http://127.0.0.1:PORT/> [--only desktop|phone|rest] [--shots DIR]
+--only desktop and --only phone run that size's checks (phone adds the touch buttons); --only rest runs the sections
+that are not tied to a size (English loads no Arabic font, the table, code-written texts, dialogs, the word gap).
+The three together are the whole check, which is what no --only runs; a CI job can run them side by side.
 The target is the single-file build or the address of the served multi-file build (the harness
 blocks Google Fonts, so the single-file page draws Latin text and spaces with a system font; the
 served multi-file build has the real self-hosted fonts). Exit 0 = pass.
@@ -525,7 +528,7 @@ if __name__ == "__main__":
         for tag, spec in VARIANTS.items():
             if only in (None, tag):
                 run(pw, tag, spec, shots)
-        if only is None:
+        if only in (None, "rest"):
             english_loads_no_arabic_font(pw)
             fa_table = marked_texts(pw)
             code_written_texts(pw, fa_table)

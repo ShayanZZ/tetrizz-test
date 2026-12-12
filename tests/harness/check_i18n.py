@@ -1,5 +1,7 @@
 """Checks the page's string table (Phase 10e).
-Usage: check_i18n.py <build.html | dist-directory>
+Usage: check_i18n.py <build.html | dist-directory> [--part table|runtime|settings_io|... ...]
+Without --part every part runs, in the order of PARTS at the end of the file; the parts do not depend on each
+other, so a CI job can run some of them (`--part` may be repeated).
 - Every element marked for the table (data-i18n, data-i18n-words, data-i18n-attr) is filled in, and
   in the `pseudo` language (every table string visibly changed) every one of them shows the changed
   text: nothing marked keeps a copy of English.
@@ -1222,7 +1224,7 @@ def dialog_text_values(target):
         g.close()
 
 
-def main(target):
+def table_values(target):
     with sync_playwright() as pw:
         g = Game(pw, target, virtual_clock=False, storage=dict(PROFILE, tetris_ipop="9999999999999"), seed=5)
         g.run(800)
@@ -1297,26 +1299,40 @@ def main(target):
             print("[INFO] %-13s %3d visible texts not from the table, e.g. %s" % (name, len(left), "; ".join(sorted(set(left))[:5])[:150]))
         print("[INFO] total %d (to be moved into the table in the next parts of Phase 10e)" % total)
         g.close()
-    runtime_values(target)
-    settings_io_values(target)
-    install_snapshot_touch_values(target)
-    board_library_values(target)
-    capture_values(target)
-    game_text_values(target)
-    versus_text_values(target)
-    replay_text_values(target)
-    lobby_text_values(target)
-    online_text_values(target)
-    number_text_values(target)
-    stepper_values(target)
-    dialog_text_values(target)
-    ok = all(results)
+
+
+PARTS = {
+    "table": table_values,
+    "runtime": runtime_values,
+    "settings_io": settings_io_values,
+    "install_snapshot_touch": install_snapshot_touch_values,
+    "board_library": board_library_values,
+    "capture": capture_values,
+    "game_text": game_text_values,
+    "versus_text": versus_text_values,
+    "replay_text": replay_text_values,
+    "lobby_text": lobby_text_values,
+    "online_text": online_text_values,
+    "number_text": number_text_values,
+    "stepper": stepper_values,
+    "dialog_text": dialog_text_values,
+}
+
+
+def main(target, chosen):
+    for name in chosen:
+        PARTS[name](target)
+    ok = bool(results) and all(results)
     print("i18n: " + ("PASS" if ok else "FAIL (%d)" % results.count(False)))
     sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    chosen = [args[i + 1] for i, a in enumerate(args) if a == "--part" and i + 1 < len(args)]
+    rest = [a for i, a in enumerate(args) if a != "--part" and not (i > 0 and args[i - 1] == "--part")]
+    if len(rest) != 1 or any(name not in PARTS for name in chosen) or args.count("--part") != len(chosen):
         print(__doc__)
+        print("Parts: " + ", ".join(PARTS))
         sys.exit(2)
-    main(sys.argv[1])
+    main(rest[0], chosen or list(PARTS))

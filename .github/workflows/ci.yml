@@ -61,28 +61,28 @@ jobs:
             apps/web/dist
             apps/web/dist-single/TetriZZ.html
 
-  regression:
+  # The browser harness, in groups that run side by side. Each job takes the builds that `check` made
+  # and runs its own share of the checks (about four minutes each on a developer machine); the
+  # string-table check, the longest one, is cut into three jobs by its parts. The last job,
+  # `regression`, is the one result of all of them: require that one in a branch rule.
+  # tests/harness/check_ci_coverage.py fails the run when a check, or a part of a split check, is
+  # no longer in any job here.
+  #
+  # The real-time browser checks wait for what the pages do on their own; a runner is slower than a
+  # laptop, so every job doubles the waits (`tests/harness/lib.py`).
+  #
+  # The multi-file build is made of ES modules, which browsers do not load from file://, so the
+  # harness serves the directory over HTTP on a loopback port.
+  regression-multi-file:
+    name: Regression - multi-file build
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
-      # The real-time browser checks wait for what the pages do on their own; a runner is slower
-      # than a laptop (`tests/harness/lib.py`).
       HARNESS_SLOWDOWN: "2"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: builds
-          path: builds
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: tests/harness/requirements.txt
-      - run: pip install -r tests/harness/requirements.txt
-      - run: python -m playwright install --with-deps chromium
-      # The multi-file build is made of ES modules, which browsers do not load from file://, so the
-      # harness serves the directory over HTTP on a loopback port.
+      - uses: ./.github/actions/harness
       - name: Behaviour and data checks, multi-file build
         run: |
           for part in fixtures solo vs; do python tests/harness/verify.py builds/dist --part $part; done
@@ -90,13 +90,38 @@ jobs:
         run: python tests/harness/check_network_config.py builds/dist
       - name: Offline-complete site - bundled libraries, self-hosted fonts, nothing leaves the origin, offline reload
         run: python tests/harness/check_offline_site.py builds/dist
-      - uses: actions/setup-node@v7
+
+  regression-single-file:
+    name: Regression - single-file build
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness
+      - name: Behaviour and data checks, single-file build
+        run: |
+          for part in fixtures solo vs; do python tests/harness/verify.py builds/dist-single/TetriZZ.html --part $part; done
+      - name: Keyboard, touch, practice and replay playback smoke test
+        run: python tests/harness/check_ui_smoke.py builds/dist-single/TetriZZ.html
+      - name: Handling presets, section reset and settings file (export and import)
+        run: python tests/harness/check_settings_io.py builds/dist-single/TetriZZ.html
+
+  regression-relay:
+    name: Regression - relay, backends and update flow
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      # The update check builds the site twice itself, so it needs Node and the npm packages.
+      - uses: ./.github/actions/harness
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Update flow - a new version downloads in the background and is applied only from the menu (two builds, real browser)
-        run: python tests/harness/check_update_flow.py
+          node: "true"
       - name: Relay handshake, old and new peers (fake broker, two pages)
         run: python tests/harness/check_relay_handshake.py builds/dist
       - name: Relay room from lobby to match (fake broker, two pages)
@@ -107,39 +132,148 @@ jobs:
         run: python tests/harness/check_relay_join_errors.py builds/dist
       - name: Backend order, Options pick and Supabase room channel (fake Supabase client, fake broker)
         run: python tests/harness/check_backend_pick.py builds/dist
-      - name: Keyboard, touch, practice and replay playback smoke test
-        run: python tests/harness/check_ui_smoke.py builds/dist-single/TetriZZ.html
-      - name: Handling presets, section reset and settings file (export and import)
-        run: python tests/harness/check_settings_io.py builds/dist-single/TetriZZ.html
-      - name: Confirm window, toast and the install offer after a finished game
-        run: python tests/harness/check_dialogs.py builds/dist-single/TetriZZ.html
+      - name: Update flow - a new version downloads in the background and is applied only from the menu (two builds, real browser)
+        run: python tests/harness/check_update_flow.py
+
+  regression-ui:
+    name: Regression - keyboard, accessibility and language picker
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      # The accessibility check injects axe-core from node_modules; the language picker check builds
+      # its own page with two throw-away languages.
+      - uses: ./.github/actions/harness
+        with:
+          node: "true"
       - name: Keyboard and gamepad reach every screen and window
         run: python tests/harness/check_keyboard_nav.py builds/dist-single/TetriZZ.html
-      # The accessibility check injects axe-core from node_modules (a dev dependency); the other
-      # checks in this job need no Node packages, so they are installed here and only for this step.
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --ignore-scripts
       - name: Accessibility - axe-core on every screen and window, names, announcements, focus return
         run: python tests/harness/check_a11y.py builds/dist-single/TetriZZ.html
-      - name: String table - marked text filled in, pseudo-language round trip, extra languages load
-        run: python tests/harness/check_i18n.py builds/dist-single/TetriZZ.html
       - name: Language picker - the Options row, a choice applies and is stored (builds its own page with two throw-away languages)
         run: python tests/harness/check_language_picker.py
+
+  regression-layout:
+    name: Regression - right-to-left and Persian layout
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness
       - name: Right-to-left layout - mirrored menus, an unmoved game, number controls keep their order (desktop and phone)
         run: python tests/harness/check_rtl_layout.py builds/dist-single/TetriZZ.html
-      - name: Persian - the table's texts are on screen, Persian letters are drawn with the bundled font, nothing scrolls sideways (desktop and phone)
-        run: python tests/harness/check_persian.py builds/dist-single/TetriZZ.html
-      - name: Behaviour and data checks, single-file build
+      - name: Persian at a desktop size - the table's texts are on screen, Persian letters are drawn with the bundled font, nothing scrolls sideways
+        run: python tests/harness/check_persian.py builds/dist-single/TetriZZ.html --only desktop
+      - name: Persian at a phone size - the same, and the touch buttons
+        run: python tests/harness/check_persian.py builds/dist-single/TetriZZ.html --only phone
+
+  regression-persian-table:
+    name: Regression - Persian table and dialogs
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness
+      - name: Persian table - complete, code-written texts, every screen and dialog, the word gap
+        run: python tests/harness/check_persian.py builds/dist-single/TetriZZ.html --only rest
+      - name: Confirm window, toast and the install offer after a finished game
+        run: python tests/harness/check_dialogs.py builds/dist-single/TetriZZ.html
+
+  regression-i18n:
+    name: Regression - string table (${{ matrix.shard }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parts of tests/harness/check_i18n.py do not depend on each other; each one needs to be
+        # in exactly one shard (the coverage job checks that).
+        include:
+          - shard: 1 of 3
+            parts: table game_text runtime settings_io number_text online_text
+          - shard: 2 of 3
+            parts: versus_text capture stepper install_snapshot_touch
+          - shard: 3 of 3
+            parts: replay_text lobby_text board_library dialog_text
+    env:
+      HARNESS_SLOWDOWN: "2"
+      PARTS: ${{ matrix.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness
+      - name: String table - marked text filled in, pseudo-language round trip, extra languages load, texts of every screen
         run: |
-          for part in fixtures solo vs; do python tests/harness/verify.py builds/dist-single/TetriZZ.html --part $part; done
-      # The screenshot goldens depend on the exact Chromium build and system fonts, so a
-      # different runner image can differ without the game having changed.
+          args=()
+          for part in $PARTS; do args+=(--part "$part"); done
+          python tests/harness/check_i18n.py builds/dist-single/TetriZZ.html "${args[@]}"
+
+  # Informational: the reference screenshots depend on the runner's fonts and the exact Chromium
+  # build, so a different runner image can differ without the game having changed. The step cannot
+  # fail the job, and `regression` does not wait for the result.
+  regression-screens:
+    name: Regression - screenshot comparison (informational)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HARNESS_SLOWDOWN: "2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness
       - name: Screenshot comparison (informational)
         continue-on-error: true
         run: python tests/harness/verify.py builds/dist-single/TetriZZ.html --part screens
+
+  # Does not need a build, so it runs while `check` does.
+  ci-coverage:
+    name: Regression coverage - no check or part is dropped
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.3
+      - run: python tests/harness/check_ci_coverage.py
+
+  # The one result of the whole browser harness, under the name the single job had. A job that was
+  # skipped (because `check` failed) counts as a failure here, as a branch rule would otherwise let
+  # it pass.
+  regression:
+    name: Regression (all groups)
+    if: ${{ always() }}
+    needs:
+      - check
+      - ci-coverage
+      - regression-multi-file
+      - regression-single-file
+      - regression-relay
+      - regression-ui
+      - regression-layout
+      - regression-persian-table
+      - regression-i18n
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every group passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   # The VPS stack. The first job checks the files with the vendors' own validators (the versions the
   # stack pins); the second builds the images and runs the stack for real, backs it up and restores it.

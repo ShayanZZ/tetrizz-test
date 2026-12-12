@@ -79,10 +79,81 @@
 - **Phase 8g-3c-3 (cluster alerts; the janitor figures and the "maintenance stalled" rule made right for several processes; security patch releases of Node, Caddy, Prometheus, Alertmanager, Loki): done, delivered as `TetriZZ_phase8g3c3.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-3" below.
 - **Phase 8g-3c-4 (`compose.cluster.yaml` with three servers and Valkey, its monitoring files and alerts, tests that start, stop and kill real server processes, a `cluster` variant of `deploy-stack`): done, delivered as `TetriZZ_phase8g3c4.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-4" below.
 - **Phase 8g-3c-4a (the first CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`ShayanZZ/tetrizz-test`, `.../runs/48762963685`, 11 Dec 2026) failed in `check` at Prettier: Valkey had been built inside the checkout. Two harness checks that were stale for several phases were fixed as well. Detail: "Phase 8g-3c-4a".
-- **Phase 8g-3c-4b (the second CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4b.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`.../runs/48872203050`, 12 Dec 2026): `check`, `deploy-files` and all five `deploy-stack` variants passed (`cluster` as containers for the first time); `regression` failed in `check_update_flow.py` (6 of 15), because the check's own test server answered 304 to the update check. Detail: "Phase 8g-3c-4b".
+- **Phase 8g-3c-4b (the second CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4b.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`.../runs/48872203050`, 12 Dec 2026): `check`, `deploy-files` and all five `deploy-stack` variants passed (`cluster` as containers for the first time); `regression` failed in `check_update_flow.py` (6 of 15), because the check's own test server answered 304 to the update check. Detail: "Phase 8g-3c-4b". **CI of 8g-3c-4b (12 Dec 2026): green** (`.../runs/48910212485`), but 32 minutes: `check` 3m 24s, then `regression` 28m 37s.
+- **Phase 8g-3c-4c (the browser harness in parallel jobs, from the 32-minute run): done, delivered as `TetriZZ_phase8g3c4c.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** `regression` is nine jobs that run side by side (the string table in three shards), one informational screenshot job and a last job named `regression` that is the single result; a shared setup action caches Chromium; `check_ci_coverage.py` fails the run when a check or a part of a split check is in no job. This replaces the Phase 9 decision to keep one job until there are contributors. Detail: "Phase 8g-3c-4c".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4c - the browser harness in parallel jobs (done)
+
+12 Dec 2026, from `TetriZZ_phase8g3c4b.zip`. The page and the server are unchanged.
+
+### What the owner reported
+
+- The CI run of 8g-3c-4b (`.../runs/48910212485`) was green and took 32 minutes: `check` 3m 24s, then `regression` 28m 37s (it waits for the builds of `check`); `deploy-files` (1m 48s) and the five `deploy-stack` jobs run beside `regression` and finish first. The last green run before Phases 9 and 10 (8f, 22 Nov) had a `regression` of 9 minutes.
+- The owner asked for the speed-up (the three measures listed after the run) and then to continue from this file. The Phase 9 decision "keep one job until there are contributors" is replaced by this part.
+
+### Where the time goes
+
+Seconds in this sandbox (one CPU, the default waits), per check. They are weights for balancing, not runner times: the checks add up to about 34 minutes here and `regression` took 28.6 minutes on the runner with `HARNESS_SLOWDOWN=2`.
+
+| Check                                                                                                                       |            Seconds |
+| --------------------------------------------------------------------------------------------------------------------------- | -----------------: |
+| `check_i18n.py`, all 14 parts (641 in all)                                                                                  |  5 to 100 per part |
+| `verify.py` on one build: fixtures 3, solo 126, vs 50                                                                       |                179 |
+| `verify.py --part screens` (informational)                                                                                  |                138 |
+| `check_persian.py`: desktop 34, phone 41, the rest 147                                                                      |                222 |
+| `check_keyboard_nav.py`, `check_a11y.py`, `check_rtl_layout.py`, `check_dialogs.py`                                         |    119, 82, 75, 68 |
+| `check_update_flow.py`, `check_backend_pick.py`                                                                             |             65, 51 |
+| the four relay checks                                                                                                       |      42, 9, 40, 34 |
+| `check_language_picker.py`, `check_ui_smoke.py`, `check_offline_site.py`, `check_settings_io.py`, `check_network_config.py` | 29, 25, 25, 21, 19 |
+
+The string table is 31 percent of the total (the earlier estimate of a third held).
+
+### The jobs
+
+Every job of `regression-*` needs `check`, downloads its `builds`, and runs with `HARNESS_SLOWDOWN=2`. Sandbox seconds of checks per job:
+
+| Job                                                                                                   |    Seconds |
+| ----------------------------------------------------------------------------------------------------- | ---------: |
+| `regression-multi-file`: `verify.py` on `builds/dist`, network config, offline site                   |        223 |
+| `regression-single-file`: `verify.py` on the single file, UI smoke, settings                          |        225 |
+| `regression-relay` (Node): four relay checks, backend pick, update flow                               |        241 |
+| `regression-ui` (Node): keyboard, accessibility, language picker                                      |        230 |
+| `regression-layout`: right-to-left, Persian desktop and phone                                         |        150 |
+| `regression-persian-table`: Persian `rest`, dialogs                                                   |        215 |
+| `regression-i18n` (three shards of `PARTS`: 211, 210, 220)                                            | 210 to 220 |
+| `regression-screens`: screenshot comparison, a step that cannot fail the job                          |        138 |
+| `ci-coverage`: needs no build, runs while `check` does                                                |      a few |
+| `regression`: fails unless every job above (and `check`) succeeded; a skipped job counts as a failure |       none |
+
+`regression-screens` is not in the needs of `regression`: it is informational, as the step was. `regression` keeps the name of the old job, so a branch rule can require it alone.
+
+### What changed
+
+- `.github/workflows/ci.yml`: the one `regression` job became the jobs above. `check`, `deploy-files` and `deploy-stack` are untouched. Every new job has a `timeout-minutes`.
+- `.github/actions/harness/action.yml` (new): download the builds, Python 3.12 with the pip cache, `pip install`, Chromium restored from `actions/cache@v6` (key: the runner and the hash of `tests/harness/requirements.txt`, which pins Playwright; on a hit only `playwright install-deps` runs, on a miss `install --with-deps`), and with `node: "true"` Node from `.nvmrc` and `npm ci`. Node is asked for only by the three checks that need it (`check_update_flow.py` builds the site, `check_language_picker.py` builds its own page, `check_a11y.py` reads `node_modules/axe-core`). `actions/cache` v6 (6.1.0) was looked up live.
+- `tests/harness/check_i18n.py`: `--part <name>` (repeatable); the setup block of the old `main` is the part `table`, and the 13 other `*_values` functions are parts; with no option every part runs in the old order. A part name that does not exist or a bare `--part` is a usage error.
+- `tests/harness/check_persian.py`: `--only rest` runs the sections that are not tied to a size; `--only desktop` and `--only phone` are as before. The three together are the 129 checks of a plain run (29, 33 and 67).
+- `tests/harness/check_ci_coverage.py` (new, PyYAML): fails when a script a job runs is missing, a part of `check_i18n.py` is in no shard or in two, `check_persian.py` is not run once each for desktop, phone and rest, `verify.py` is not run for fixtures, solo and vs on both builds plus screens once, one of the 15 whole checks (the list at the top of the script) runs not exactly once, or a job runs a Node check without `node: "true"`.
+- `README.md` (a Continuous integration section) and `CHANGELOG.md`.
+
+### Verified here
+
+- actionlint 1.7.12 (with shellcheck) finds nothing in `ci.yml` and `pages.yml`; the local action's input is checked by it.
+- `check_ci_coverage.py` passes on the workflow (26 checks) and fails, naming the cause, for nine deliberate breaks of a copy: a part dropped from a shard, a part in two shards, an unknown part, the Persian `rest` step turned into a second `phone`, `node` turned off in `regression-ui`, a mistyped script name, the screenshot part dropped, `solo` dropped from the single-file loop, and the shard step without `--part`.
+- Every part of `check_i18n.py` run alone: all pass (27, 32, 24, 32, 39, 61, 16, 15, 17, 19, 13, 20, 28 and 66 checks, 409 in all; the first six are the 215 checks the 10e-4e-2 notes mention). The shard step run from the workflow file with three parts: 65 of 65.
+- Each check of the other groups, with the arguments the workflow gives (on `apps/web/dist` and `dist-single` instead of `builds/`): all pass, except the screenshot comparison, which fails here as before (the sandbox's fonts, known gap).
+- Not run here: GitHub itself (the Playwright cache, the artifact download, the gate job's `join(needs.*.result)`), a whole group in one go, and `check` (unchanged).
+
+### Read in the next CI run
+
+- The wall time: `check` (3m 24s, unchanged) plus the slowest group. My estimate was 10 to 14 minutes in all; it is an estimate, not a measurement. The step times of the jobs now show where the rest of the time is.
+- The first run has no browser cache, so every job downloads Chromium and tries to save it (the losers log a warning that the cache is reserved); the second run restores it.
+- A run now starts 16 jobs at once after `check` (10 `regression-*`, `deploy-files`, five `deploy-stack`); a free account runs 20 at once, so two overlapping runs make some jobs wait.
+- `check` is still the first 3.4 minutes of every run and no step time of it is known. If its log shows the Valkey build as a large part, caching the built binary is the next saving. `HARNESS_SLOWDOWN` stays 2: lower it only after the jobs have been green for several runs.
+- Fifteen scripts in `tests/harness` that start with `check_` are in no job of `ci.yml`, before and after this part: `check_bot_lobby`, `check_bot_pps`, `check_bot_worker`, `check_cluster.mjs`, `check_dropdown`, `check_fixtures`, `check_hidden_tab`, `check_lan_text`, `check_motion_setting`, `check_online_lobby_text`, `check_perf_overlay`, `check_server_real`, `check_server_room`, `check_solo_lowfps` and `check_telemetry`. Earlier notes say some are run by hand; none was added or removed here.
 
 ## Phase 8g-3c-4b - the second CI run of 8g-3c-4 (done)
 

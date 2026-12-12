@@ -29,6 +29,20 @@ plays exactly as v1.2.0 and only adds a version label to the main menu.
 | `npm run format`                                                      | Prettier.                                                     |
 | `npm run verify -- <build.html> [--part solo\|vs\|screens\|fixtures]` | Compares a build with the v1.2.0 recordings.                  |
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. The `check` job
+formats, lints, type-checks, tests and builds; the browser harness then runs as parallel
+`regression-*` jobs, each on the builds that `check` made, and `regression` is the one result of all
+of them (the job to require in a branch rule). `tests/harness/check_ci_coverage.py` fails the run
+when a check, or one part of a split check, is in no job, so when you add a check put it in a job of
+`ci.yml` and in the list at the top of that script.
+
+Two checks can run in parts, which is how CI splits them:
+`python tests/harness/check_i18n.py <TetriZZ.html> --part table --part runtime` (the parts are the
+keys of `PARTS` at the end of the file) and
+`python tests/harness/check_persian.py <TetriZZ.html> --only desktop|phone|rest`.
+
 ## Deploying
 
 The repository holds no server address or key. Online play takes its settings from build
