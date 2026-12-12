@@ -80,10 +80,58 @@
 - **Phase 8g-3c-4 (`compose.cluster.yaml` with three servers and Valkey, its monitoring files and alerts, tests that start, stop and kill real server processes, a `cluster` variant of `deploy-stack`): done, delivered as `TetriZZ_phase8g3c4.zip` with `TetriZZ.html` (the page itself is unchanged); CI still to prove it.** Details in "Phase 8g-3c-4" below.
 - **Phase 8g-3c-4a (the first CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`ShayanZZ/tetrizz-test`, `.../runs/48762963685`, 11 Dec 2026) failed in `check` at Prettier: Valkey had been built inside the checkout. Two harness checks that were stale for several phases were fixed as well. Detail: "Phase 8g-3c-4a".
 - **Phase 8g-3c-4b (the second CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4b.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`.../runs/48872203050`, 12 Dec 2026): `check`, `deploy-files` and all five `deploy-stack` variants passed (`cluster` as containers for the first time); `regression` failed in `check_update_flow.py` (6 of 15), because the check's own test server answered 304 to the update check. Detail: "Phase 8g-3c-4b". **CI of 8g-3c-4b (12 Dec 2026): green** (`.../runs/48910212485`), but 32 minutes: `check` 3m 24s, then `regression` 28m 37s.
-- **Phase 8g-3c-4c (the browser harness in parallel jobs, from the 32-minute run): done, delivered as `TetriZZ_phase8g3c4c.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** `regression` is nine jobs that run side by side (the string table in three shards), one informational screenshot job and a last job named `regression` that is the single result; a shared setup action caches Chromium; `check_ci_coverage.py` fails the run when a check or a part of a split check is in no job. This replaces the Phase 9 decision to keep one job until there are contributors. Detail: "Phase 8g-3c-4c".
+- **Phase 8g-3c-4c (the browser harness in parallel jobs, from the 32-minute run): done, delivered as `TetriZZ_phase8g3c4c.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** `regression` is nine jobs that run side by side (the string table in three shards), one informational screenshot job and a last job named `regression` that is the single result; a shared setup action caches Chromium; `check_ci_coverage.py` fails the run when a check or a part of a split check is in no job. This replaces the Phase 9 decision to keep one job until there are contributors. Detail: "Phase 8g-3c-4c". **First run of it (12 Dec 2026, `.../runs/48979459854`): 9 minutes 18 seconds instead of 32; every browser job green; the cluster stack job red** (see 8g-3c-4d).
+- **Phase 8g-3c-4d (the cluster stack job of that run fixed, the CI hardened): done, delivered as `TetriZZ_phase8g3c4d.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The red job was a latent race in `scripts/lib.sh` (`detect_driver`: `docker compose config | grep -q` under `pipefail` said "sqlite" for a PostgreSQL stack, so `backup.sh` looked for a SQLite file), not the split; fixed, with four tests that fail on the old code. CI: actions pinned by commit plus Dependabot, concurrency, time limits, ShellCheck, Valkey cached, the jobs rebalanced from measured times, and `ci-result` (replaces the summary job `regression`) now waits for the stack jobs too. Detail: "Phase 8g-3c-4d".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4d - the cluster stack job fixed, the CI hardened (done)
+
+12 Dec 2026, from `TetriZZ_phase8g3c4c.zip` and the log archive of run `.../runs/48979459854`. The page and the server are unchanged. The owner also asked whether this is the way professional projects do it, and to do it that way where it is not.
+
+### What the first parallel run showed
+
+- Wall time 9m 18s (13:24:15 to 13:33:32), against 32 minutes. `check` 3m 16s; the browser jobs 2m 7s to 3m 49s, except `regression-relay` at 5m 52s, which decided the end of the run. All nine browser jobs were green and the screenshot job was informational as before.
+- `check` by step: Redis and Valkey 67s (the Valkey build), `npm test` 81s, containers 15s, `npm ci` 8s, format 7s, lint 4s, typecheck 4s.
+- Red: `deploy-stack (cluster)`. In its log the stack came up and every health check was `ok`, then `== backup, then restore it` printed `backing up SQLite`, `sqlite-backup: no database at /data/sqlite/tetrizz.db` and `ERROR: the snapshot failed`. A stack with PostgreSQL ran the SQLite branch of `backup.sh`.
+- The summary job `regression` was green (all nine of its needs succeeded) while the run was red, because the stack jobs were not among its needs.
+
+### Cause
+
+`scripts/lib.sh` `detect_driver` was `docker compose config --services 2>/dev/null | grep -qx postgres` in scripts that run under `set -o pipefail`. `grep -q` stops at the first match; `docker` writes the service names one at a time, sorted, and `postgres` is followed by `prometheus`, `server` and `valkey` in the cluster stack, so docker dies of SIGPIPE on a later write and the pipeline fails whenever grep has already gone. The failed pipeline took the `else` branch: "sqlite". It depends on timing, which is why the earlier runs of the same stack passed. `check_stack.sh` already had a comment about the same mistake with `curl | grep -q` (exit 23).
+
+How sure: the log shows the symptom and rules out a missing PostgreSQL service; the mechanism is reproduced here with a stand-in for docker that writes the names the way the real one does (the test fails on the old function with "sqlite", passes on the new one). It was not reproduced with real Docker. The standard error of that command was thrown away (`2>/dev/null`), so the log cannot say which of the two ways the pipeline failed.
+
+### What changed
+
+- `scripts/lib.sh`: the list is read into a variable first (`services=$(docker compose config --services)`) and searched afterwards; when `docker compose config` itself fails the script stops with `cannot read the compose configuration`, and docker's own message is no longer hidden. `restore.sh` uses the same function and gets the same fix.
+- `tests/server/deploy-scripts.test.ts`: four tests of `detect_driver` run as `backup.sh` runs it (`pipefail`, `errexit`): postgres in the middle of the list, no postgres, a service named `postgres-exporter` is not postgres, an unreadable configuration is an error. The first and the last fail on the old function.
+- `tests/harness/check_stack.sh`: the two `| head -n 1` (the first backup file, the compose network) rewritten without an early-exiting pipe (`find -print -quit`; the list taken whole and cut). ShellCheck is clean on all seven shell scripts.
+- `ci.yml` and the action: every action pinned to a full commit with the version in a comment (looked up live with `git ls-remote`: checkout 7.0.1, setup-node 7.2.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2, cache 6.1.0, upload-pages-artifact 5.0.0, deploy-pages 5.0.1); `concurrency` (a newer push to a pull request cancels the older run, runs on `main` finish); `timeout-minutes` on every job; a `lint-shell` job (ShellCheck, installed when the runner lacks it); Valkey built once and kept with `actions/cache` (one `VALKEY_VERSION` in the job's `env`, which `deploy-cluster.test.ts` now reads); `ci-result` replaces the summary job `regression` and needs every job but the screenshots, printing each job's result.
+- `.github/dependabot.yml` (new): weekly updates for the actions (also the local action), npm, pip (the harness), the Dockerfile and the compose files.
+- Rebalanced by the measured step times: the backend check moved from `regression-relay` to `regression-multi-file`, the update check (it needs Node) from `regression-relay` to `regression-single-file`. Expected, from the measured step times: the longest browser job about 3m 45s (the third string-table shard), the relay job about 3m 10s.
+- `README.md`, `CHANGELOG.md`.
+
+### Verified here
+
+- The four new tests (13 in the file), `deploy-cluster.test.ts` (5), `check_ci_coverage.py` (26 checks), `npm run format:check`, `typecheck`, `lint` (0 errors, 77 warnings), actionlint 1.7.12 with ShellCheck, ShellCheck 0.11.0 on all seven scripts. The summary job's script run against three cases (all success, one failure, a skipped job): 0, 1, 1.
+- Not run here: GitHub, Docker (the stack jobs), the Valkey cache path (the build and the copy to `$RUNNER_TEMP/valkey-server`; the first run is a miss and saves it, the second restores it), Dependabot.
+
+### Read in the next CI run
+
+- Expected wall time: `check` about 2m 30s on a cache hit (3m 16s minus about 45s; the first run builds and saves) plus the longest browser job about 3m 45s: roughly 6 to 7 minutes. An estimate.
+- `deploy-stack (cluster)` green. If `backup.sh` still reports SQLite, docker's own error is now in the log.
+- The job to require in a branch rule is `CI result` (a repository setting, not something the code can set). Until it is set, nothing stops a red run from being merged.
+- Dependabot opens its first pull requests within a week; the pinned versions are the latest ones now, so the first few may be few.
+
+### Not done, on purpose
+
+- Pinning the runner image (`ubuntu-24.04` instead of `ubuntu-latest`): predictable, but someone must raise it by hand before the image is retired, and `ubuntu-latest` is 24.04 today.
+- Running actionlint in CI: it would be one more tool downloaded in a job; used here once by hand.
+- Keeping the failure screenshots and traces of the browser checks as run artifacts: the harness does not write them to a fixed folder yet.
+- A retry of failed jobs: the one failure of this run was a bug; a retry would have hidden it.
+- Fifteen `check_*` scripts of `tests/harness` that are in no job (listed in 8g-3c-4c) are still not in CI.
 
 ## Phase 8g-3c-4c - the browser harness in parallel jobs (done)
 

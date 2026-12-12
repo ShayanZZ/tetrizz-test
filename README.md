@@ -31,17 +31,24 @@ plays exactly as v1.2.0 and only adds a version label to the main menu.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. The `check` job
-formats, lints, type-checks, tests and builds; the browser harness then runs as parallel
-`regression-*` jobs, each on the builds that `check` made, and `regression` is the one result of all
-of them (the job to require in a branch rule). `tests/harness/check_ci_coverage.py` fails the run
-when a check, or one part of a split check, is in no job, so when you add a check put it in a job of
-`ci.yml` and in the list at the top of that script.
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request (a newer push to a
+pull request cancels the older run; runs on `main` always finish). `check` formats, lints,
+type-checks, tests and builds; the browser harness then runs as parallel `regression-*` jobs, each
+on the builds that `check` made; `lint-shell` runs ShellCheck on every shell script; `deploy-files`
+and `deploy-stack` check the VPS stack and start it for real. `ci-result` is the one result of all
+of them (everything but the informational screenshot comparison): require that job in a branch rule
+(Settings, Branches). `tests/harness/check_ci_coverage.py` fails the run when a check, or one part
+of a split check, is in no job, so when you add a check put it in a job of `ci.yml` and in the list
+at the top of that script.
 
 Two checks can run in parts, which is how CI splits them:
 `python tests/harness/check_i18n.py <TetriZZ.html> --part table --part runtime` (the parts are the
 keys of `PARTS` at the end of the file) and
 `python tests/harness/check_persian.py <TetriZZ.html> --only desktop|phone|rest`.
+
+Every GitHub Action is pinned to a commit, with its version in a comment, so a moved tag cannot change
+what CI runs; Dependabot (`.github/dependabot.yml`) opens a pull request for each update, and CI tests
+it. It does not read the Node release in `.nvmrc` or `VALKEY_VERSION` in `ci.yml`: those are bumped by hand.
 
 ## Deploying
 

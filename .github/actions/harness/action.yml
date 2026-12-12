@@ -14,11 +14,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: builds
         path: builds
-    - uses: actions/setup-python@v7
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.12"
         cache: pip
@@ -28,7 +28,7 @@ runs:
     # The browser is keyed by the harness requirements, which pin the Playwright version. A restored
     # browser still needs the system libraries, which are not part of the cache.
     - id: browser
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/harness/requirements.txt') }}
@@ -39,7 +39,7 @@ runs:
       run: python -m playwright install-deps chromium
       shell: bash
     - if: inputs.node == 'true'
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: .nvmrc
         cache: npm

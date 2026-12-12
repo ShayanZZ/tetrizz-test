@@ -45,7 +45,7 @@ describe("the several-server stack", () => {
   });
 
   it("runs the Valkey release that CI tests against", () => {
-    const tested = /refs\/tags\/([\d.]+) /.exec(read(".github/workflows/ci.yml"))?.[1];
+    const tested = /VALKEY_VERSION: "([\d.]+)"/.exec(read(".github/workflows/ci.yml"))?.[1];
     const run = /image: valkey\/valkey:([\d.]+)-alpine/.exec(CLUSTER)?.[1];
     expect(run).toBeDefined();
     expect(run).toBe(tested);

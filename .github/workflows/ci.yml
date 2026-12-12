@@ -8,9 +8,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request makes the run before it pointless; a run on main is always finished,
+# so every commit on main has its result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # The database contract tests (tests/server/db-contract.test.ts) also run against a real
     # PostgreSQL; without TEST_POSTGRES_URL they run on SQLite only.
     services:
@@ -33,28 +40,45 @@ jobs:
       # The backplane tests start a real Valkey and a real Redis (tests/helpers/store.ts); a runner
       # without them fails instead of skipping them.
       TEST_REQUIRE_STORE: "1"
+      # The Valkey release the backplane tests run against. compose.cluster.yaml runs the same one;
+      # tests/server/deploy-cluster.test.ts compares the two.
+      VALKEY_VERSION: "9.2.2"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Redis from apt; Valkey (apt has no current one) built from the release tag. It is built
-      # outside the checkout: the format and lint steps below read every file under it.
-      - name: Install Redis and Valkey for the backplane tests
+      - name: Install Redis for the backplane tests
         run: |
           sudo apt-get update
           sudo apt-get install -y redis-server
-          curl -fsSL https://codeload.github.com/valkey-io/valkey/tar.gz/refs/tags/9.2.2 | tar xz -C "$RUNNER_TEMP"
-          make -C "$RUNNER_TEMP/valkey-9.2.2" -j"$(nproc)" BUILD_TLS=no MALLOC=libc
-          echo "TEST_VALKEY_BIN=$RUNNER_TEMP/valkey-9.2.2/src/valkey-server" >> "$GITHUB_ENV"
+      # Valkey (apt has no current one) is built from the release tag, once: the server is kept
+      # between runs. It is built outside the checkout: the format and lint steps below read every
+      # file under it.
+      - id: valkey
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/valkey-server
+          key: valkey-${{ env.VALKEY_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.valkey.outputs.cache-hit != 'true'
+        name: Build Valkey
+        run: |
+          curl -fsSL "https://codeload.github.com/valkey-io/valkey/tar.gz/refs/tags/$VALKEY_VERSION" | tar xz -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/valkey-$VALKEY_VERSION" -j"$(nproc)" BUILD_TLS=no MALLOC=libc
+          cp "$RUNNER_TEMP/valkey-$VALKEY_VERSION/src/valkey-server" "$RUNNER_TEMP/valkey-server"
+      - name: Use the Valkey server for the backplane tests
+        run: |
+          chmod +x "$RUNNER_TEMP/valkey-server"
+          "$RUNNER_TEMP/valkey-server" --version
+          echo "TEST_VALKEY_BIN=$RUNNER_TEMP/valkey-server" >> "$GITHUB_ENV"
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:all
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: builds
           path: |
@@ -81,7 +105,7 @@ jobs:
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
       - name: Behaviour and data checks, multi-file build
         run: |
@@ -90,17 +114,22 @@ jobs:
         run: python tests/harness/check_network_config.py builds/dist
       - name: Offline-complete site - bundled libraries, self-hosted fonts, nothing leaves the origin, offline reload
         run: python tests/harness/check_offline_site.py builds/dist
+      - name: Backend order, Options pick and Supabase room channel (fake Supabase client, fake broker)
+        run: python tests/harness/check_backend_pick.py builds/dist
 
   regression-single-file:
-    name: Regression - single-file build
+    name: Regression - single-file build and update flow
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The update check builds the site twice itself, so it needs Node and the npm packages.
       - uses: ./.github/actions/harness
+        with:
+          node: "true"
       - name: Behaviour and data checks, single-file build
         run: |
           for part in fixtures solo vs; do python tests/harness/verify.py builds/dist-single/TetriZZ.html --part $part; done
@@ -108,20 +137,19 @@ jobs:
         run: python tests/harness/check_ui_smoke.py builds/dist-single/TetriZZ.html
       - name: Handling presets, section reset and settings file (export and import)
         run: python tests/harness/check_settings_io.py builds/dist-single/TetriZZ.html
+      - name: Update flow - a new version downloads in the background and is applied only from the menu (two builds, real browser)
+        run: python tests/harness/check_update_flow.py
 
   regression-relay:
-    name: Regression - relay, backends and update flow
+    name: Regression - relay
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
-      # The update check builds the site twice itself, so it needs Node and the npm packages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
-        with:
-          node: "true"
       - name: Relay handshake, old and new peers (fake broker, two pages)
         run: python tests/harness/check_relay_handshake.py builds/dist
       - name: Relay room from lobby to match (fake broker, two pages)
@@ -130,10 +158,6 @@ jobs:
         run: python tests/harness/check_relay_leave.py builds/dist
       - name: Relay join refusals - unknown room, password, no broker, no library (fake broker)
         run: python tests/harness/check_relay_join_errors.py builds/dist
-      - name: Backend order, Options pick and Supabase room channel (fake Supabase client, fake broker)
-        run: python tests/harness/check_backend_pick.py builds/dist
-      - name: Update flow - a new version downloads in the background and is applied only from the menu (two builds, real browser)
-        run: python tests/harness/check_update_flow.py
 
   regression-ui:
     name: Regression - keyboard, accessibility and language picker
@@ -143,7 +167,7 @@ jobs:
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The accessibility check injects axe-core from node_modules; the language picker check builds
       # its own page with two throw-away languages.
       - uses: ./.github/actions/harness
@@ -164,7 +188,7 @@ jobs:
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
       - name: Right-to-left layout - mirrored menus, an unmoved game, number controls keep their order (desktop and phone)
         run: python tests/harness/check_rtl_layout.py builds/dist-single/TetriZZ.html
@@ -181,7 +205,7 @@ jobs:
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
       - name: Persian table - complete, code-written texts, every screen and dialog, the word gap
         run: python tests/harness/check_persian.py builds/dist-single/TetriZZ.html --only rest
@@ -209,7 +233,7 @@ jobs:
       HARNESS_SLOWDOWN: "2"
       PARTS: ${{ matrix.parts }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
       - name: String table - marked text filled in, pseudo-language round trip, extra languages load, texts of every screen
         run: |
@@ -228,11 +252,21 @@ jobs:
     env:
       HARNESS_SLOWDOWN: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/harness
       - name: Screenshot comparison (informational)
         continue-on-error: true
         run: python tests/harness/verify.py builds/dist-single/TetriZZ.html --part screens
+
+  # Does not need a build either. ShellCheck is on the runner image; installed when it is not.
+  lint-shell:
+    name: Shell scripts (ShellCheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
+      - run: git ls-files -z '*.sh' | xargs -0 shellcheck -x
 
   # Does not need a build, so it runs while `check` does.
   ci-coverage:
@@ -240,22 +274,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install pyyaml==6.0.3
       - run: python tests/harness/check_ci_coverage.py
 
-  # The one result of the whole browser harness, under the name the single job had. A job that was
-  # skipped (because `check` failed) counts as a failure here, as a branch rule would otherwise let
-  # it pass.
-  regression:
-    name: Regression (all groups)
+  # The one result of the whole workflow: green only when every job above and below succeeded, so a
+  # branch rule needs just this one name. A job that was skipped (because `check` failed) counts as a
+  # failure here, as a branch rule would otherwise let it pass. The screenshot comparison is not in
+  # the list: it is informational.
+  ci-result:
+    name: CI result
     if: ${{ always() }}
     needs:
       - check
       - ci-coverage
+      - lint-shell
       - regression-multi-file
       - regression-single-file
       - regression-relay
@@ -263,23 +299,29 @@ jobs:
       - regression-layout
       - regression-persian-table
       - regression-i18n
+      - deploy-files
+      - deploy-stack
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every group passed
+      - name: Every job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
-          done
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          for name, job in sorted(needs.items(), key=lambda item: (item[1]["result"] == "success", item[0])):
+              print("%-10s %s" % (job["result"], name))
+          sys.exit(0 if all(job["result"] == "success" for job in needs.values()) else 1)
+          PY
 
   # The VPS stack. The first job checks the files with the vendors' own validators (the versions the
   # stack pins); the second builds the images and runs the stack for real, backs it up and restores it.
   deploy-files:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CADDY_VERSION: "2.11.9"
       PROMETHEUS_VERSION: "3.13.7"
@@ -287,8 +329,8 @@ jobs:
       ALLOY_VERSION: "1.21.2"
       ALERTMANAGER_VERSION: "0.35.1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install pyyaml==6.0.3
@@ -305,7 +347,7 @@ jobs:
       - run: python tests/harness/check_deploy.py
       # The front door with the real parts: Caddy (fetched above), the built server and the built
       # page, which a browser opens through Caddy and makes a room on.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -319,11 +361,12 @@ jobs:
   deploy-stack:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         variant: [lite, postgres, monitoring, analytics, cluster]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Through bash: a checkout from a zip or Windows can lose the executable bit.
       - run: bash tests/harness/check_stack.sh ${{ matrix.variant }}

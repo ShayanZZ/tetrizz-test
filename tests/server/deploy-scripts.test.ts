@@ -53,6 +53,73 @@ case $sub in
 esac
 `;
 
+/**
+ * `docker compose config --services` as the real one prints it: the names sorted, one write per line.
+ * A reader that stops early (`grep -q`) then makes the writer die of SIGPIPE, which `pipefail` turns
+ * into a failed pipeline; the pause between lines makes sure the reader has gone before the next write.
+ */
+const FAKE_DOCKER_CONFIG = `#!/usr/bin/env bash
+if [ -n "\${FAKE_CONFIG_FAILS:-}" ]; then
+  echo "no configuration file provided: not found" >&2
+  exit 1
+fi
+for service in \${FAKE_SERVICES:-}; do
+  printf '%s\\n' "$service"
+  sleep 0.1
+done
+`;
+
+describe.skipIf(!runnable)("which database the stack uses (scripts/lib.sh)", () => {
+  let work: string;
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), "tetrizz-driver-"));
+    mkdirSync(join(work, "bin"));
+    writeFileSync(join(work, "bin", "docker"), FAKE_DOCKER_CONFIG);
+    chmodSync(join(work, "bin", "docker"), 0o755);
+  });
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  /** detect_driver run the way backup.sh and restore.sh run it: pipefail and errexit on. */
+  const detect = (extra: Record<string, string>) =>
+    spawnSync(
+      "bash",
+      [
+        "-c",
+        'set -Eeuo pipefail; source "$1"; detect_driver',
+        "detect",
+        join(REPO, "scripts", "lib.sh"),
+      ],
+      {
+        env: { ...process.env, PATH: `${join(work, "bin")}:${process.env.PATH ?? ""}`, ...extra },
+        encoding: "utf8",
+      },
+    );
+
+  it("finds postgres in the middle of the list, however the services are written out", () => {
+    const r = detect({ FAKE_SERVICES: "alertmanager caddy postgres prometheus server valkey" });
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("postgres");
+  });
+
+  it("says sqlite when the stack has no postgres service", () => {
+    const r = detect({ FAKE_SERVICES: "caddy init server" });
+    expect(r.stdout).toBe("sqlite");
+  });
+
+  it("does not mistake another service for postgres", () => {
+    const r = detect({ FAKE_SERVICES: "caddy postgres-exporter server" });
+    expect(r.stdout).toBe("sqlite");
+  });
+
+  it("stops with an error when the compose configuration cannot be read, instead of guessing sqlite", () => {
+    const r = detect({ FAKE_CONFIG_FAILS: "1" });
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toMatch(/compose configuration/);
+  });
+});
+
 describe.skipIf(!runnable)("backup and restore scripts", () => {
   let work: string;
   let db: string;

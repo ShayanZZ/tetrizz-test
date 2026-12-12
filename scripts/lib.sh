@@ -25,8 +25,15 @@ setting() {
 }
 
 # Which database the stack uses: postgres when compose.postgres.yaml is part of it, otherwise sqlite.
+# The list of services is read whole before it is searched. `docker compose config | grep -q` would
+# not do: grep stops at the first match, docker then dies of SIGPIPE when it writes the next name, and
+# under pipefail that failed pipeline said "sqlite" for a stack that had PostgreSQL (seen in CI). When
+# the configuration cannot be read the answer is an error, never a guess: a backup of the wrong
+# database is worse than no backup.
 detect_driver() {
-  if docker compose config --services 2>/dev/null | grep -qx postgres; then
+  local services
+  services=$(docker compose config --services) || die "cannot read the compose configuration (docker compose config failed)"
+  if grep -qx postgres <<<"$services"; then
     printf 'postgres'
   else
     printf 'sqlite'

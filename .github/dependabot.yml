@@ -1,0 +1,33 @@
+# Keeps the pinned versions current: a pull request for each update, which CI then tests.
+# Not covered (Dependabot does not read them): the Node release in .nvmrc, VALKEY_VERSION in ci.yml and
+# the Chromium that Playwright downloads (it follows the playwright pin in tests/harness/requirements.txt).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /tests/harness
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

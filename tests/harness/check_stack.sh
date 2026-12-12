@@ -100,7 +100,7 @@ bash scripts/healthcheck.sh
 
 step "backup, then restore it"
 bash scripts/backup.sh
-file=$(find backups/daily -type f -name 'tetrizz-*' | head -n 1)
+file=$(find backups/daily -type f -name 'tetrizz-*' -print -quit)
 [[ -s $file ]] || fail "no backup file"
 bash scripts/restore.sh --yes "$file"
 check_body '"database":"ok"' "the database is not ok after the restore" "$site/readyz"
@@ -151,7 +151,9 @@ if [[ $variant == monitoring || $variant == analytics || $variant == cluster ]];
   grep -qF '"value"' <<<"$q" || fail "tetrizz_db_up has no value: $q"
 
   step "the Watchdog alert travels Prometheus -> Alertmanager -> the heartbeat address"
-  net=$(docker network ls --filter label=com.docker.compose.project=tetrizz --format '{{.Name}}' | head -n 1)
+  # The first name of the list, taken after the command has finished: `| head -n 1` would end the pipe early (SIGPIPE under pipefail).
+  net=$(docker network ls --filter label=com.docker.compose.project=tetrizz --format '{{.Name}}')
+  net=${net%%$'\n'*}
   [[ -n $net ]] || fail "no compose network"
   # A sink that reads the whole request. (A busybox `nc -l` loop answered, closed and cut the body off
   # after the headers, so the check never saw the Watchdog even though Alertmanager logged success.)
