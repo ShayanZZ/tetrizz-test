@@ -47,8 +47,12 @@ keys of `PARTS` at the end of the file) and
 `python tests/harness/check_persian.py <TetriZZ.html> --only desktop|phone|rest`.
 
 Every GitHub Action is pinned to a commit, with its version in a comment, so a moved tag cannot change
-what CI runs; Dependabot (`.github/dependabot.yml`) opens a pull request for each update, and CI tests
-it. It does not read the Node release in `.nvmrc` or `VALKEY_VERSION` in `ci.yml`: those are bumped by hand.
+what CI runs. Dependabot (`.github/dependabot.yml`) opens the update pull requests, kept quiet on
+purpose: one open pull request per ecosystem, minor and patch updates together, a different weekday
+for each ecosystem, a week's wait after a release, and no major versions of npm packages, pip
+packages and container images (those are done by hand, when planned). Each pull request runs the whole
+CI, and a free account runs 20 jobs at once, so a burst of them queues. It does not read the Node release
+in `.nvmrc` or `VALKEY_VERSION` in `ci.yml`: those are bumped by hand.
 
 ## Deploying
 

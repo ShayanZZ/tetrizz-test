@@ -81,10 +81,30 @@
 - **Phase 8g-3c-4a (the first CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`ShayanZZ/tetrizz-test`, `.../runs/48762963685`, 11 Dec 2026) failed in `check` at Prettier: Valkey had been built inside the checkout. Two harness checks that were stale for several phases were fixed as well. Detail: "Phase 8g-3c-4a".
 - **Phase 8g-3c-4b (the second CI run of 8g-3c-4 read and fixed): done, delivered as `TetriZZ_phase8g3c4b.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The run (`.../runs/48872203050`, 12 Dec 2026): `check`, `deploy-files` and all five `deploy-stack` variants passed (`cluster` as containers for the first time); `regression` failed in `check_update_flow.py` (6 of 15), because the check's own test server answered 304 to the update check. Detail: "Phase 8g-3c-4b". **CI of 8g-3c-4b (12 Dec 2026): green** (`.../runs/48910212485`), but 32 minutes: `check` 3m 24s, then `regression` 28m 37s.
 - **Phase 8g-3c-4c (the browser harness in parallel jobs, from the 32-minute run): done, delivered as `TetriZZ_phase8g3c4c.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** `regression` is nine jobs that run side by side (the string table in three shards), one informational screenshot job and a last job named `regression` that is the single result; a shared setup action caches Chromium; `check_ci_coverage.py` fails the run when a check or a part of a split check is in no job. This replaces the Phase 9 decision to keep one job until there are contributors. Detail: "Phase 8g-3c-4c". **First run of it (12 Dec 2026, `.../runs/48979459854`): 9 minutes 18 seconds instead of 32; every browser job green; the cluster stack job red** (see 8g-3c-4d).
-- **Phase 8g-3c-4d (the cluster stack job of that run fixed, the CI hardened): done, delivered as `TetriZZ_phase8g3c4d.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The red job was a latent race in `scripts/lib.sh` (`detect_driver`: `docker compose config | grep -q` under `pipefail` said "sqlite" for a PostgreSQL stack, so `backup.sh` looked for a SQLite file), not the split; fixed, with four tests that fail on the old code. CI: actions pinned by commit plus Dependabot, concurrency, time limits, ShellCheck, Valkey cached, the jobs rebalanced from measured times, and `ci-result` (replaces the summary job `regression`) now waits for the stack jobs too. Detail: "Phase 8g-3c-4d".
+- **Phase 8g-3c-4d (the cluster stack job of that run fixed, the CI hardened): done, delivered as `TetriZZ_phase8g3c4d.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The red job was a latent race in `scripts/lib.sh` (`detect_driver`: `docker compose config | grep -q` under `pipefail` said "sqlite" for a PostgreSQL stack, so `backup.sh` looked for a SQLite file), not the split; fixed, with four tests that fail on the old code. CI: actions pinned by commit plus Dependabot, concurrency, time limits, ShellCheck, Valkey cached, the jobs rebalanced from measured times, and `ci-result` (replaces the summary job `regression`) now waits for the stack jobs too. Detail: "Phase 8g-3c-4d". **Its Dependabot file opened eight pull requests at once and the runs queued for 16 to 19 minutes, all eight red (cause not yet known): 8g-3c-4e.**
+- **Phase 8g-3c-4e (Dependabot made quiet): done, delivered as `TetriZZ_phase8g3c4e.zip` with `TetriZZ.html` (only `.github/dependabot.yml` and the notes changed).** Whether the eight red runs are the pull requests' own fault or main's is open: it needs the log of the CI run of main after 8g-3c-4d and of one pull request run. Detail: "Phase 8g-3c-4e".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4e - Dependabot made quiet (done)
+
+12 Dec 2026, from `TetriZZ_phase8g3c4d.zip` and a screenshot of the Actions list. Only `.github/dependabot.yml`, `README.md`, `CHANGELOG.md` and this file changed.
+
+### What happened
+
+- Dependabot opened eight pull requests within minutes of the push (#1 to #8): node-exporter, Prometheus, Playwright, Alloy, numpy, Grafana, the npm minor-and-patch group (17 updates) and TypeScript 6.0.3 to 7.0.2. GitHub checks at once when `dependabot.yml` is added or changed (its documentation says so); 8g-3c-4d had said "within a week", which was wrong.
+- Each pull request ran the whole CI: 19 jobs and about 44.5 runner minutes (measured from the log archive of run `.../runs/48979459854`; the layout before 8g-3c-4c used about 40, an estimate from the old job's 28m 37s plus `check` and the deploy jobs). A free account runs 20 jobs at once. Eight runs are about 356 runner minutes on 20 places, which is about 18 minutes, and the screenshot shows 16 to 19. By the same arithmetic the old layout would have queued about as long (about 16 minutes); the split costs about 10 percent more runner time, and the 9 minute result holds only while runs do not overlap.
+- All eight runs are red. The screenshot cannot say why. Some may be right (a TypeScript major, a Playwright bump that changes the Chromium the goldens were recorded with, an image bump the stack check rejects). A node-exporter bump cannot touch the browser checks, so if that run is red in `check` or `regression-*`, main is red too. Nothing was assumed; the log of the CI run of main after 8g-3c-4d (the check of the cluster stack fix) and of pull request #1 are needed.
+
+### What changed
+
+`.github/dependabot.yml`: `open-pull-requests-limit: 1` per ecosystem, minor and patch updates in one group per ecosystem, a weekday for each ecosystem (Monday actions, Tuesday npm, Wednesday pip, Thursday Docker, Friday compose), `cooldown.default-days: 7`, and the major versions of npm, pip, Docker and compose ignored (the actions' majors still come, alone). Security updates are not limited by any of it. The option names were checked against GitHub's Dependabot options reference; the file was read back with PyYAML and Prettier. Dependabot itself was not run.
+
+### To do by hand
+
+- Close the eight open pull requests (they were made under the old settings). The new settings open grouped ones on their weekdays.
+- Send the two logs named above.
 
 ## Phase 8g-3c-4d - the cluster stack job fixed, the CI hardened (done)
 
@@ -123,7 +143,7 @@ How sure: the log shows the symptom and rules out a missing PostgreSQL service; 
 - Expected wall time: `check` about 2m 30s on a cache hit (3m 16s minus about 45s; the first run builds and saves) plus the longest browser job about 3m 45s: roughly 6 to 7 minutes. An estimate.
 - `deploy-stack (cluster)` green. If `backup.sh` still reports SQLite, docker's own error is now in the log.
 - The job to require in a branch rule is `CI result` (a repository setting, not something the code can set). Until it is set, nothing stops a red run from being merged.
-- Dependabot opens its first pull requests within a week; the pinned versions are the latest ones now, so the first few may be few.
+- Dependabot: it did not wait a week; it opened eight pull requests within minutes (see 8g-3c-4e). The sentence that was here was wrong.
 
 ### Not done, on purpose
 

@@ -1,6 +1,15 @@
-# Keeps the pinned versions current: a pull request for each update, which CI then tests.
-# Not covered (Dependabot does not read them): the Node release in .nvmrc, VALKEY_VERSION in ci.yml and
-# the Chromium that Playwright downloads (it follows the playwright pin in tests/harness/requirements.txt).
+# Dependency updates, kept quiet on purpose. Each pull request runs the whole CI (about 45 runner
+# minutes on 19 jobs), and a free account runs 20 jobs at once, so a burst of pull requests queues
+# behind itself. Therefore:
+# - one pull request at a time per ecosystem, and one pull request for all minor and patch updates
+#   of an ecosystem (not one each);
+# - a different weekday for each ecosystem, so they do not arrive together;
+# - a new release is considered after seven days, not the day it appears;
+# - no major versions of npm packages, pip packages and container images: those are migrations (a new
+#   TypeScript, a new Grafana) that we do by hand when we choose. GitHub Actions majors do come, alone.
+# Security updates are not limited by any of this; GitHub opens them as soon as an advisory exists.
+# Dependabot does not read the Node release in .nvmrc or VALKEY_VERSION in ci.yml (bump by hand), and
+# the Chromium that Playwright downloads follows the playwright pin in tests/harness/requirements.txt.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,25 +18,70 @@ updates:
       - /.github/actions/*
     schedule:
       interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
     groups:
       actions:
-        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+      day: tuesday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: pip
     directory: /tests/harness
     schedule:
       interval: weekly
+      day: wednesday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+      day: thursday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+      day: friday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
