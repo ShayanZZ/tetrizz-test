@@ -12,10 +12,10 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@fastify/websocket": "^11.3.7",
+    "@fastify/websocket": "^11.3.8",
     "@prometheus-io/client": "^0.16.1",
     "@tetrizz/protocol": "*",
-    "bowser": "^2.15.0",
+    "bowser": "^2.15.1",
     "fastify": "^5.12.8",
     "ioredis": "^6.1.1",
     "pg": "^8.23.1"
