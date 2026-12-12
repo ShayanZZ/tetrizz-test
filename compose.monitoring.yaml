@@ -53,7 +53,7 @@ services:
 
   prometheus:
     <<: *monitor
-    image: prom/prometheus:v3.13.7
+    image: prom/prometheus:v3.16.0
     depends_on:
       init-monitoring:
         condition: service_completed_successfully
@@ -77,7 +77,7 @@ services:
 
   node-exporter:
     <<: *monitor
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     command:
       - --path.rootfs=/host
       - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|run|var/lib/docker)($$|/)
@@ -149,7 +149,7 @@ services:
   # behind it is not read-only, so treat this container as trusted). docs/DOCKER.md says how to leave it out.
   alloy:
     <<: *monitor
-    image: grafana/alloy:v1.21.2
+    image: grafana/alloy:v1.22.0
     depends_on:
       loki:
         condition: service_started
@@ -166,7 +166,7 @@ services:
 
   grafana:
     <<: *monitor
-    image: grafana/grafana:13.3.1
+    image: grafana/grafana:13.3.2
     depends_on:
       init-monitoring:
         condition: service_completed_successfully
