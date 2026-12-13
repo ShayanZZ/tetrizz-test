@@ -17,10 +17,10 @@ done
 
 case $variant in
   lite) files=compose.yaml ;;
-  postgres) files=compose.yaml:compose.postgres.yaml ;;
-  monitoring) files=compose.yaml:compose.monitoring.yaml ;;
-  analytics) files=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml:compose.analytics.yaml ;;
-  cluster) files=compose.yaml:compose.postgres.yaml:compose.cluster.yaml:compose.monitoring.yaml:compose.cluster.monitoring.yaml ;;
+  postgres) files=compose.yaml:deploy/compose/compose.postgres.yaml ;;
+  monitoring) files=compose.yaml:deploy/compose/compose.monitoring.yaml ;;
+  analytics) files=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.analytics.yaml ;;
+  cluster) files=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.cluster.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.cluster.monitoring.yaml ;;
   *)
     echo "unknown variant: $variant" >&2
     exit 1

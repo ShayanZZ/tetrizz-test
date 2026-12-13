@@ -1,9 +1,14 @@
 # Running TetriZZ on a VPS with Docker
 
-The files are at the top of the repository: `Dockerfile`, `compose.yaml` (page, TLS and the room server with
-SQLite), `compose.postgres.yaml` (adds PostgreSQL), `compose.monitoring.yaml` (adds Prometheus, Alertmanager, Grafana, Loki and
-friends) and the `deploy/` folder with their configuration. The step-by-step guides per host (GitHub Pages, Vercel,
-Cloudflare, VPS) come with the deployment guides; this file explains the stack itself.
+The two entry points are at the top of the repository: `Dockerfile` and `compose.yaml` (page, TLS and the room
+server with SQLite). The add-on files are in `deploy/compose/`: `compose.postgres.yaml` (adds PostgreSQL),
+`compose.monitoring.yaml` (adds Prometheus, Alertmanager, Grafana, Loki and friends), `compose.analytics.yaml`
+(business dashboards), `compose.cluster.yaml` and `compose.cluster.monitoring.yaml` (three servers), next to
+`env.example`. The rest of `deploy/` holds their configuration. A path written inside an add-on file
+(`./deploy/...`, `./data/...`) is relative to the folder of `compose.yaml`, not to the add-on file, because Compose
+resolves every file of a stack against the first one; run `docker compose` from the repository root. The step-by-step
+guides per host (GitHub Pages, Vercel, Cloudflare, VPS) come with the deployment guides; this file explains the stack
+itself.
 
 ## What runs
 
@@ -25,7 +30,7 @@ The ceilings add up to about 350 MB for the base stack, 740 MB with PostgreSQL a
 
 ```sh
 git clone <your fork> tetrizz && cd tetrizz
-cp deploy/env.example .env        # edit: SITE_ADDRESS, and the passwords for the files you use
+cp deploy/compose/env.example .env        # edit: SITE_ADDRESS, and the passwords for the files you use
 docker compose up -d --build
 ```
 
@@ -38,14 +43,14 @@ Choose the parts in `.env`, once, and plain `docker compose ...` and the scripts
 
 ```sh
 COMPOSE_FILE=compose.yaml                                               # SQLite
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml                         # PostgreSQL
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml # and monitoring
+COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml                         # PostgreSQL
+COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.monitoring.yaml # and monitoring
 ```
 
 ## Two places for settings
 
 - `.env` holds the stack's own settings: address, ports, memory ceilings, passwords, backup rotation.
-  `deploy/env.example` lists them all with comments.
+  `deploy/compose/env.example` lists them all with comments.
 - `server.env` (optional) holds any setting of the room server itself: `cp apps/server/.env.example server.env` and
   keep the lines you change (retention, limits, Telegram, Discord, `ALLOWED_ORIGINS`...). `docs/SERVER.md` explains
   each. The stack sets `HOST`, `PORT`, `TRUST_PROXY`, `DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL` and (with monitoring)
@@ -79,7 +84,7 @@ data folder is `data/postgres/<major>/docker`, so the old one stays beside the n
 
 ## Several servers
 
-`compose.cluster.yaml` runs three room servers instead of one. A Valkey container holds which server runs which
+`deploy/compose/compose.cluster.yaml` runs three room servers instead of one. A Valkey container holds which server runs which
 room and carries the messages between them, so players of one room may be connected to different servers. The
 rooms of a server that stops or crashes are taken over by the others.
 
@@ -87,7 +92,7 @@ It needs PostgreSQL (SQLite is one file for one server) and one password more in
 
 ```sh
 # .env
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml
+COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.cluster.yaml
 POSTGRES_PASSWORD=...        # openssl rand -hex 24
 VALKEY_PASSWORD=...          # openssl rand -hex 24
 ```
@@ -100,7 +105,7 @@ docker compose ps                 # server three times, all healthy
 With monitoring, list its two files after the cluster file, in this order:
 
 ```
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml:compose.monitoring.yaml:compose.cluster.monitoring.yaml
+COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.cluster.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.cluster.monitoring.yaml
 ```
 
 The second one is needed: it makes Prometheus ask each server by itself and adds the alerts `TetrizzFewerServers`
@@ -224,7 +229,7 @@ read by Grafana, so they are a fourth compose file:
 
 ```sh
 openssl rand -hex 24        # put the result in .env as ANALYTICS_DB_PASSWORD
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml:compose.analytics.yaml
+COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.analytics.yaml
 docker compose up -d
 ```
 
@@ -242,7 +247,7 @@ players' browsers, so every query reads them defensively: a payload that is not 
 skipped, and does not break the panel.
 
 If the server uses a schema other than `public` (`DB_SCHEMA`), set `ANALYTICS_DB_SCHEMA` for the job in
-`compose.analytics.yaml` to the same name.
+`deploy/compose/compose.analytics.yaml` to the same name.
 
 ## Alerts
 
@@ -287,7 +292,7 @@ Things to know:
 
 - Alloy reads the other containers' logs through the Docker socket (mounted read-only, but the Docker API behind it is
   not). That makes the `alloy` container trusted with the machine. To leave logs out, delete the `alloy` and `loki`
-  services from `compose.monitoring.yaml` and the Loki datasource and the two log panels (or accept the empty panels).
+  services from `deploy/compose/compose.monitoring.yaml` and the Loki datasource and the two log panels (or accept the empty panels).
 - The server labels its maintenance series `job` (`live`, `settle`); Prometheus keeps its own `job` label and renames
   the server's to `exported_job`. The rules and dashboards use that name.
 - Prometheus history is capped by time and size (`PROMETHEUS_RETENTION_TIME`, `PROMETHEUS_RETENTION_SIZE`), Loki by

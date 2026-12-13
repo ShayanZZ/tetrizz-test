@@ -24,7 +24,7 @@ setting() {
   printf '%s' "${value:-$default}"
 }
 
-# Which database the stack uses: postgres when compose.postgres.yaml is part of it, otherwise sqlite.
+# Which database the stack uses: postgres when deploy/compose/compose.postgres.yaml is part of it, otherwise sqlite.
 # The list of services is read whole before it is searched. `docker compose config | grep -q` would
 # not do: grep stops at the first match, docker then dies of SIGPIPE when it writes the next name, and
 # under pipefail that failed pipeline said "sqlite" for a stack that had PostgreSQL (seen in CI). When
@@ -49,7 +49,7 @@ abs_path() {
 }
 
 # wait_ready SERVICE [SECONDS]: until the service is healthy (or running, when it has no health check).
-# A service with several containers (compose.cluster.yaml) is ready when every one of them is.
+# A service with several containers (deploy/compose/compose.cluster.yaml) is ready when every one of them is.
 # Used instead of `docker compose up --wait`, which does not cope well with one-shot services.
 wait_ready() {
   local service=$1 limit=${2:-120} waited=0 lines

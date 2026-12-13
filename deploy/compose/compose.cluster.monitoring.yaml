@@ -1,0 +1,10 @@
+# Paths in this file (./deploy/..., ./data/...) are relative to the folder of compose.yaml, the project directory, not to this file.
+# Monitoring for deploy/compose/compose.cluster.yaml: Prometheus has to ask each of the room servers by itself.
+# Goes after deploy/compose/compose.monitoring.yaml (the order is shown at the top of deploy/compose/compose.cluster.yaml).
+
+services:
+  prometheus:
+    volumes:
+      # Takes the place of the one-server file at the same path. The rules it adds
+      # (rules-cluster/) are already there with the rest of the folder.
+      - ./deploy/prometheus/prometheus.cluster.yml:/etc/prometheus/prometheus.yml:ro

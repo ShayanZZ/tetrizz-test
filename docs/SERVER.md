@@ -271,7 +271,7 @@ origin gets 403, and `/metrics` is not routed), and `docs/DOCKER.md` runs it all
 ## `/api/v1` (only with a database)
 
 With `DB_DRIVER=sqlite` or `postgres` the server also answers these; without a database they are 404.
-The wire format is in `packages/protocol/src/telemetry.ts` (the page uses the same parser). What the page sends, and what it never sends, is written for operators in `PRIVACY.md`; keep that file and any privacy statement you publish in step with the server you run.
+The wire format is in `packages/protocol/src/telemetry.ts` (the page uses the same parser). What the page sends, and what it never sends, is written for operators in `docs/PRIVACY.md`; keep that file and any privacy statement you publish in step with the server you run.
 
 | Request                                                 | What it does                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

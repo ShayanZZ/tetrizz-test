@@ -40,7 +40,7 @@ jobs:
       # The backplane tests start a real Valkey and a real Redis (tests/helpers/store.ts); a runner
       # without them fails instead of skipping them.
       TEST_REQUIRE_STORE: "1"
-      # The Valkey release the backplane tests run against. compose.cluster.yaml runs the same one;
+      # The Valkey release the backplane tests run against. deploy/compose/compose.cluster.yaml runs the same one;
       # tests/server/deploy-cluster.test.ts compares the two.
       VALKEY_VERSION: "9.2.2"
     steps:

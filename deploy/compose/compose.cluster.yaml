@@ -1,9 +1,10 @@
+# Paths in this file (./deploy/..., ./data/...) are relative to the folder of compose.yaml, the project directory, not to this file.
 # Three room servers instead of one, sharing their rooms through Valkey: one of them can stop or
 # crash and the players carry on at the others. Several servers need one shared database, so this
 # file goes after the PostgreSQL one:
-#   COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml
+#   COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.cluster.yaml
 # With monitoring, add both of its files, in this order:
-#   COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.cluster.yaml:compose.monitoring.yaml:compose.cluster.monitoring.yaml
+#   COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.cluster.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.cluster.monitoring.yaml
 # VALKEY_PASSWORD must be set in .env, with letters and digits only (it goes into an address):
 #   openssl rand -hex 24
 # All of it runs on one machine: it shows that the servers work as one and survives the loss of a
@@ -53,13 +54,13 @@ services:
     mem_limit: ${VALKEY_MEMORY:-128m}
     logging: *logging
 
-  # Everything else about the server is as in compose.yaml and compose.postgres.yaml. Caddy needs
+  # Everything else about the server is as in compose.yaml and deploy/compose/compose.postgres.yaml. Caddy needs
   # no change: the name "server" now stands for all three, and it looks it up for each connection.
   server:
     deploy:
       replicas: 3
     depends_on:
-      # Named here too, so that leaving compose.postgres.yaml out is an error and not three servers
+      # Named here too, so that leaving deploy/compose/compose.postgres.yaml out is an error and not three servers
       # writing one SQLite file.
       postgres:
         condition: service_healthy

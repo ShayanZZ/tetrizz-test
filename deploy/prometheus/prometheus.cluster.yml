@@ -1,4 +1,4 @@
-# Prometheus for the TetriZZ stack with several room servers (compose.cluster.monitoring.yaml). It is
+# Prometheus for the TetriZZ stack with several room servers (deploy/compose/compose.cluster.monitoring.yaml). It is
 # prometheus.yml with the "tetrizz" job and one rule file changed. Everything is reached by name
 # on the private network. Reloaded by restarting the container: docker compose restart prometheus
 global:
@@ -16,7 +16,7 @@ alerting:
         - targets: ["alertmanager:9093"]
 
 scrape_configs:
-  # The room servers of compose.cluster.yaml, each asked by itself: the name "server" resolves to
+  # The room servers of deploy/compose/compose.cluster.yaml, each asked by itself: the name "server" resolves to
   # every container. (Maintenance series carry the server's own "job" label, which Prometheus
   # renames to exported_job.)
   - job_name: tetrizz

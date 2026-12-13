@@ -1,11 +1,11 @@
 # TetriZZ on a VPS, the light setup: Caddy (page, TLS, front door) + the room server with SQLite.
 # Everything that must survive is under ./data (bind mounts, nothing lives only inside a container).
 #
-#   cp deploy/env.example .env        # then edit it
+#   cp deploy/compose/env.example .env        # then edit it
 #   docker compose up -d --build
 #
 # Add PostgreSQL and/or the monitoring stack by listing more files in COMPOSE_FILE (.env):
-#   COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml
+#   COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.monitoring.yaml
 # docs/DOCKER.md explains each setting.
 
 name: tetrizz

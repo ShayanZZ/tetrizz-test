@@ -1,6 +1,6 @@
 /**
  * Three built servers as real processes, sharing one Valkey or Redis server (and one PostgreSQL
- * when `TEST_POSTGRES_URL` is set), as `compose.cluster.yaml` runs them: they start together,
+ * when `TEST_POSTGRES_URL` is set), as `deploy/compose/compose.cluster.yaml` runs them: they start together,
  * one is stopped with SIGTERM or killed with SIGKILL, and the players carry on at the others.
  * What the room model and the backplane do is covered in-process (cluster-redis.test.ts,
  * server-cluster.test.ts); this is about the program as it is run.

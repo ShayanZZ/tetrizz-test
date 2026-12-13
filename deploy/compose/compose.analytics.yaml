@@ -1,6 +1,7 @@
+# Paths in this file (./deploy/..., ./data/...) are relative to the folder of compose.yaml, the project directory, not to this file.
 # Business dashboards in Grafana, read straight from PostgreSQL: players, games, devices, performance,
 # errors and one page per player. Needs both of the others:
-#   COMPOSE_FILE=compose.yaml:compose.postgres.yaml:compose.monitoring.yaml:compose.analytics.yaml
+#   COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:deploy/compose/compose.monitoring.yaml:deploy/compose/compose.analytics.yaml
 # ANALYTICS_DB_PASSWORD must be set in .env, with letters and digits only (openssl rand -hex 24).
 # Grafana reads the database as a role that can only SELECT (deploy/postgres/init-analytics.sh makes it);
 # it cannot change or delete anything, and a query that runs longer than 30 seconds is stopped.

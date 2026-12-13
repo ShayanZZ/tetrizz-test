@@ -1,4 +1,4 @@
-# Prometheus for the TetriZZ stack (compose.monitoring.yaml). Everything is reached by container name
+# Prometheus for the TetriZZ stack (deploy/compose/compose.monitoring.yaml). Everything is reached by container name
 # on the private network. Reloaded by restarting the container: docker compose restart prometheus
 global:
   scrape_interval: 30s

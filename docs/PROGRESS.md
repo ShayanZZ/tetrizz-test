@@ -86,9 +86,40 @@
 - **Phase 8g-3c-4g (the two Dependabot security updates applied in the zip): done, delivered as `TetriZZ_phase8g3c4g.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The push of 8g-3c-4f was green in 9m9s (32 minutes before the split), one run per push; the security updates that were switched on opened two pull requests, `cross-spawn` and `minimatch`, both with a green CI. Detail: "Phase 8g-3c-4g".
 - **Phase 8g-3c-4f (the red CI of 8g-3c-4e read and fixed, the Pages deploy gated by CI, Dependabot cut down to the Actions): done, delivered as `TetriZZ_phase8g3c4f.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The log archive of run `.../runs/49003132048` (13 Dec 2026) shows one red job, `deploy-files`, after 20 seconds: a stale check. Detail: "Phase 8g-3c-4f".
 - **Phase 8g-4 (image publishing, the page-only `web` image, the Helm chart skeleton, lint and schema checks in CI): done, delivered as `TetriZZ_phase8g4.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The Dockerfile has three targets (`server`, `edge` = the old `web`, new `web` = the page alone, user 65532, port 8080, nothing to write); `.github/workflows/release.yml` publishes `server` and `web` for amd64 and arm64 with SBOM and provenance on a version tag; `deploy/helm/tetrizz` is the server Deployment, Service, ConfigMap, PodDisruptionBudget, ServiceAccount, `helm test`, a documented `values.yaml` and a `values.schema.json`; CI has the new jobs `Helm chart` and `Web image`. Detail: "Phase 8g-4" below.
+- **Phase 8g-4a (the root of the repository tidied: the five Compose add-on files and the Compose `env.example` to `deploy/compose/`, `PRIVACY.md` to `docs/`, the benchmark config to `tests/bench/`; owner's question): done, delivered as `TetriZZ_phase8g4a.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The root went from 25 visible entries to 18. **A `.env` written for an earlier zip has to change its `COMPOSE_FILE` list** (see the changelog). Detail: "Phase 8g-4a" below.
 - **Next: Phase 8g-5 (the `web` workload in the chart; Ingress and Gateway API routes with WebSocket timeouts; NetworkPolicy; TLS example; autoscaling).** Look the versions up first (ingress controllers still maintained, cert-manager, KEDA if used). Plan: `docs/PLAN.md` 13.1, and "Notes for 8g-5" in "Phase 8g-4".
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-4a - the root of the repository tidied (done)
+
+13 Dec 2026, from `TetriZZ_phase8g4.zip`. The page and the server are unchanged. The owner asked whether it is professional to keep the Docker and Compose files, and other files, in the root, and to organize them if not. No Docker and no cluster in this sandbox.
+
+### The answer, as decided
+
+- **Stays in the root because a tool looks there:** `Dockerfile`, `compose.yaml` and `.dockerignore` (`docker build .` and `docker compose up` find them without options; the image build needs the whole repository as its context, because the lock file, `apps/` and `packages/` are all in it), `package.json`, `package-lock.json`, `tsconfig.base.json`, `eslint.config.js`, `vitest.config.ts`, `vercel.json` (Vercel reads it from the root), the dot-files, `.env.example` (the page's build settings, not the Compose ones), `README.md`, `LICENSE`, `CHANGELOG.md`. A root `Dockerfile` and `compose.yaml` is what most projects do; it is not the fault that was fixed.
+- **The fault was the five add-on files next to them.** Six Compose files in the root made it hard to see which one is the entry point.
+- `legacy/` stays: eight harness scripts, `.gitattributes`, the ESLint config and the docs name it, and it is a clear name for the frozen v1.2.0 reference.
+
+### What changed
+
+- `compose.postgres.yaml`, `compose.monitoring.yaml`, `compose.analytics.yaml`, `compose.cluster.yaml`, `compose.cluster.monitoring.yaml` and `deploy/env.example` are in `deploy/compose/` (same file names: editors recognise `compose.*.yaml` as Compose files, and a plain `postgres.yaml` would lose that). A stack is now `COMPOSE_FILE=compose.yaml:deploy/compose/compose.postgres.yaml:...`.
+- Inside an add-on file nothing changed except a first-line note: its `./deploy/...` and `./data/...` paths are relative to the folder of `compose.yaml`, because Compose resolves every file of a stack against the first one. So `docker compose` has to be run from the repository root, as before.
+- `PRIVACY.md` is `docs/PRIVACY.md` (`docs/SERVER.md` and `docs/PLAN.md` say so); `vitest.bench.config.ts` is `tests/bench/vitest.bench.config.ts` (`npm run bench` passes it with `--config`).
+- Every live reference was rewritten with one rule (a bare add-on name becomes its path): `compose.yaml`, the add-on files' own comments, `deploy/prometheus/*.yml`, the rules file, `docs/DOCKER.md`, `docs/PLAN.md`, `scripts/lib.sh`, `.github/workflows/ci.yml`, `check_deploy.py`, `check_stack.sh`, `check_cluster.mjs` and three server tests. `docs/DOCKER.md` has a new intro that says where each file is. `CHANGELOG.md` and the older sections of this file keep the old names: they describe the zips of their day.
+- New: `deploy/README.md` (what each folder of `deploy/` is), and the Layout section of `README.md` lists `deploy/`, `scripts/` and what stays in the root and why.
+
+### Checked
+
+- `check_deploy.py` with Docker Compose v5.8.1 (the latest release, read from the releases page, not from memory): all checks that ran passed. A direct `docker compose -f compose.yaml -f deploy/compose/compose.monitoring.yaml config` resolves every mount to the repository root (`.../deploy/prometheus`, `.../data/grafana`, and so on), not to `deploy/compose/`.
+- `npx vitest run`: 1,069 passed, 36 skipped. Two files, `tests/server/cluster-redis.test.ts` and `tests/server/server-cluster.test.ts`, report "No test suite found" because they build their suites from the Valkey or Redis binaries on the machine and this sandbox has none; the untouched 8g-4 zip fails the same two files the same way, so it is not this change. CI runs them with Valkey.
+- Prettier clean (one test file needed a re-wrap after its longer path), ESLint 0 errors (77 warnings, 78 before), typecheck clean, `bash -n` on `check_stack.sh` and `scripts/lib.sh`, `npm run build:all`, `vitest list` finds the bench with its new config.
+- **Not run:** `docker compose up` (no Docker here). The `deploy-stack` jobs of CI start every variant (lite, postgres, monitoring, analytics, cluster) from the new paths; that run is the proof, and its first failure, if any, is most likely a path in a shell script this search missed.
+- **Anyone who already runs the stack must edit `COMPOSE_FILE` in `.env`.** Nothing else of a running stack changes: the data folders, the service names and the image tags are the same.
+
+### Notes for 8g-5
+
+- Unchanged from the notes in "Phase 8g-4". New Compose or chart files go in `deploy/compose/` and `deploy/helm/tetrizz/`; nothing new belongs in the root.
 
 ## Phase 8g-4 - images, the chart skeleton and its checks (done)
 

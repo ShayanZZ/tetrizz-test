@@ -59,12 +59,12 @@ def tool(label: str, binary: str | None, fn) -> None:
 
 COMBOS = {
     "lite": ["compose.yaml"],
-    "postgres": ["compose.yaml", "compose.postgres.yaml"],
-    "monitoring": ["compose.yaml", "compose.monitoring.yaml"],
-    "full": ["compose.yaml", "compose.postgres.yaml", "compose.monitoring.yaml"],
-    "analytics": ["compose.yaml", "compose.postgres.yaml", "compose.monitoring.yaml", "compose.analytics.yaml"],
-    "cluster": ["compose.yaml", "compose.postgres.yaml", "compose.cluster.yaml"],
-    "cluster-monitoring": ["compose.yaml", "compose.postgres.yaml", "compose.cluster.yaml", "compose.monitoring.yaml", "compose.cluster.monitoring.yaml"],
+    "postgres": ["compose.yaml", "deploy/compose/compose.postgres.yaml"],
+    "monitoring": ["compose.yaml", "deploy/compose/compose.monitoring.yaml"],
+    "full": ["compose.yaml", "deploy/compose/compose.postgres.yaml", "deploy/compose/compose.monitoring.yaml"],
+    "analytics": ["compose.yaml", "deploy/compose/compose.postgres.yaml", "deploy/compose/compose.monitoring.yaml", "deploy/compose/compose.analytics.yaml"],
+    "cluster": ["compose.yaml", "deploy/compose/compose.postgres.yaml", "deploy/compose/compose.cluster.yaml"],
+    "cluster-monitoring": ["compose.yaml", "deploy/compose/compose.postgres.yaml", "deploy/compose/compose.cluster.yaml", "deploy/compose/compose.monitoring.yaml", "deploy/compose/compose.cluster.monitoring.yaml"],
 }
 ENV = {"POSTGRES_PASSWORD": "abc123", "GRAFANA_ADMIN_PASSWORD": "pw", "ANALYTICS_DB_PASSWORD": "abc456", "VALKEY_PASSWORD": "abc789"}
 
@@ -306,7 +306,7 @@ tool("loki -verify-config", which("loki", "loki-linux-amd64"), loki)
 tool("alloy validate", which("alloy", "alloy-linux-amd64"), alloy)
 
 print("analytics (business dashboards)")
-overlay = yaml.safe_load((ROOT / "compose.analytics.yaml").read_text())["services"]["grafana"]
+overlay = yaml.safe_load((ROOT / "deploy/compose/compose.analytics.yaml").read_text())["services"]["grafana"]
 mounts = {m.split(":")[1]: m.split(":")[0] for m in overlay["volumes"]}
 prov = ROOT / "deploy/grafana/provisioning"
 for target, source in mounts.items():

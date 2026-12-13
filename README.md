@@ -75,11 +75,22 @@ apps/server/      the own server (Fastify + WebSocket around the room model in p
 packages/core/    pure game logic; imports nothing
 packages/bot/     bot AI; imports only core
 packages/protocol/ network message types, PROTOCOL_VERSION, the Transport interface and an in-memory transport
+deploy/           everything that runs or ships the app (see deploy/README.md): compose/ (the Docker Compose
+                  add-on files and env.example), helm/ (the Kubernetes chart), the Caddy, Prometheus, Grafana,
+                  Loki, Alloy, Alertmanager, PostgreSQL and Cloudflare files
+scripts/          backup, restore and health-check scripts of the VPS stack
 legacy/           the untouched v1.2.0 files, used as the reference
-tests/            unit tests, regression harness, recordings, fixtures
-docs/             PLAN.md (the refactor plan), PROGRESS.md (status log), DEPLOYMENT.md,
-                  TRANSLATING.md (adding a language)
+tests/            unit tests, regression harness, recordings, fixtures, benchmarks
+docs/             PLAN.md (the refactor plan), PROGRESS.md (status log), DEPLOYMENT.md, DOCKER.md, SERVER.md,
+                  PRIVACY.md (for operators), TRANSLATING.md (adding a language)
 ```
+
+The root holds only what a tool looks for there: `package.json`, `package-lock.json`,
+`tsconfig.base.json`, `eslint.config.js`, `vitest.config.ts`, the dot-files (`.editorconfig`,
+`.prettierrc.json`, `.nvmrc`, `.gitignore`, `.dockerignore`, `.env.example`, `.github/`), `vercel.json`
+(Vercel reads it from the root), `Dockerfile` and `compose.yaml` (`docker build .` and `docker compose up`
+find them without options, and the image build needs the whole repository as its context), and
+`README.md`, `LICENSE` and `CHANGELOG.md`. Everything else is in a folder.
 
 The root `package.json` is the single source of the app version.
 

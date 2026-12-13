@@ -1,4 +1,4 @@
-// A player's view of compose.cluster.yaml, through the front door. check_stack.sh runs it in the
+// A player's view of deploy/compose/compose.cluster.yaml, through the front door. check_stack.sh runs it in the
 // server's image (for the "ws" package) and stops the server that holds the room while it waits.
 //
 //   node check_cluster.mjs http://127.0.0.1:18080 [servers to lose]

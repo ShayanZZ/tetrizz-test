@@ -1,7 +1,8 @@
+# Paths in this file (./deploy/..., ./data/...) are relative to the folder of compose.yaml, the project directory, not to this file.
 # Adds Prometheus, Alertmanager (delivers the alerts), Grafana, Loki (logs), Grafana Alloy (ships the
 # containers' logs to Loki) and a node exporter (the machine's CPU, memory and disk). Turns /metrics on
 # in the room server.
-#   COMPOSE_FILE=compose.yaml:compose.monitoring.yaml
+#   COMPOSE_FILE=compose.yaml:deploy/compose/compose.monitoring.yaml
 # This is the heavy part of the stack (roughly 0.6 to 1.2 GB of memory): see docs/DOCKER.md for what to trim.
 # Nothing here is reachable from the internet: only Grafana and Alertmanager publish a port, and only on 127.0.0.1.
 # GRAFANA_ADMIN_PASSWORD must be set in .env.

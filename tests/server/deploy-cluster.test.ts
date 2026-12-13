@@ -1,5 +1,5 @@
 /**
- * The files of the several-server stack (compose.cluster.yaml and its monitoring) have to agree
+ * The files of the several-server stack (deploy/compose/compose.cluster.yaml and its monitoring) have to agree
  * with each other and with the server. check_deploy.py has Compose and promtool read them, and
  * check_stack.sh runs them; this holds what neither of those would notice.
  */
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../apps/server/src/config";
 
 const read = (path: string): string => readFileSync(join(__dirname, "..", "..", path), "utf8");
-const CLUSTER = read("compose.cluster.yaml");
+const CLUSTER = read("deploy/compose/compose.cluster.yaml");
 const ONE = read("deploy/prometheus/prometheus.yml");
 const MANY = read("deploy/prometheus/prometheus.cluster.yml");
 
@@ -29,7 +29,7 @@ const rest = (file: string): string[] =>
 
 describe("the several-server stack", () => {
   it("gives the server settings it accepts, with the shared database and store", () => {
-    const postgres = read("compose.postgres.yaml");
+    const postgres = read("deploy/compose/compose.postgres.yaml");
     const fill = (value: string) => value.replace(/\$\{\w+\}/g, "abc123");
     const { config, problems } = loadConfig({
       DB_DRIVER: setting(postgres, "DB_DRIVER"),
@@ -66,7 +66,9 @@ describe("the several-server stack", () => {
   });
 
   it("mounts the file it says it mounts", () => {
-    const mounts = [...read("compose.cluster.monitoring.yaml").matchAll(/- \.\/(\S+?):\/\S+/g)];
+    const mounts = [
+      ...read("deploy/compose/compose.cluster.monitoring.yaml").matchAll(/- \.\/(\S+?):\/\S+/g),
+    ];
     expect(mounts.length).toBe(1);
     for (const [, path] of mounts)
       expect(existsSync(join(__dirname, "..", "..", path!))).toBe(true);
