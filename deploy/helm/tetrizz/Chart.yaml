@@ -1,0 +1,11 @@
+apiVersion: v2
+name: tetrizz
+description: The TetriZZ room server, run as several pods behind one address.
+type: application
+version: 0.1.0
+appVersion: "1.2.0"
+kubeVersion: ">=1.34.0-0"
+keywords:
+  - tetris
+  - websocket
+  - game-server

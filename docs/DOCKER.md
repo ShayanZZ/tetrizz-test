@@ -158,6 +158,41 @@ Loki has no check of its own (its image has no shell, wget or curl to ask with);
 `MonitoringComponentDown` fires when it stops answering. `docker compose ps` shows the result. `GET /healthz` says the process runs; `GET /readyz` also checks the database.
 Both are public (through Caddy) and reveal nothing else. `/metrics` is never routed by Caddy.
 
+## The images
+
+One `Dockerfile` makes three images (`docker build --target <name> .`):
+
+| Target   | What it is                                                                                                       | Who runs it                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `server` | The room server: Node, no build tools, user `node` (1000), port 8787.                                            | Compose and Kubernetes                             |
+| `edge`   | The VPS front door: Caddy with the page, TLS from Let's Encrypt and the proxy to the server (80 and 443).        | `compose.yaml` (service `caddy`)                   |
+| `web`    | The page alone: Caddy as user 65532 on plain HTTP port 8080, no admin API, no automatic HTTPS, nothing to write. | Kubernetes, or any host that terminates TLS itself |
+
+`web` is made to run with `--read-only`, `--cap-drop ALL` and `no-new-privileges`, and as any user id (a platform that
+picks one at random still gets the page, because the files are readable by everyone and nothing is written).
+`/_health` is its probe address (the Ingress sends `/healthz` to the room server, so it has its own), `/config.json` is
+read from `/etc/tetrizz/config.json` (mount a file over it to point the page at another server or to add Supabase or
+MQTT brokers), and `/metrics` is refused. Its security headers and cache rules are those of `deploy/Caddyfile`; a test
+(`tests/server/deploy-kubernetes.test.ts`) fails when the two files drift apart. `tests/harness/check_web_image.sh`
+builds it and checks all of this in a real container; CI runs it as the job `Web image`.
+
+### Published images
+
+Pushing a version tag publishes `server` and `web` for `linux/amd64` and `linux/arm64`:
+
+```sh
+# package.json says 1.2.0, the commit is on main and its CI is green:
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+`.github/workflows/release.yml` refuses a tag that is not `v` plus the version in `package.json`, and a commit without a
+green `CI result`. The images go to `ghcr.io/<owner>/tetrizz-server` and `ghcr.io/<owner>/tetrizz-web` with the tags
+`1.2.0`, `1.2`, `1` and `latest` (a pre-release such as `v1.3.0-rc.1` gets its own tag only), each with an SBOM and
+build provenance as attestations. The job summary shows each image's digest; put it in the chart's `image.digest` to pin
+a release. "Run workflow" in the Actions tab builds both images for both architectures without pushing. The first time,
+set the packages to public (Package settings) if the images are to be pulled without a secret. The arm64 build runs
+under QEMU on the amd64 runner, so a release takes a while; native arm runners would be faster and are a later choice.
+
 ## Monitoring
 
 The Overview dashboard shows today's players, sessions, play time, games by mode and errors, and the database

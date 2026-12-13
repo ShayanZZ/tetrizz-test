@@ -1,0 +1,14 @@
+{{- if and .Values.podDisruptionBudget.enabled (gt (int .Values.replicaCount) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "tetrizz.server.fullname" . }}
+  labels:
+    {{- include "tetrizz.server.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ toYaml .Values.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "tetrizz.server.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -239,7 +239,7 @@ Goal: a production deployment, not a demo. The server runs as several pods behin
 | 8g-3c-2 | Jobs that run on one process at a time (a lease in the store): the janitor and the evaluation of the owner's alerts |
 | 8g-3c-3 | Cluster alerts (Prometheus rules for the new metrics) (**done 10 Dec 2026**, see PROGRESS, "Phase 8g-3c-3") |
 | 8g-3c-4 | `compose.cluster.yaml`, tests that start and kill real server processes (**done 11 Dec 2026**, see PROGRESS, "Phase 8g-3c-4") |
-| 8g-4 | Image publishing; the `web` image non-root and read-only; chart skeleton (server Deployment, Service, ConfigMap, Secret references, probes, security context, resources, PodDisruptionBudget, spread, values and schema); lint and schema checks in CI |
+| 8g-4 | Image publishing; the `web` image non-root and read-only; chart skeleton (server Deployment, Service, ConfigMap, Secret references, probes, security context, resources, PodDisruptionBudget, spread, values and schema); lint and schema checks in CI **Done 13 Dec 2026** (see PROGRESS, "Phase 8g-4"): the old `web` target became `edge` (the VPS front door); the new `web` target is the page alone, non-root on port 8080; `release.yml`; the chart has no `web` workload yet (8g-5) |
 | 8g-5 | `web` workload; Ingress and Gateway API routes with WebSocket timeouts; NetworkPolicy; TLS example; autoscaling |
 | 8g-6 | Data services: PostgreSQL (Secret or CloudNativePG), the backplane (external or in-chart), SQLite for the lite mode; backups and the tested restore procedure |
 | 8g-7 | Monitoring: ServiceMonitor, PrometheusRule, dashboards, pod alerts, notifier settings |

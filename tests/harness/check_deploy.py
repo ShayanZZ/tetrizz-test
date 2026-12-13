@@ -176,6 +176,10 @@ def caddy(binary: str) -> None:
         ok(f"Caddyfile valid for SITE_ADDRESS={site}") if r.returncode == 0 else bad(f"Caddyfile ({site}): {r.stderr.strip()[-200:]}")
     r = run([binary, "fmt", "--diff", "deploy/Caddyfile"])
     ok("Caddyfile is formatted") if r.returncode == 0 else bad("Caddyfile is not formatted (caddy fmt --overwrite deploy/Caddyfile)")
+    r = run([binary, "validate", "--config", "deploy/web/Caddyfile", "--adapter", "caddyfile"])
+    ok("web Caddyfile (the page alone) is valid") if r.returncode == 0 else bad(f"web Caddyfile: {r.stderr.strip()[-200:]}")
+    r = run([binary, "fmt", "--diff", "deploy/web/Caddyfile"])
+    ok("web Caddyfile is formatted") if r.returncode == 0 else bad("web Caddyfile is not formatted (caddy fmt --overwrite deploy/web/Caddyfile)")
 
 
 tool("caddy validate", which("caddy"), caddy)
@@ -404,6 +408,36 @@ uses_by_file = {f.relative_to(ROOT).as_posix(): [u for u in used_actions(yaml.sa
 floating = [f"{name}: {u}" for name, uses in uses_by_file.items() for u in uses if not re.search(r"@[0-9a-f]{40}$", u)]
 total = sum(len(uses) for uses in uses_by_file.values())
 ok(f"{total} actions in {len(pinned_files)} workflow and action files, each pinned to a full commit") if not floating else bad(f"not pinned to a commit: {floating}")
+# The release workflow publishes the images only for a version tag whose commit passed CI, and the
+# images it names are the Dockerfile's targets and the repository the chart pulls from.
+release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+release_on = release.get("on") or release.get(True) or {}
+if set(release_on) == {"push", "workflow_dispatch"} and set(release_on["push"]) == {"tags"}:
+    ok("release.yml starts on a version tag (or by hand), never on a branch or a pull request")
+else:
+    bad(f"release.yml triggers are {sorted(release_on)}; expected a tag push and workflow_dispatch only")
+images_job = release["jobs"]["images"]
+build = next(step for step in images_job["steps"] if step.get("uses", "").startswith("docker/build-push-action"))
+login = next(step for step in images_job["steps"] if step.get("uses", "").startswith("docker/login-action"))
+dockerfile_targets = set(re.findall(r"^FROM .* AS (\w+)$", (ROOT / "Dockerfile").read_text(), re.M))
+published = set(images_job["strategy"]["matrix"]["image"])
+problems = []
+if images_job.get("needs") != "verify":
+    problems.append("the images do not wait for `verify` (tag equals version, CI green)")
+if not published <= dockerfile_targets or published != {"server", "web"}:
+    problems.append(f"publishes {sorted(published)}; the Dockerfile has {sorted(dockerfile_targets)}; expected server and web")
+if build["with"].get("sbom") is not True or build["with"].get("provenance") != "mode=max":
+    problems.append("the build lacks sbom: true or provenance: mode=max")
+if build["with"].get("platforms") != "linux/amd64,linux/arm64":
+    problems.append("the build is not for amd64 and arm64")
+if "PUBLISH" not in str(build["with"].get("push")) or "PUBLISH" not in str(login.get("if")):
+    problems.append("pushing and logging in are not tied to the real (tag) run")
+if images_job["permissions"] != {"contents": "read", "packages": "write"} or release["permissions"] != {"contents": "read"}:
+    problems.append("permissions are more than contents: read at the top and packages: write for the images")
+chart_repo = yaml.safe_load((ROOT / "deploy/helm/tetrizz/values.yaml").read_text())["image"]["repository"]
+if not chart_repo.endswith("/tetrizz-server"):
+    problems.append(f"the chart pulls {chart_repo}, but the release publishes tetrizz-server")
+ok("release.yml: server and web, amd64 and arm64, SBOM and provenance, after the tag and CI checks, least permissions") if not problems else [bad(f"release.yml: {p}") for p in problems]
 setup_node = next(step for step in pages["jobs"]["build"]["steps"] if step.get("uses", "").startswith("actions/setup-node"))
 if setup_node["with"].get("node-version-file") == ".nvmrc":
     ok("pages.yml uses the Node version of .nvmrc")

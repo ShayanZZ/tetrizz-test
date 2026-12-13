@@ -1,0 +1,200 @@
+# -- Number of room-server pods. More than one needs `backplane.type: redis` (the pods share their
+# rooms through it); the schema and the template both refuse the other combination.
+replicaCount: 2
+
+# -- Replaces the chart name in resource names.
+nameOverride: ""
+# -- Replaces the whole resource name prefix.
+fullnameOverride: ""
+
+image:
+  # -- Image of the room server. Fork this to your own registry path.
+  repository: ghcr.io/shayanzz/tetrizz-server
+  # -- Tag; empty means the `appVersion` of this chart.
+  tag: ""
+  # -- Digest (`sha256:...`). Wins over the tag; pin production by digest.
+  digest: ""
+  # -- Pull policy.
+  pullPolicy: IfNotPresent
+
+# -- Secrets for pulling the image from a private registry.
+imagePullSecrets: []
+
+serviceAccount:
+  # -- Create a ServiceAccount. It never mounts a token: the server does not call the Kubernetes API.
+  create: true
+  # -- Name; empty means the name of the server resources.
+  name: ""
+  # -- Annotations (for example a cloud workload identity).
+  annotations: {}
+
+server:
+  # -- Port the server listens on inside the pod.
+  port: 8787
+  # -- `TRUST_PROXY`: how many reverse proxies stand in front of the server (the Ingress controller
+  # is one), so that limits count the visitor and not the proxy. Never `true`.
+  trustProxy: "1"
+  # -- `ALLOWED_ORIGINS`: pages that may open a socket, other than the one served from the same host
+  # (for example `https://play.example.org`).
+  allowedOrigins: []
+  # -- Heap ceiling of the Node process in megabytes (`--max-old-space-size`); keep it about 25 %
+  # below the memory limit.
+  heapMb: 192
+  # -- Seconds the pod keeps serving after it is told to stop, so that the Service stops sending it
+  # new connections before the server starts to stop. Must stay below `terminationGracePeriodSeconds`.
+  preStopSeconds: 5
+  # -- Any other setting of `apps/server/.env.example` by its name (`MAX_ROOMS: 400`). The settings
+  # that have their own value in this chart (database, backplane, metrics, notifications, proxy,
+  # origins, host and port) are refused here, and so is a name the server does not know.
+  config: {}
+  # -- Extra environment entries of the container, as Kubernetes writes them.
+  extraEnv: []
+
+database:
+  # -- `postgres` keeps what the server remembers about play (the analytics); `off` keeps nothing.
+  # SQLite is one process's file and has no place with several pods.
+  driver: postgres
+  # -- Name of the Secret that holds the PostgreSQL address. Required with `postgres`.
+  existingSecret: ""
+  # -- Key in that Secret.
+  secretKey: DATABASE_URL
+  # -- `DB_SCHEMA`: PostgreSQL schema to use; empty is the default of the database user.
+  schema: ""
+  # -- `DB_POOL_MAX`: connections one pod may hold. Several pods multiply it; keep the sum below the
+  # database's own limit.
+  poolMax: 5
+
+backplane:
+  # -- `redis` for a Valkey or Redis server shared by the pods; `memory` is one process only.
+  type: redis
+  # -- Name of the Secret that holds the Valkey or Redis address (`redis://:password@host:6379`).
+  # Required with `redis`.
+  existingSecret: ""
+  # -- Key in that Secret.
+  secretKey: REDIS_URL
+  # -- `REDIS_KEY_PREFIX`: in front of every key and channel; all pods of one installation share it.
+  keyPrefix: tetrizz
+
+metrics:
+  # -- `METRICS=on`: the server answers `/metrics` on its own port. Never route it from the Ingress.
+  enabled: false
+  # -- Secret with a bearer token for `/metrics`; empty means only requests that did not come
+  # through a proxy are answered (Prometheus scraping the pod directly).
+  existingSecret: ""
+  # -- Key in that Secret.
+  secretKey: METRICS_TOKEN
+
+notifier:
+  # -- Secret with any of the keys `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `DISCORD_WEBHOOK_URL`
+  # (each optional); empty means no messages to the owner.
+  existingSecret: ""
+
+service:
+  # -- Service type. The Ingress or Gateway is the way in from outside; keep `ClusterIP`.
+  type: ClusterIP
+  # -- Service port.
+  port: 8787
+  # -- Service annotations.
+  annotations: {}
+
+# -- Requests and limits of the server container. Node runs on one core, so a limit of 1 CPU
+# throttles only a pod that is already at its ceiling; the memory limit stays above `server.heapMb`.
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi
+
+# -- Pod-level security. The server image runs as the `node` user, which is user 1000.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container-level security (the restricted Pod Security profile).
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+probes:
+  startup:
+    # -- Seconds between start-up checks (`/healthz`).
+    periodSeconds: 2
+    # -- Failed checks before the container is restarted: 2 s times this is the time to start.
+    failureThreshold: 30
+    # -- Seconds a check may take.
+    timeoutSeconds: 3
+  liveness:
+    # -- Seconds between liveness checks (`/healthz`, which answers while the process runs).
+    periodSeconds: 10
+    # -- Failed checks before a restart.
+    failureThreshold: 3
+    # -- Seconds a check may take.
+    timeoutSeconds: 3
+  readiness:
+    # -- Seconds between readiness checks (`/readyz`, which also looks at the backplane and the database).
+    periodSeconds: 5
+    # -- Failed checks before the pod leaves the Service.
+    failureThreshold: 2
+    # -- Seconds a check may take.
+    timeoutSeconds: 3
+
+# -- Seconds Kubernetes waits for a pod to stop before it kills it. Must exceed
+# `server.preStopSeconds` plus `SHUTDOWN_GRACE_SECONDS` (5 unless set) plus 5.
+terminationGracePeriodSeconds: 30
+
+rollingUpdate:
+  # -- Pods above `replicaCount` during an update.
+  maxSurge: 1
+  # -- Pods that may be missing during an update; 0 keeps full capacity.
+  maxUnavailable: 0
+
+# -- Seconds a new pod must be ready before the next one is replaced.
+minReadySeconds: 5
+# -- Seconds before an update that makes no progress is reported as failed.
+progressDeadlineSeconds: 300
+# -- Old ReplicaSets kept for a rollback.
+revisionHistoryLimit: 3
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget (only with more than one pod).
+  enabled: true
+  # -- Pods a drain or an upgrade of the nodes may take away at once.
+  maxUnavailable: 1
+
+topologySpread:
+  # -- Spread the pods over the topology keys below.
+  enabled: true
+  # -- Largest difference in pod count between two places.
+  maxSkew: 1
+  # -- `ScheduleAnyway` keeps a small cluster working; `DoNotSchedule` keeps the pods apart at the
+  # cost of pending pods when there are too few nodes or zones.
+  whenUnsatisfiable: ScheduleAnyway
+  # -- Where to spread: over zones and over nodes.
+  topologyKeys:
+    - topology.kubernetes.io/zone
+    - kubernetes.io/hostname
+
+# -- `soft` prefers different nodes, `hard` requires them, `none` leaves it to the spread above.
+# Ignored when `affinity` is set.
+antiAffinity: soft
+
+# -- Your own affinity; replaces the one made by `antiAffinity`.
+affinity: {}
+# -- Node selector.
+nodeSelector: {}
+# -- Tolerations.
+tolerations: []
+# -- Priority class of the pods.
+priorityClassName: ""
+# -- Extra annotations of the pods.
+podAnnotations: {}
+# -- Extra labels of the pods.
+podLabels: {}

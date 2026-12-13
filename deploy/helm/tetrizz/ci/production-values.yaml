@@ -1,0 +1,66 @@
+# Everything switched on and changed from the defaults.
+replicaCount: 3
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  pullPolicy: Always
+imagePullSecrets:
+  - name: ghcr-pull
+server:
+  allowedOrigins:
+    - https://play.example.org
+  trustProxy: "2"
+  heapMb: 384
+  preStopSeconds: 8
+  config:
+    MAX_ROOMS: 100000
+    MAX_CONNECTIONS: 5000
+    LOG_LEVEL: warn
+    SHUTDOWN_GRACE_SECONDS: 10
+    NOTIFY_DIGEST_HOUR_UTC: "off"
+    HANDOVER_ON_STOP: true
+    DB_MAX_MB: 1000000
+  extraEnv:
+    - name: TZ
+      value: UTC
+database:
+  existingSecret: tetrizz-postgres
+  secretKey: uri
+  schema: tetrizz
+  poolMax: 10
+backplane:
+  existingSecret: tetrizz-valkey
+  keyPrefix: tetrizz-prod
+metrics:
+  enabled: true
+  existingSecret: tetrizz-metrics
+notifier:
+  existingSecret: tetrizz-notify
+resources:
+  requests:
+    cpu: 250m
+    memory: 384Mi
+  limits:
+    cpu: "2"
+    memory: 512Mi
+terminationGracePeriodSeconds: 40
+topologySpread:
+  whenUnsatisfiable: DoNotSchedule
+antiAffinity: hard
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: games
+    effect: NoSchedule
+priorityClassName: system-cluster-critical
+podAnnotations:
+  example.org/owner: games
+podLabels:
+  team: games
+serviceAccount:
+  annotations:
+    example.org/identity: tetrizz
+service:
+  annotations:
+    example.org/zone: a

@@ -1,0 +1,5 @@
+# Rooms only: no database, so no analytics and no /api/v1.
+database:
+  driver: "off"
+backplane:
+  existingSecret: tetrizz-valkey

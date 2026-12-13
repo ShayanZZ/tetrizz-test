@@ -1,0 +1,5 @@
+# Two pods, Valkey and PostgreSQL, all by reference: the smallest installation the chart accepts.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres

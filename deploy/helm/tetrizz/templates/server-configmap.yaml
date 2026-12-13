@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tetrizz.server.fullname" . }}
+  labels:
+    {{- include "tetrizz.server.labels" . | nindent 4 }}
+data:
+  HOST: "0.0.0.0"
+  PORT: {{ include "tetrizz.settingValue" .Values.server.port | quote }}
+  TRUST_PROXY: {{ include "tetrizz.settingValue" .Values.server.trustProxy | quote }}
+  DB_DRIVER: {{ .Values.database.driver | quote }}
+  {{- if eq .Values.database.driver "postgres" }}
+  {{- with .Values.database.schema }}
+  DB_SCHEMA: {{ . | quote }}
+  {{- end }}
+  DB_POOL_MAX: {{ include "tetrizz.settingValue" .Values.database.poolMax | quote }}
+  {{- end }}
+  BACKPLANE: {{ .Values.backplane.type | quote }}
+  {{- if eq .Values.backplane.type "redis" }}
+  REDIS_KEY_PREFIX: {{ .Values.backplane.keyPrefix | quote }}
+  {{- end }}
+  METRICS: {{ ternary "on" "off" .Values.metrics.enabled | quote }}
+  {{- with .Values.server.allowedOrigins }}
+  ALLOWED_ORIGINS: {{ join "," . | quote }}
+  {{- end }}
+  {{- range $key, $value := .Values.server.config }}
+  {{ $key }}: {{ include "tetrizz.settingValue" $value | quote }}
+  {{- end }}

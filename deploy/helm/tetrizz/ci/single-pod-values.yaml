@@ -1,0 +1,6 @@
+# One pod, rooms in its memory. For trying the chart; a pod that stops takes its rooms with it.
+replicaCount: 1
+database:
+  driver: "off"
+backplane:
+  type: memory

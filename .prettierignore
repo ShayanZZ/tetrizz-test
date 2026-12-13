@@ -9,3 +9,5 @@ tests/fixtures
 tests/harness
 docs/PLAN.md
 apps/web/public/manifest.json
+deploy/helm/*/templates
+deploy/helm/*/README.md

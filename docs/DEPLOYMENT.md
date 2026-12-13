@@ -143,6 +143,15 @@ own address, so nothing has to be built into the page and none of the `TETRIZZ_`
 Supabase or other relay brokers can be added to that `config.json` (see the comment in
 `deploy/Caddyfile`).
 
+## Kubernetes
+
+The Helm chart in `deploy/helm/tetrizz` (its README lists every value) runs the room server as several pods behind one
+Service. It needs a Valkey or Redis server and, for the analytics, PostgreSQL, each by reference to an existing Secret;
+the schema refuses an installation that would lose rooms (several pods on the memory backplane, SQLite with several
+pods). The images come from `docs/DOCKER.md` ("Published images"). This is the first part of the chart: the room server,
+its Service and its disruption budget. The page workload, the Ingress or Gateway routes, network policies, autoscaling,
+data services, monitoring and the install guide follow in the next parts of Phase 8g.
+
 ## A static host plus your own server
 
 A page on GitHub Pages, Vercel or Cloudflare Pages can use a room server on a VPS:

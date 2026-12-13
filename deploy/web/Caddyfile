@@ -1,0 +1,53 @@
+# The page alone, for platforms that already terminate TLS and route /ws, /api/v1 and /healthz to
+# the room server (a Kubernetes Ingress or Gateway, another reverse proxy). Plain HTTP on an
+# unprivileged port: nothing here needs root, a capability or a writable disk.
+# The security headers and the cache rules are those of deploy/Caddyfile; check_deploy.py compares them.
+{
+	admin off
+	auto_https off
+	grace_period 10s
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=15552000"
+		-Server
+	}
+
+	# Never public: /metrics is for Prometheus on the private network.
+	@private path /metrics /metrics/*
+	handle @private {
+		respond "not found" 404
+	}
+
+	# For the platform's probes. The Ingress sends /healthz to the room server, so this has its own name.
+	handle /_health {
+		respond "ok" 200
+	}
+
+	# Where the page finds its server. The file is /etc/tetrizz/config.json; mount a file over it
+	# to point the page elsewhere or to add Supabase or MQTT brokers.
+	handle /config.json {
+		header Cache-Control "no-store"
+		root * /etc/tetrizz
+		file_server
+	}
+
+	# The page, the service worker and the manifest are checked on every visit; the files in /assets
+	# carry a hash of their content in their name and never change; the icons rarely do.
+	handle {
+		root * /srv
+		@assets path /assets/*
+		@icons path /icon-192.png /icon-512.png
+		@pages not path /assets/* /icon-192.png /icon-512.png
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header @icons Cache-Control "public, max-age=86400"
+		header @pages Cache-Control "no-cache"
+		file_server
+	}
+}

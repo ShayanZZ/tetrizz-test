@@ -1,0 +1,7 @@
+TetriZZ room server {{ .Chart.AppVersion }} is installed as {{ .Values.replicaCount }} pod(s): {{ include "tetrizz.server.fullname" . }}.
+
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "tetrizz.server.fullname" . }}
+  helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}
+
+The Service {{ include "tetrizz.server.fullname" . }}:{{ .Values.service.port }} serves /ws, /api/v1, /healthz and /readyz.
+Route /ws, /api/v1 and /healthz to it from your Ingress or Gateway; never route /metrics or /readyz to the internet.

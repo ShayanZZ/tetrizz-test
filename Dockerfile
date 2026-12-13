@@ -1,9 +1,13 @@
 # syntax=docker/dockerfile:1
 #
-# Two images from one file (build context: the repository root):
+# Three images from one file (build context: the repository root):
 #   --target server   the room server (apps/server): Node, no build tools, runs as the node user
-#   --target web      Caddy with the built page (apps/web/dist) and deploy/Caddyfile
-# compose.yaml builds both. Versions are looked up live when this file changes (docs/DOCKER.md).
+#   --target edge     the VPS front door: Caddy with the built page, TLS and the proxy to the server
+#                     (deploy/Caddyfile); needs ports 80 and 443
+#   --target web      the page alone: Caddy as user 65532 on port 8080, plain HTTP, nothing to write
+#                     (deploy/web/Caddyfile); for Kubernetes and other hosts that terminate TLS
+# compose.yaml builds server and edge; the release workflow publishes server and web.
+# Versions are looked up live when this file changes (docs/DOCKER.md).
 
 ARG NODE_VERSION=26.15.0
 ARG CADDY_VERSION=2.11.9
@@ -58,10 +62,23 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "dist/index.js"]
 
-# ---- the page and the front door ----
-FROM caddy:${CADDY_VERSION}-alpine AS web
+# ---- the page and the front door of the VPS stack ----
+FROM caddy:${CADDY_VERSION}-alpine AS edge
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build-web /repo/apps/web/dist /srv
 # The admin API listens on localhost inside the container only; asking it for its config proves Caddy runs.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1
+
+# ---- the page alone ----
+# Made to run with a read-only root file system, every capability dropped and no way to gain one:
+# Caddy's admin API and automatic HTTPS are off, so it writes nothing. The numeric user lets a
+# platform check "not root" without looking inside the image.
+FROM caddy:${CADDY_VERSION}-alpine AS web
+COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/web/config.json /etc/tetrizz/config.json
+COPY --from=build-web /repo/apps/web/dist /srv
+USER 65532:65532
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/_health || exit 1
