@@ -47,12 +47,18 @@ keys of `PARTS` at the end of the file) and
 `python tests/harness/check_persian.py <TetriZZ.html> --only desktop|phone|rest`.
 
 Every GitHub Action is pinned to a commit, with its version in a comment, so a moved tag cannot change
-what CI runs. Dependabot (`.github/dependabot.yml`) opens the update pull requests, kept quiet on
-purpose: one open pull request per ecosystem, minor and patch updates together, a different weekday
-for each ecosystem, a week's wait after a release, and no major versions of npm packages, pip
-packages and container images (those are done by hand, when planned). Each pull request runs the whole
-CI, and a free account runs 20 jobs at once, so a burst of them queues. It does not read the Node release
-in `.nvmrc` or `VALKEY_VERSION` in `ci.yml`: those are bumped by hand.
+what CI runs; `tests/harness/check_deploy.py` fails on one that is not. On a push to `main` the last
+job of `ci.yml`, `deploy-pages`, publishes the site, and only after `ci-result` is green, so a commit
+that failed CI is never put on GitHub Pages (`pages.yml` holds its steps and can also be run by hand).
+
+Dependencies are updated in three ways. Security updates come from GitHub: turn on Dependabot alerts
+and Dependabot security updates (Settings, Advanced Security), and a pull request opens as soon as a
+vulnerable package, action or image has a fix. Versions of npm packages, pip packages and container
+images are updated by hand once per phase, looking up the latest stable versions first (Node: the
+latest LTS), because each bot pull request would run the whole CI and a formatter or image bump is a
+change to review. Only the GitHub Actions, which are pinned to a commit and so never move on their own,
+get a monthly pull request from Dependabot (`.github/dependabot.yml`). The Node release in `.nvmrc`
+and `VALKEY_VERSION` in `ci.yml` are bumped by hand too.
 
 ## Deploying
 

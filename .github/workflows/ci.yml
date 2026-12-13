@@ -281,7 +281,7 @@ jobs:
       - run: pip install pyyaml==6.0.3
       - run: python tests/harness/check_ci_coverage.py
 
-  # The one result of the whole workflow: green only when every job above and below succeeded, so a
+  # The one result of all the checks: green only when every job above and below succeeded, so a
   # branch rule needs just this one name. A job that was skipped (because `check` failed) counts as a
   # failure here, as a branch rule would otherwise let it pass. The screenshot comparison is not in
   # the list: it is informational.
@@ -370,3 +370,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Through bash: a checkout from a zip or Windows can lose the executable bit.
       - run: bash tests/harness/check_stack.sh ${{ matrix.variant }}
+
+  # Publishes the site, from main only and only after `ci-result` is green: a commit that failed any
+  # check is never put on GitHub Pages, and a pull request never reaches this job. The steps are in
+  # pages.yml, which the Actions tab can also run by hand. It is not in the list of `ci-result`
+  # (it needs that job).
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: ci-result
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

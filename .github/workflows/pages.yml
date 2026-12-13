@@ -1,19 +1,17 @@
-# Publishes the site to GitHub Pages (docs/DEPLOYMENT.md). The repository's Pages source must be
-# set to "GitHub Actions". Optional network settings come from repository variables (not secrets:
-# they end up in the built page either way).
+# Publishes the site to GitHub Pages (docs/DEPLOYMENT.md). It is the last job of ci.yml: it runs on a
+# push to main only after every check there succeeded, so a commit that failed CI is never put on the
+# site. It can also be run by hand (Actions, Deploy to GitHub Pages, Run workflow), for example after a
+# repository variable changed. The repository's Pages source must be set to "GitHub Actions". Optional
+# network settings come from repository variables (not secrets: they end up in the built page either
+# way).
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -38,6 +36,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # One publication at a time, whether ci.yml or a person started it; one that is running is finished.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

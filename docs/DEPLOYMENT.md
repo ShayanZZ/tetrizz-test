@@ -87,7 +87,7 @@ Copy `.env.example` to `.env.local` and fill in what you need. `.env.local` is i
    (`TETRIZZ_SUPABASE_URL`, `TETRIZZ_SUPABASE_KEY`, `TETRIZZ_SERVER_URL`, `TETRIZZ_MQTT_BROKERS`).
    They are variables, not secrets: they are written into the page whatever you call them, and a
    variable that does not exist counts as not set.
-4. Push to `main`, or Actions, Deploy to GitHub Pages, Run workflow. The site appears at
+4. Push to `main` (the site is published when CI is green), or Actions, Deploy to GitHub Pages, Run workflow. The site appears at
    `https://<user>.github.io/<repository>/`. A custom domain is set under Settings, Pages.
 
 The workflow (`.github/workflows/pages.yml`) installs with `npm ci`, builds with the Node version in
@@ -100,9 +100,10 @@ The workflow (`.github/workflows/pages.yml`) installs with `npm ci`, builds with
   new version can therefore take up to ten minutes to reach a browser that visited shortly before.
   Nothing else is affected; the security headers of the other hosts are not sent (the page's own
   Content Security Policy still applies).
-- The workflow does not run the tests, `CI` does. Require `CI` to pass on `main` (Settings,
-  Branches) if a broken commit must never be published, or delete the `push` trigger from the
-  workflow and publish by hand with Run workflow.
+- The site is published by the last job of `CI` (`deploy-pages` in `ci.yml`, which runs the steps
+  of `pages.yml`), and only on a push to `main` after every check succeeded, so a broken commit is
+  never published. Run workflow publishes the chosen branch without the checks; use it for a
+  redeploy after a repository variable changed.
 
 ## Vercel
 

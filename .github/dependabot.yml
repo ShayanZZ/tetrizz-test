@@ -1,13 +1,15 @@
-# Dependency updates, kept quiet on purpose. Each pull request runs the whole CI (about 45 runner
-# minutes on 19 jobs), and a free account runs 20 jobs at once, so a burst of pull requests queues
-# behind itself. Therefore:
-# - one pull request at a time per ecosystem, and one pull request for all minor and patch updates
-#   of an ecosystem (not one each);
-# - a different weekday for each ecosystem, so they do not arrive together;
-# - a new release is considered after seven days, not the day it appears;
-# - no major versions of npm packages, pip packages and container images: those are migrations (a new
-#   TypeScript, a new Grafana) that we do by hand when we choose. GitHub Actions majors do come, alone.
-# Security updates are not limited by any of this; GitHub opens them as soon as an advisory exists.
+# Dependency updates, split by what a bot does well and what a person should decide:
+# - Security updates (a known vulnerability in npm packages, pip packages, GitHub Actions or a
+#   container image) come from the repository settings, not from this file: Settings, Advanced
+#   Security, Dependabot alerts and Dependabot security updates, both on. They open a pull request
+#   as soon as a fix exists, and they are not limited by anything below.
+# - Version updates of npm packages, pip packages and container images are done by hand, once per
+#   phase, with the latest stable versions looked up first (Node: the latest LTS). They are not listed
+#   here on purpose: every pull request runs the whole CI (about 45 runner minutes on 19 jobs), and a
+#   formatter or image bump is a change to review, not to merge unseen.
+# - GitHub Actions are pinned to a commit, and a commit does not move on its own, so they are the one
+#   thing that goes stale without a bot: one pull request a month for all minor and patch updates, and
+#   any major version alone. A new release is considered after seven days.
 # Dependabot does not read the Node release in .nvmrc or VALKEY_VERSION in ci.yml (bump by hand), and
 # the Chromium that Playwright downloads follows the playwright pin in tests/harness/requirements.txt.
 version: 2
@@ -17,71 +19,10 @@ updates:
       - /
       - /.github/actions/*
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 1
     cooldown:
       default-days: 7
     groups:
       actions:
         update-types: [minor, patch]
-
-  - package-ecosystem: npm
-    directory: /
-    schedule:
-      interval: weekly
-      day: tuesday
-    open-pull-requests-limit: 1
-    cooldown:
-      default-days: 7
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: pip
-    directory: /tests/harness
-    schedule:
-      interval: weekly
-      day: wednesday
-    open-pull-requests-limit: 1
-    cooldown:
-      default-days: 7
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: thursday
-    open-pull-requests-limit: 1
-    cooldown:
-      default-days: 7
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-      day: friday
-    open-pull-requests-limit: 1
-    cooldown:
-      default-days: 7
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]

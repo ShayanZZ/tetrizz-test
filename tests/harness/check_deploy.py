@@ -391,9 +391,19 @@ else:
     bad("the security headers of vercel.json, _headers and the Caddyfile differ")
 
 pages = yaml.safe_load((ROOT / ".github/workflows/pages.yml").read_text())
-uses = [step["uses"] for job in pages["jobs"].values() for step in job["steps"] if "uses" in step]
-floating = [u for u in uses if not re.search(r"@v\d+(\.\d+)*$", u)]
-ok(f"pages.yml: {len(uses)} actions, each pinned to a major version") if not floating else bad(f"pages.yml: not pinned to a version: {floating}")
+
+# Every action in every workflow and composite action is pinned to a full commit (its version is in a
+# comment), so a moved tag cannot change what CI runs. A local `./` path is the repository itself.
+def used_actions(doc: dict) -> list[str]:
+    jobs = (doc.get("jobs") or {}).values()
+    steps = [s for j in jobs for s in (j.get("steps") or [])] + list((doc.get("runs") or {}).get("steps") or [])
+    return [s["uses"] for s in steps if "uses" in s] + [j["uses"] for j in jobs if "uses" in j]
+
+pinned_files = sorted((ROOT / ".github/workflows").glob("*.yml")) + sorted((ROOT / ".github/actions").glob("*/action.yml"))
+uses_by_file = {f.relative_to(ROOT).as_posix(): [u for u in used_actions(yaml.safe_load(f.read_text())) if not u.startswith("./")] for f in pinned_files}
+floating = [f"{name}: {u}" for name, uses in uses_by_file.items() for u in uses if not re.search(r"@[0-9a-f]{40}$", u)]
+total = sum(len(uses) for uses in uses_by_file.values())
+ok(f"{total} actions in {len(pinned_files)} workflow and action files, each pinned to a full commit") if not floating else bad(f"not pinned to a commit: {floating}")
 setup_node = next(step for step in pages["jobs"]["build"]["steps"] if step.get("uses", "").startswith("actions/setup-node"))
 if setup_node["with"].get("node-version-file") == ".nvmrc":
     ok("pages.yml uses the Node version of .nvmrc")
@@ -409,6 +419,22 @@ if deploy_job["permissions"] == {"pages": "write", "id-token": "write"} and depl
     ok("pages.yml deploy job: pages and id-token write, environment github-pages")
 else:
     bad("pages.yml deploy job needs permissions pages: write and id-token: write and the github-pages environment")
+# The site is published only after the whole CI is green: pages.yml has no trigger of its own that a
+# push or pull request fires, and ci.yml calls it as its last job, from main only, behind `ci-result`.
+page_triggers = set(pages.get("on") or pages.get(True) or {})
+ci_workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+gate_job = ci_workflow["jobs"].get("deploy-pages", {})
+if (
+    page_triggers == {"workflow_call", "workflow_dispatch"}
+    and gate_job.get("uses") == "./.github/workflows/pages.yml"
+    and gate_job.get("needs") == "ci-result"
+    and "github.ref == 'refs/heads/main'" in str(gate_job.get("if"))
+    and gate_job.get("permissions") == {"contents": "read", "pages": "write", "id-token": "write"}
+    and "deploy-pages" not in ci_workflow["jobs"]["ci-result"]["needs"]
+):
+    ok("pages.yml: published only by ci.yml, from main, after ci-result is green (and by hand)")
+else:
+    bad("pages.yml must be run only by ci.yml's deploy-pages job (needs ci-result, main only) or by hand")
 passed = (ROOT / ".github/workflows/pages.yml").read_text()
 names = re.findall(r"TETRIZZ_[A-Z_]+", (ROOT / ".env.example").read_text())
 missing = [n for n in dict.fromkeys(names) if f"{n}: ${{{{ vars.{n} }}}}" not in passed]
