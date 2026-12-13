@@ -83,10 +83,32 @@
 - **Phase 8g-3c-4c (the browser harness in parallel jobs, from the 32-minute run): done, delivered as `TetriZZ_phase8g3c4c.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** `regression` is nine jobs that run side by side (the string table in three shards), one informational screenshot job and a last job named `regression` that is the single result; a shared setup action caches Chromium; `check_ci_coverage.py` fails the run when a check or a part of a split check is in no job. This replaces the Phase 9 decision to keep one job until there are contributors. Detail: "Phase 8g-3c-4c". **First run of it (12 Dec 2026, `.../runs/48979459854`): 9 minutes 18 seconds instead of 32; every browser job green; the cluster stack job red** (see 8g-3c-4d).
 - **Phase 8g-3c-4d (the cluster stack job of that run fixed, the CI hardened): done, delivered as `TetriZZ_phase8g3c4d.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The red job was a latent race in `scripts/lib.sh` (`detect_driver`: `docker compose config | grep -q` under `pipefail` said "sqlite" for a PostgreSQL stack, so `backup.sh` looked for a SQLite file), not the split; fixed, with four tests that fail on the old code. CI: actions pinned by commit plus Dependabot, concurrency, time limits, ShellCheck, Valkey cached, the jobs rebalanced from measured times, and `ci-result` (replaces the summary job `regression`) now waits for the stack jobs too. Detail: "Phase 8g-3c-4d". **Its Dependabot file opened eight pull requests at once and the runs queued for 16 to 19 minutes, all eight red (cause not yet known): 8g-3c-4e.**
 - **Phase 8g-3c-4e (Dependabot made quiet): done, delivered as `TetriZZ_phase8g3c4e.zip` with `TetriZZ.html` (only `.github/dependabot.yml` and the notes changed).** Whether the eight red runs are the pull requests' own fault or main's is open: it needs the log of the CI run of main after 8g-3c-4d and of one pull request run. Detail: "Phase 8g-3c-4e".
+- **Phase 8g-3c-4g (the two Dependabot security updates applied in the zip): done, delivered as `TetriZZ_phase8g3c4g.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The push of 8g-3c-4f was green in 9m9s (32 minutes before the split), one run per push; the security updates that were switched on opened two pull requests, `cross-spawn` and `minimatch`, both with a green CI. Detail: "Phase 8g-3c-4g".
 - **Phase 8g-3c-4f (the red CI of 8g-3c-4e read and fixed, the Pages deploy gated by CI, Dependabot cut down to the Actions): done, delivered as `TetriZZ_phase8g3c4f.zip` with `TetriZZ.html` (the page and the server are unchanged); CI still to prove it.** The log archive of run `.../runs/49003132048` (13 Dec 2026) shows one red job, `deploy-files`, after 20 seconds: a stale check. Detail: "Phase 8g-3c-4f".
 - **Next: Phase 8g-4 (image publishing; the `web` image non-root and read-only; the chart skeleton with lint and schema checks in CI).** Look the tool versions up first (Helm, kubeconform, chart-testing, kind). Plan: `docs/PLAN.md` 13.1.
 - **Earlier plan for 8d-2:** wiring the client into the page: `telemetry/index.ts` (the page's real dependencies, see "Phase 8d-1"), the hooks that note games and sessions (see the list there), the TELEMETRY switch and ERASE MY DATA in Options, the first-run notice, `PRIVACY.md`, and a browser check against the fake and the real server. Push the zip to the test repo again afterwards. Then whatever `docs/PLAN.md` lists next (the room list endpoint, Grafana business dashboards on PostgreSQL, accounts later).
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
+
+## Phase 8g-3c-4g - the two Dependabot security updates applied (done)
+
+13 Dec 2026, from `TetriZZ_phase8g3c4f.zip` as pushed (the owner's message: it went green this time, and "if it needs an update then give it"). The page and the server are unchanged.
+
+### What happened
+
+- The push of 8g-3c-4f gave one CI run (`CI #25`, 9m9s, green) with the Pages deploy as its last job; there is no separate Pages run any more.
+- The owner turned on Dependabot alerts, security updates and grouped security updates in the repository settings. Dependabot then opened pull request #12 (`cross-spawn` 7.0.6 to 7.1.2) and #13 (`minimatch`, with `eslint` and `typescript-eslint`), each with a green CI (21 of 21 checks). The rows named `Dependabot Updates ... for cross-spawn` and `... for minimatch` in the Actions list are GitHub's own runs, not workflows of the repository; the monthly check of the Actions ran once because `dependabot.yml` had changed and opened nothing. These runs do not start on a push: they follow the schedule, a new advisory, or a change of `dependabot.yml`.
+- `npm audit` on the zip finds exactly these: `cross-spawn` 7.0.0 to 7.1.0 (three advisories, command injection on Windows, rated critical) and `minimatch` up to 11.0.7 (two advisories, moderate), plus `eslint` and `typescript-eslint` as the packages that carry `minimatch`. `npm ls --omit=dev` is empty: all of them are development tools and none is in the shipped game.
+
+### What changed
+
+- `package-lock.json` only, by `npm audit fix` after a registry lookup: `cross-spawn` 7.1.2 (the 8.0.0 major was not taken), `minimatch` 11.0.13, `eslint` 10.17.0, `typescript-eslint` 8.75.0. `package.json` is unchanged and `npm audit` reports 0 vulnerabilities (10 before).
+- Checked here: `format:check`, lint (0 errors, the same 77 warnings as before), type check, `build:all` (the single file has the same size), the harness checks, and the unit tests with Postgres and Redis: 1199 of 1200 pass; the one failure is the check that both Valkey and Redis are installed, and only Redis is in this sandbox (CI builds Valkey).
+- The pull requests were not merged on GitHub on purpose: the owner pushes whole zips, and a zip with the old lockfile would silently undo a merge. This zip carries the same fix, so Dependabot closes both pull requests once it is pushed.
+
+### To do by hand
+
+- Push the zip; expect one green CI run. Pull requests #12 and #13 should close by themselves (close them by hand if they are still open a day later).
+- Not part of this step: the planned update of the other npm packages (Prettier 3.10 wraps one line of `fa.ts` differently; see 8g-3c-4f).
 
 ## Phase 8g-3c-4f - the red CI read and fixed, deploy gated by CI, Dependabot cut down (done)
 
