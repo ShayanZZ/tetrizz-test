@@ -276,7 +276,11 @@ for (const kind of storeIsInstalled ? stores : []) {
         await dead.claimRoom(listing("GHOST", { createdAt: 5 }));
         await dead.claimRoom(listing("SPIRIT", { createdAt: 6, owner: "pod-dead" }));
         expect((await b.publicRooms(10)).total).toBe(2);
-        await until(async () => (await b.findRoom("GHOST")) === null);
+        // The two rooms were claimed one after the other with the same lifetime, so the second one can
+        // outlive the first by a few milliseconds (on a busy CI runner it did): wait for both.
+        await until(
+          async () => (await b.findRoom("GHOST")) === null && (await b.findRoom("SPIRIT")) === null,
+        );
         const after = await b.publicRooms(10);
         expect(after).toEqual({ rooms: [], total: 0 });
         await until(async () => (await raw().zcard(publicSet())) === 0);
