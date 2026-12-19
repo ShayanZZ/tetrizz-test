@@ -1,0 +1,25 @@
+# PostgreSQL by a CloudNativePG Cluster with backups to an S3-compatible service of your own (Garage, SeaweedFS, RustFS, Ceph, ...):
+# the chart makes the ObjectStore, the Cluster archives WAL to it through the Barman Cloud plugin, and a
+# ScheduledBackup takes the base backups.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  cnpg:
+    enabled: true
+    instances: 3
+    backup:
+      enabled: true
+      destinationPath: s3://tetrizz-backups/play/
+      endpointURL: https://s3.backups.example.org
+      addressingStyle: path
+      endpointCA:
+        existingSecret: backup-s3-ca
+      credentials:
+        existingSecret: tetrizz-backup-s3
+        regionKey: AWS_REGION
+      checksumWhenRequired: true
+      compression:
+        wal: zstd
+        data: zstd
+      retentionPolicy: 14d
+      schedule: "0 30 2 * * *"

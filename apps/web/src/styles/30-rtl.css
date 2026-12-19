@@ -21,7 +21,8 @@
 :root[dir="rtl"] body {
   direction: ltr;
 }
-:root[dir="rtl"] :is(header, .overlay, .cf-modal, .ipop-wrap, #tip, .tz-toast, #dropZone) {
+:root[dir="rtl"]
+  :is(header, .overlay, .cf-modal, .ipop-wrap, #tip, .tz-toast, .val-hint, #dropZone) {
   direction: rtl;
 }
 

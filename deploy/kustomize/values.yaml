@@ -1,0 +1,27 @@
+# The values the Kustomize base (deploy/kustomize/base) is rendered from: `npm run kustomize:render` runs
+# `helm template tetrizz deploy/helm/tetrizz --skip-tests -f this file` and splits the output into base/.
+# Never edit base/ by hand (a test and CI refuse a base that is not what this file makes); change this file,
+# or patch in an overlay.
+#
+# The shape: the smallest installation the chart accepts, with everything held by reference. PostgreSQL and
+# Valkey are outside the chart (managed services, or an operator of your own), and the two Secrets below
+# hold their addresses; the Ingress and the autoscaler are on. The names of the host and the Secrets are
+# placeholders that the overlays replace.
+replicaCount: 2
+database:
+  existingSecret: tetrizz-postgres
+backplane:
+  existingSecret: tetrizz-valkey
+ingress:
+  enabled: true
+  hosts:
+    - play.example.org
+  tls:
+    - secretName: tetrizz-tls
+      hosts:
+        - play.example.org
+autoscaling:
+  server:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6

@@ -1,0 +1,276 @@
+# Unit tests of the PrometheusRule the chart renders from ci/monitoring-values.yaml: release "r", namespace
+# "default", two server pods, a CloudNativePG Cluster with a backup, a shared backplane.
+# tests/harness/check_chart.py renders the rules into rules.yml next to a copy of this file and runs
+# `promtool test rules`. The alerts of deploy/prometheus/rules/tetrizz.yml have their own tests
+# (deploy/prometheus/tests); here only what the chart changes in them and what it adds.
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+
+tests:
+  # the job of the Compose rules is replaced by the job a ServiceMonitor gives the series
+  - interval: 1m
+    input_series:
+      - series: 'up{job="r-tetrizz-server", namespace="default", pod="r-tetrizz-server-a-1", instance="10.0.0.1:8787"}'
+        values: "0x10"
+      - series: 'up{job="r-tetrizz-server", namespace="default", pod="r-tetrizz-server-a-2", instance="10.0.0.2:8787"}'
+        values: "1x10"
+      - series: 'up{job="tetrizz", namespace="default", pod="elsewhere", instance="10.0.0.9:8787"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TetrizzServerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: r-tetrizz-server, namespace: default, pod: r-tetrizz-server-a-1, instance: "10.0.0.1:8787"}
+            exp_annotations:
+              summary: The room server does not answer /metrics
+              description: Prometheus could not scrape 10.0.0.1:8787 for 2 minutes. If it is the only server process, players cannot create or join server rooms.
+      - eval_time: 8m
+        alertname: TetrizzFewerServers
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Fewer room servers than the chart is set to run
+              description: Only 1 of 2 room servers have answered /metrics for 5 minutes. A pod may be stuck, evicted or unschedulable ("kubectl -n default describe pod").
+      - eval_time: 8m
+        alertname: TetrizzNoServer
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="r-tetrizz-server", namespace="default", pod="r-tetrizz-server-a-1", instance="10.0.0.1:8787"}'
+        values: "1x10"
+      - series: 'up{job="r-tetrizz-server", namespace="default", pod="r-tetrizz-server-a-2", instance="10.0.0.2:8787"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TetrizzFewerServers
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TetrizzNoServer
+        exp_alerts: []
+
+  # no server answers at all
+  - interval: 1m
+    input_series:
+      - series: 'up{job="r-tetrizz-server", namespace="default", pod="r-tetrizz-server-a-1", instance="10.0.0.1:8787"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TetrizzNoServer
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: No room server answers
+              description: Prometheus has reached no room server for 2 minutes. Players cannot create or join server rooms. Look at "kubectl -n default get pods" and at the ServiceMonitor if the pods are running.
+
+  # restarts: the server pods count, the PostgreSQL pods do not (the operator and the plugin alerts cover them)
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="default", pod="r-tetrizz-server-5d8f7c9b6d-x7k2p", container="server"}'
+        values: "0+1x40"
+      - series: 'kube_pod_container_status_restarts_total{namespace="default", pod="r-tetrizz-postgres-1", container="postgres"}'
+        values: "0+1x40"
+      - series: 'kube_pod_container_status_restarts_total{namespace="other", pod="r-tetrizz-server-5d8f7c9b6d-zzzzz", container="server"}'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: TetrizzPodRestarting
+        exp_alerts:
+          - exp_labels: {severity: warning, pod: r-tetrizz-server-5d8f7c9b6d-x7k2p}
+            exp_annotations:
+              summary: "r-tetrizz-server-5d8f7c9b6d-x7k2p restarted more than twice in 30 minutes"
+              description: Look at the previous container's log (kubectl logs --previous) and at the reason it stopped.
+
+  # a restart after a memory kill fires; the same restart for another reason does not
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="default", pod="r-tetrizz-server-5d8f7c9b6d-x7k2p", container="server"}'
+        values: "0x5 1x10"
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="default", pod="r-tetrizz-server-5d8f7c9b6d-x7k2p", container="server", reason="OOMKilled"}'
+        values: "1x15"
+      - series: 'kube_pod_container_status_restarts_total{namespace="default", pod="r-tetrizz-web-6c9d8b7f5-abcde", container="web"}'
+        values: "0x5 1x10"
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="default", pod="r-tetrizz-web-6c9d8b7f5-abcde", container="web", reason="Error"}'
+        values: "1x15"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TetrizzPodOOMKilled
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: default, pod: r-tetrizz-server-5d8f7c9b6d-x7k2p, container: server}
+            exp_annotations:
+              summary: "r-tetrizz-server-5d8f7c9b6d-x7k2p was killed for using too much memory"
+              description: Its memory limit is too low for the load, or the heap ceiling (server.heapMb) is too close to it. Rooms of a killed server are adopted by the others, and their players reconnect.
+
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="default", pod="r-tetrizz-server-5d8f7c9b6d-x7k2p", container="server", reason="CrashLoopBackOff"}'
+        values: "1x25"
+      - series: 'kube_deployment_status_replicas_unavailable{namespace="default", deployment="r-tetrizz-server"}'
+        values: "1x25"
+      - series: 'kube_deployment_status_replicas_unavailable{namespace="default", deployment="someone-elses"}'
+        values: "3x25"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TetrizzPodCrashLooping
+        exp_alerts:
+          - exp_labels: {severity: critical, pod: r-tetrizz-server-5d8f7c9b6d-x7k2p, container: server}
+            exp_annotations:
+              summary: "r-tetrizz-server-5d8f7c9b6d-x7k2p is in CrashLoopBackOff"
+              description: The container has been starting and failing for 15 minutes.
+      - eval_time: 20m
+        alertname: TetrizzPodsUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning, deployment: r-tetrizz-server}
+            exp_annotations:
+              summary: "r-tetrizz-server has pods that are not available"
+              description: "1 pods of r-tetrizz-server have not been ready for 15 minutes. Look at the pod events and at the readiness probe (/readyz also fails when the shared store or the database is out of reach)."
+
+  # PostgreSQL pods
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_collector_up{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "0x10"
+      - series: 'cnpg_collector_up{namespace="default", pod="r-tetrizz-postgres-2"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TetrizzPostgresDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: default, pod: r-tetrizz-postgres-1}
+            exp_annotations:
+              summary: "PostgreSQL in r-tetrizz-postgres-1 is not up"
+              description: The exporter of the instance reports PostgreSQL down for 5 minutes. With no primary the servers answer 503 on /readyz.
+      - eval_time: 7m
+        alertname: TetrizzPostgresMetricsMissing
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="r-tetrizz-server", namespace="default"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TetrizzPostgresMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: default}
+            exp_annotations:
+              summary: No metrics from the PostgreSQL pods
+              description: Prometheus has no cnpg_collector_up for r-tetrizz-postgres since 15 minutes. Turn on monitoring.podMonitor, or check that your Prometheus selects the PodMonitor (monitoring.labels).
+
+  # backups: the ages are timestamps, so the test clock matters (the limit is 30 hours = 108000 s here)
+  - interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "0x2000"
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-2"}'
+        values: "0x2000"
+    alert_rule_test:
+      - eval_time: 20h
+        alertname: TetrizzPostgresBackupTooOld
+        exp_alerts: []
+      - eval_time: 32h
+        alertname: TetrizzPostgresBackupTooOld
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The last PostgreSQL base backup is too old
+              description: No backup has completed in 30 hours (monitoring.prometheusRule.backupMaxAgeHours). Look at "kubectl -n default get backups", the ScheduledBackup and the object store credentials.
+
+  # a recent backup on any instance is enough (the metric may be exported by one pod only)
+  - interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "0x2000"
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-2"}'
+        values: "100000x2000"
+    alert_rule_test:
+      - eval_time: 32h
+        alertname: TetrizzPostgresBackupTooOld
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "100x20"
+      - series: 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "500x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TetrizzPostgresBackupFailed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The last PostgreSQL base backup failed
+              description: A backup failed after the last one that succeeded. The Backup object and the plugin sidecar's log (container plugin-barman-cloud) say why.
+      - eval_time: 10m
+        alertname: TetrizzPostgresBackupMetricsMissing
+        exp_alerts: []
+
+  # a failure that a later backup repaired is no alert
+  - interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "900x20"
+      - series: 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "500x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TetrizzPostgresBackupFailed
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="r-tetrizz-server", namespace="default"}'
+        values: "1x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TetrizzPostgresBackupMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: default}
+            exp_annotations:
+              summary: No backup metrics from the Barman Cloud plugin
+              description: Without them the two alerts on the age and the failure of backups cannot fire. The plugin may not be installed or the PodMonitor may be off.
+
+  # WAL archiving: a backlog above 20 files for 15 minutes; failures that go on for 10
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_collector_pg_wal_archive_status{namespace="default", pod="r-tetrizz-postgres-1", value="ready"}'
+        values: "50x40"
+      - series: 'cnpg_collector_pg_wal_archive_status{namespace="default", pod="r-tetrizz-postgres-2", value="ready"}'
+        values: "3x40"
+      - series: 'cnpg_pg_stat_archiver_failed_count{namespace="default", pod="r-tetrizz-postgres-1"}'
+        values: "0+1x40"
+      - series: 'cnpg_pg_stat_archiver_failed_count{namespace="default", pod="r-tetrizz-postgres-2"}'
+        values: "7x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TetrizzPostgresWalBacklog
+        exp_alerts:
+          - exp_labels: {severity: critical, pod: r-tetrizz-postgres-1}
+            exp_annotations:
+              summary: "r-tetrizz-postgres-1 holds 50 WAL files that are not archived"
+              description: The files stay on the primary's disk until they are archived. Fix the archiving (see TetrizzPostgresWalArchiveFailing) before the volume is full, or PostgreSQL stops.
+      - eval_time: 30m
+        alertname: TetrizzPostgresWalArchiveFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, pod: r-tetrizz-postgres-1}
+            exp_annotations:
+              summary: "r-tetrizz-postgres-1 fails to archive its WAL files"
+              description: Archiving to the object store has been failing for 10 minutes. Check the bucket, the credentials and the network to the store (networkPolicy, DNS, the CA).
+
+  # the plugin sidecar: an init container (a native sidecar) or an ordinary one, either way a restart counts
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_init_container_status_restarts_total{namespace="default", pod="r-tetrizz-postgres-1", container="plugin-barman-cloud"}'
+        values: "0x5 1x20"
+      - series: 'kube_pod_init_container_status_restarts_total{namespace="default", pod="r-tetrizz-postgres-2", container="bootstrap-controller"}'
+        values: "0x5 1x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TetrizzPostgresBackupSidecarRestarting
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: default, pod: r-tetrizz-postgres-1, container: plugin-barman-cloud}
+            exp_annotations:
+              summary: "The backup sidecar of r-tetrizz-postgres-1 restarted"
+              description: Most often it ran out of memory (database.cnpg.backup.sidecar.resources), and while it is down WAL files are not archived.

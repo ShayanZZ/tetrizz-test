@@ -1,0 +1,12 @@
+# The lite mode: one server pod with its SQLite file on a volume and a daily backup (CI renders and checks it).
+replicaCount: 1
+database:
+  driver: sqlite
+backplane:
+  type: memory
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress

@@ -1,0 +1,38 @@
+# Development: the same two Secrets as everywhere (`tetrizz-postgres`, `tetrizz-valkey`), a debug log level, and a fixed number
+# of server pods instead of an autoscaler (two, the fewest that exercise the hand-over between pods).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tetrizz-dev
+resources:
+  - ../../base
+  - namespace.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/environment: dev
+patches:
+  - target:
+      kind: Ingress
+      name: tetrizz
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: dev.play.example.org
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: dev.play.example.org
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: tetrizz-server
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: tetrizz-server
+      data:
+        LOG_LEVEL: debug
+replicas:
+  - name: tetrizz-server
+    count: 2

@@ -1,0 +1,21 @@
+# The page and the server behind an Ingress with TLS, the page autoscaled by CPU.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+ingress:
+  enabled: true
+  className: example
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - play.example.org
+    - www.example.org
+  tls:
+    - secretName: tetrizz-tls
+      hosts:
+        - play.example.org
+        - www.example.org
+autoscaling:
+  web:
+    enabled: true

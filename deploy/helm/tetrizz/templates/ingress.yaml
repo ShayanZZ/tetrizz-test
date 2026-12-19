@@ -1,0 +1,37 @@
+{{- if .Values.ingress.enabled }}
+{{- if not .Values.ingress.hosts }}
+{{- fail "ingress.hosts is empty: name the host(s) the page and the socket are served from" }}
+{{- end }}
+{{- $server := include "tetrizz.server.fullname" . }}
+{{- $web := include "tetrizz.web.fullname" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "tetrizz.fullname" . }}
+  labels:
+    {{- include "tetrizz.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          {{- include "tetrizz.ingressPath" (dict "path" "/ws" "type" "Prefix" "service" $server "port" $.Values.service.port) | nindent 10 }}
+          {{- include "tetrizz.ingressPath" (dict "path" "/api/v1" "type" "Prefix" "service" $server "port" $.Values.service.port) | nindent 10 }}
+          {{- include "tetrizz.ingressPath" (dict "path" "/healthz" "type" "Exact" "service" $server "port" $.Values.service.port) | nindent 10 }}
+          {{- if $.Values.web.enabled }}
+          {{- include "tetrizz.ingressPath" (dict "path" "/" "type" "Prefix" "service" $web "port" $.Values.web.service.port) | nindent 10 }}
+          {{- end }}
+    {{- end }}
+{{- end }}

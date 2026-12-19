@@ -1,0 +1,148 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- /* With the Cluster the chart makes, PostgreSQL is where its pods are; otherwise the owner says. */}}
+{{- $dbTo := $np.egress.database.to }}
+{{- if and (not $dbTo) .Values.database.cnpg.enabled }}
+{{- $dbTo = list (dict "podSelector" (dict "matchLabels" (dict "cnpg.io/cluster" (include "tetrizz.postgres.fullname" .)))) }}
+{{- end }}
+{{- /* With the Valkey the chart makes, the backplane is where its pods are; otherwise the owner says. */}}
+{{- $bpTo := $np.egress.backplane.to }}
+{{- $bpPort := $np.egress.backplane.port }}
+{{- if and .Values.backplane.valkey.enabled (not $bpTo) }}
+{{- $bpTo = list (dict "podSelector" (dict "matchLabels" (fromYaml (include "tetrizz.valkey.selectorLabels" .)))) }}
+{{- $bpPort = 6379 }}
+{{- end }}
+{{- if not $np.ingressFrom }}
+{{- fail "networkPolicy.ingressFrom is empty: name who may reach the pods (the namespace of your Ingress controller or Gateway); with none, nothing could" }}
+{{- end }}
+{{- if and (eq .Values.database.driver "postgres") (not $dbTo) }}
+{{- fail "networkPolicy.egress.database.to is empty: name where PostgreSQL is (a pod, a namespace or an address range), or turn on database.cnpg" }}
+{{- end }}
+{{- if and (eq .Values.backplane.type "redis") (not $bpTo) }}
+{{- fail "networkPolicy.egress.backplane.to is empty: name where Valkey or Redis is (a pod, a namespace or an address range), or turn on backplane.valkey" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tetrizz.server.fullname" . }}
+  labels:
+    {{- include "tetrizz.server.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tetrizz.server.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- toYaml $np.ingressFrom | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: http
+    {{- if and .Values.metrics.enabled $np.metricsFrom }}
+    - from:
+        {{- toYaml $np.metricsFrom | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: http
+    {{- end }}
+  egress:
+    - to:
+        {{- toYaml $np.egress.dns.to | nindent 8 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if eq .Values.database.driver "postgres" }}
+    - to:
+        {{- toYaml $dbTo | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ $np.egress.database.port }}
+    {{- end }}
+    {{- if eq .Values.backplane.type "redis" }}
+    - to:
+        {{- toYaml $bpTo | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ $bpPort }}
+    {{- end }}
+    {{- if and .Values.notifier.existingSecret $np.egress.https.to }}
+    - to:
+        {{- toYaml $np.egress.https.to | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 443
+    {{- end }}
+{{- if .Values.web.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tetrizz.web.fullname" . }}
+  labels:
+    {{- include "tetrizz.web.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tetrizz.web.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- toYaml $np.ingressFrom | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: http
+  # The page needs nothing from anyone: no egress rule, so every outgoing connection is refused.
+  egress: []
+{{- end }}
+{{- if and (eq .Values.database.driver "sqlite") .Values.database.sqlite.backup.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tetrizz.sqlite.backup.fullname" . }}
+  labels:
+    {{- include "tetrizz.sqlite.backup.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tetrizz.sqlite.backup.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  # The backup works on two volumes and needs the network for nothing: no rule, so nothing comes in or goes out.
+  ingress: []
+  egress: []
+{{- end }}
+{{- if .Values.backplane.valkey.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tetrizz.valkey.fullname" . }}
+  labels:
+    {{- include "tetrizz.valkey.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tetrizz.valkey.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  # Only the room servers may connect; Valkey itself needs nothing from anyone, not even DNS.
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tetrizz.server.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: valkey
+  egress: []
+{{- end }}
+{{- end }}

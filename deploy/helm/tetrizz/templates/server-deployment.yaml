@@ -1,5 +1,13 @@
-{{- if and (gt (int .Values.replicaCount) 1) (ne .Values.backplane.type "redis") }}
-{{- fail "replicaCount above 1 needs backplane.type redis: the pods share their rooms through it" }}
+{{- if and (gt (int (include "tetrizz.server.maxPods" .)) 1) (ne .Values.backplane.type "redis") }}
+{{- fail "more than one pod (replicaCount, or autoscaling.server.maxReplicas) needs backplane.type redis: the pods share their rooms through it" }}
+{{- end }}
+{{- if eq .Values.database.driver "sqlite" }}
+{{- if ne .Values.backplane.type "memory" }}
+{{- fail "database.driver sqlite needs backplane.type memory: SQLite is one file and runs as one pod, so there are no other pods to share rooms with" }}
+{{- end }}
+{{- if gt (int (include "tetrizz.server.maxPods" .)) 1 }}
+{{- fail "database.driver sqlite runs one pod only (replicaCount 1 and no autoscaling.server): two pods on one SQLite file would corrupt it. Several pods need database.driver postgres" }}
+{{- end }}
 {{- end }}
 {{- if lt (int .Values.terminationGracePeriodSeconds) (int (include "tetrizz.server.stopSeconds" .)) }}
 {{- fail (printf "terminationGracePeriodSeconds is %d but a stopping pod needs %s (server.preStopSeconds + SHUTDOWN_GRACE_SECONDS + 5)" (int .Values.terminationGracePeriodSeconds) (include "tetrizz.server.stopSeconds" .)) }}
@@ -11,15 +19,22 @@ metadata:
   labels:
     {{- include "tetrizz.server.labels" . | nindent 4 }}
 spec:
+  {{- if not .Values.autoscaling.server.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   minReadySeconds: {{ .Values.minReadySeconds }}
   progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
   strategy:
+    {{- if eq .Values.database.driver "sqlite" }}
+    {{- /* The old pod stops before the new one starts: two pods must never have the SQLite file open at once. */}}
+    type: Recreate
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       maxSurge: {{ .Values.rollingUpdate.maxSurge }}
       maxUnavailable: {{ .Values.rollingUpdate.maxUnavailable }}
+    {{- end }}
   selector:
     matchLabels:
       {{- include "tetrizz.server.selectorLabels" . | nindent 6 }}
@@ -47,7 +62,11 @@ spec:
       priorityClassName: {{ . }}
       {{- end }}
       securityContext:
+        {{- if eq .Values.database.driver "sqlite" }}
+        {{- include "tetrizz.sqlite.podSecurityContext" . | nindent 8 }}
+        {{- else }}
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- end }}
       containers:
         - name: server
           image: {{ include "tetrizz.server.image" . | quote }}
@@ -65,10 +84,17 @@ spec:
             - name: NODE_OPTIONS
               value: {{ printf "--max-old-space-size=%d" (int .Values.server.heapMb) | quote }}
             {{- if eq .Values.database.driver "postgres" }}
-            {{- include "tetrizz.secretEnv" (dict "name" "DATABASE_URL" "secret" .Values.database.existingSecret "key" .Values.database.secretKey) | nindent 12 }}
+            {{- include "tetrizz.secretEnv" (dict "name" "DATABASE_URL" "secret" (include "tetrizz.database.secretName" .) "key" (include "tetrizz.database.secretKey" .)) | nindent 12 }}
             {{- end }}
             {{- if eq .Values.backplane.type "redis" }}
+            {{- if .Values.backplane.valkey.enabled }}
+            {{- /* The address is made here; only the password comes from the Secret, and $(VALKEY_PASSWORD) is filled in by Kubernetes, so it must stay after the variable it names. */}}
+            {{- include "tetrizz.secretEnv" (dict "name" "VALKEY_PASSWORD" "secret" .Values.backplane.valkey.existingSecret "key" .Values.backplane.valkey.secretKey) | nindent 12 }}
+            - name: REDIS_URL
+              value: {{ printf "redis://:$(VALKEY_PASSWORD)@%s:6379" (include "tetrizz.valkey.fullname" .) | quote }}
+            {{- else }}
             {{- include "tetrizz.secretEnv" (dict "name" "REDIS_URL" "secret" .Values.backplane.existingSecret "key" .Values.backplane.secretKey) | nindent 12 }}
+            {{- end }}
             {{- end }}
             {{- if and .Values.metrics.enabled .Values.metrics.existingSecret }}
             {{- include "tetrizz.secretEnv" (dict "name" "METRICS_TOKEN" "secret" .Values.metrics.existingSecret "key" .Values.metrics.secretKey) | nindent 12 }}
@@ -111,10 +137,19 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if eq .Values.database.driver "sqlite" }}
+            - name: data
+              mountPath: /data/sqlite
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 16Mi
+        {{- if eq .Values.database.driver "sqlite" }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "tetrizz.sqlite.dataClaim" . }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

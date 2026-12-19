@@ -438,6 +438,32 @@ chart_repo = yaml.safe_load((ROOT / "deploy/helm/tetrizz/values.yaml").read_text
 if not chart_repo.endswith("/tetrizz-server"):
     problems.append(f"the chart pulls {chart_repo}, but the release publishes tetrizz-server")
 ok("release.yml: server and web, amd64 and arm64, SBOM and provenance, after the tag and CI checks, least permissions") if not problems else [bad(f"release.yml: {p}") for p in problems]
+# The chart goes out as an OCI artifact after the images, signed and attested, and only on a real tag run.
+chart_job = release["jobs"].get("chart", {})
+chart_steps = chart_job.get("steps", [])
+chart_text = " ".join(str(step.get("run", "")) for step in chart_steps)
+chart_problems = []
+if set(chart_job.get("needs", [])) != {"verify", "images"}:
+    chart_problems.append("the chart does not wait for `verify` and `images` (a chart must not name an image that was not published)")
+if chart_job.get("permissions") != {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}:
+    chart_problems.append("the chart job's permissions are not exactly contents read, packages, id-token and attestations write")
+if "helm package" not in chart_text or '--version "$VERSION" --app-version "$VERSION"' not in chart_text:
+    chart_problems.append("the chart is not packaged with the release's version and appVersion")
+if "helm lint --strict" not in chart_text:
+    chart_problems.append("the packaged chart is not linted with --strict")
+for needle, what in (("helm push", "pushed"), ("cosign sign", "signed")):
+    steps_with = [step for step in chart_steps if needle in str(step.get("run", ""))]
+    if len(steps_with) != 1 or "PUBLISH" not in str(steps_with[0].get("if")):
+        chart_problems.append(f"the chart is not {what} in exactly one step that only the real (tag) run takes")
+sign_step = next((str(step.get("run", "")) for step in chart_steps if "cosign sign" in str(step.get("run", ""))), "")
+if "@${{ steps.push.outputs.digest }}" not in sign_step or ":${{" in sign_step:
+    chart_problems.append("the chart is signed by tag, not by the digest that helm push printed")
+attest = next((step for step in chart_steps if str(step.get("uses", "")).startswith("actions/attest-build-provenance")), None)
+if not attest or "PUBLISH" not in str(attest.get("if")) or "digest" not in str(attest["with"].get("subject-digest")) or attest["with"].get("push-to-registry") is not True:
+    chart_problems.append("the chart's build provenance is not attested for the pushed digest")
+if not any(str(step.get("uses", "")).startswith("sigstore/cosign-installer") for step in chart_steps):
+    chart_problems.append("cosign is not installed from the pinned action")
+ok("release.yml chart job: after the images, packaged with the release's version, pushed, signed by digest and attested on a tag run only") if not chart_problems else [bad(f"release.yml chart: {p}") for p in chart_problems]
 setup_node = next(step for step in pages["jobs"]["build"]["steps"] if step.get("uses", "").startswith("actions/setup-node"))
 if setup_node["with"].get("node-version-file") == ".nvmrc":
     ok("pages.yml uses the Node version of .nvmrc")

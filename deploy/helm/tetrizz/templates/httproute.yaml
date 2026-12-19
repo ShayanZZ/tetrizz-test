@@ -1,0 +1,54 @@
+{{- if .Values.gateway.httpRoute.enabled }}
+{{- if not .Values.gateway.httpRoute.parentRefs }}
+{{- fail "gateway.httpRoute.parentRefs is empty: name the Gateway (and listener) this route attaches to" }}
+{{- end }}
+{{- if not .Values.gateway.httpRoute.hostnames }}
+{{- fail "gateway.httpRoute.hostnames is empty: name the host(s) the page and the socket are served from" }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "tetrizz.fullname" . }}
+  labels:
+    {{- include "tetrizz.labels" . | nindent 4 }}
+  {{- with .Values.gateway.httpRoute.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml .Values.gateway.httpRoute.parentRefs | nindent 4 }}
+  hostnames:
+    {{- toYaml .Values.gateway.httpRoute.hostnames | nindent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ws
+      {{- with .Values.gateway.httpRoute.socketTimeouts }}
+      timeouts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      backendRefs:
+        - name: {{ include "tetrizz.server.fullname" . }}
+          port: {{ .Values.service.port }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+        - path:
+            type: Exact
+            value: /healthz
+      backendRefs:
+        - name: {{ include "tetrizz.server.fullname" . }}
+          port: {{ .Values.service.port }}
+    {{- if .Values.web.enabled }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ include "tetrizz.web.fullname" . }}
+          port: {{ .Values.web.service.port }}
+    {{- end }}
+{{- end }}

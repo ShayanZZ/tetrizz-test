@@ -1,0 +1,23 @@
+# Restore the game's database into a new installation: a new Cluster starts from the base backup and the
+# WAL files an earlier installation left in the bucket, and stops at the time given (leave `targetTime` out to
+# go to the last archived WAL file). Use the same `backup` settings as the installation that wrote the copies
+# and the same `databaseName`; the two server names below are the whole point:
+#   recovery.serverName  the folder to READ: the Cluster name of the old installation (`<release>-postgres`).
+#   backup.serverName    the folder to WRITE: it must be new, or the operator stops with "Expected empty archive".
+# Steps and what to check afterwards: docs/DEPLOYMENT.md, "Restoring PostgreSQL".
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  cnpg:
+    enabled: true
+    databaseName: tetrizz
+    backup:
+      enabled: true
+      destinationPath: s3://tetrizz-backups/play/
+      credentials:
+        existingSecret: tetrizz-backup-s3
+      serverName: tetrizz-postgres-restored-2026-12-16
+    recovery:
+      enabled: true
+      serverName: tetrizz-postgres
+      targetTime: "2026-12-10 10:00:00+00"

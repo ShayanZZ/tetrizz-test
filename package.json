@@ -19,6 +19,8 @@
     "build:all": "npm run build && npm run build:single",
     "test": "vitest run",
     "lint": "eslint .",
+    "chart:sync": "node scripts/sync-chart-monitoring.mjs",
+    "kustomize:render": "node scripts/render-kustomize.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",

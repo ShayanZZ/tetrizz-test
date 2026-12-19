@@ -1,0 +1,128 @@
+{{- if .Values.database.cnpg.enabled }}
+{{- $c := .Values.database.cnpg }}
+{{- $b := $c.backup }}
+{{- $r := $c.recovery }}
+{{- if ne .Values.database.driver "postgres" }}
+{{- fail "database.cnpg.enabled needs database.driver postgres" }}
+{{- end }}
+{{- if .Values.database.existingSecret }}
+{{- fail "database.cnpg.enabled and database.existingSecret are both set: the server reads its address from one of them. Remove database.existingSecret to use the Cluster the chart makes" }}
+{{- end }}
+{{- if hasSuffix ":latest" $c.image }}
+{{- fail "database.cnpg.image is :latest: pin a PostgreSQL release, so that a pod restart cannot change the version" }}
+{{- end }}
+{{- if and $r.enabled (not $b.enabled) }}
+{{- fail "database.cnpg.recovery.enabled needs database.cnpg.backup.enabled: the restore reads the object store the backup section names" }}
+{{- end }}
+{{- if and $r.enabled (eq (include "tetrizz.postgres.recoverySource" .) (include "tetrizz.postgres.archiveName" .)) }}
+{{- fail (printf "database.cnpg.recovery reads the folder %q and the new Cluster would archive to the same folder: the operator stops it with \"Expected empty archive\". Set database.cnpg.backup.serverName to a name that has no copies yet (and database.cnpg.recovery.serverName to the folder you restore from)" (include "tetrizz.postgres.recoverySource" .)) }}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "tetrizz.postgres.fullname" . }}
+  labels:
+    {{- include "tetrizz.postgres.labels" . | nindent 4 }}
+spec:
+  description: {{ printf "PostgreSQL of %s" (include "tetrizz.fullname" .) | quote }}
+  instances: {{ $c.instances }}
+  imageName: {{ $c.image | quote }}
+  imagePullPolicy: {{ $c.imagePullPolicy }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.priorityClassName }}
+  priorityClassName: {{ . }}
+  {{- end }}
+  # The game needs no superuser: the operator keeps the superuser Secret off.
+  enableSuperuserAccess: false
+  # A planned change moves the primary to a replica first (a switchover) and restarts the old one after.
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+  {{- with $c.serviceAccountAnnotations }}
+  serviceAccountTemplate:
+    metadata:
+      annotations:
+        {{- toYaml . | nindent 8 }}
+  {{- end }}
+  bootstrap:
+    {{- if $r.enabled }}
+    # A new Cluster from a backup. The database and its owner are copied from the backup under the names
+    # they had there, so databaseName must be the old one; the operator makes the <cluster>-app Secret the
+    # server reads, and makes the owner role match it once the restore is done.
+    recovery:
+      source: origin
+      database: {{ $c.databaseName | quote }}
+      owner: {{ $c.databaseName | quote }}
+      {{- if or $r.targetTime $r.backupID }}
+      recoveryTarget:
+        {{- with $r.targetTime }}
+        targetTime: {{ . | quote }}
+        {{- end }}
+        {{- with $r.backupID }}
+        backupID: {{ . | quote }}
+        {{- end }}
+      {{- end }}
+    {{- else }}
+    initdb:
+      database: {{ $c.databaseName | quote }}
+      owner: {{ $c.databaseName | quote }}
+    {{- end }}
+  {{- if $r.enabled }}
+  externalClusters:
+    - name: origin
+      plugin:
+        name: {{ include "tetrizz.postgres.backupPlugin" . }}
+        parameters:
+          barmanObjectName: {{ include "tetrizz.postgres.objectStore" . | quote }}
+          serverName: {{ include "tetrizz.postgres.recoverySource" . | quote }}
+  {{- end }}
+  {{- if $b.enabled }}
+  plugins:
+    - name: {{ include "tetrizz.postgres.backupPlugin" . }}
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ include "tetrizz.postgres.objectStore" . | quote }}
+        {{- with $b.serverName }}
+        serverName: {{ . | quote }}
+        {{- end }}
+  {{- end }}
+  storage:
+    size: {{ $c.storage.size | quote }}
+    {{- with $c.storage.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  resources:
+    {{- toYaml $c.resources | nindent 4 }}
+  {{- with $c.parameters }}
+  postgresql:
+    parameters:
+      {{- range $name, $value := . }}
+      {{ $name }}: {{ $value | toString | quote }}
+      {{- end }}
+  {{- end }}
+  affinity:
+    enablePodAntiAffinity: {{ ne $c.antiAffinity "none" }}
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: {{ ternary "required" "preferred" (eq $c.antiAffinity "hard") }}
+    {{- with .Values.nodeSelector }}
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- if .Values.topologySpread.enabled }}
+  topologySpreadConstraints:
+    {{- range .Values.topologySpread.topologyKeys }}
+    - topologyKey: {{ . }}
+      maxSkew: {{ $.Values.topologySpread.maxSkew }}
+      whenUnsatisfiable: {{ $.Values.topologySpread.whenUnsatisfiable }}
+      labelSelector:
+        matchLabels:
+          cnpg.io/cluster: {{ include "tetrizz.postgres.fullname" $ }}
+    {{- end }}
+  {{- end }}
+{{- end }}

@@ -15,6 +15,9 @@ data:
   {{- end }}
   DB_POOL_MAX: {{ include "tetrizz.settingValue" .Values.database.poolMax | quote }}
   {{- end }}
+  {{- if eq .Values.database.driver "sqlite" }}
+  SQLITE_PATH: "/data/sqlite/tetrizz.db"
+  {{- end }}
   BACKPLANE: {{ .Values.backplane.type | quote }}
   {{- if eq .Values.backplane.type "redis" }}
   REDIS_KEY_PREFIX: {{ .Values.backplane.keyPrefix | quote }}

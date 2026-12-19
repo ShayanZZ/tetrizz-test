@@ -1,0 +1,22 @@
+# A snapshot of the lite mode's backup volume, taken by your storage and not by the chart (docs/DEPLOYMENT.md,
+# "Backup and restore"): the copies the CronJob writes live on a volume of the same cluster, and a snapshot
+# is the step that puts them somewhere the cluster's loss does not take with it, if your CSI driver keeps
+# snapshots outside the volume's own failure domain (most cloud drivers do; a local-disk driver does not).
+# This is one snapshot, for example before an upgrade. Taking one on a schedule is the job of what your
+# cluster already uses for it (the cloud's snapshot policy, Velero, SnapScheduler); the chart makes no
+# schedule so that there is no second backup tool to keep working.
+# The names are those of a release called `tetrizz`: the claim is `<fullname>-sqlite-backup`.
+# To restore from it, make a claim from the snapshot (`dataSource` of kind VolumeSnapshot), name it in
+# `database.sqlite.backup.storage.existingClaim`, and restore from it as the guide describes.
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: tetrizz-sqlite-backup-manual
+  labels:
+    app.kubernetes.io/name: tetrizz
+    app.kubernetes.io/instance: tetrizz
+spec:
+  # Empty uses the cluster's default VolumeSnapshotClass; name one when there are several.
+  # volumeSnapshotClassName: csi-snapclass
+  source:
+    persistentVolumeClaimName: tetrizz-sqlite-backup

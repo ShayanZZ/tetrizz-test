@@ -35,3 +35,22 @@ export function blitzGravMsForLevel(lv: number): number {
       : BLITZ_GRAV_S[BLITZ_GRAV_S.length - 1]!;
   return Math.max(1, Math.round(s * 1000));
 }
+
+/** The gravity rules of a battle or wide match: base gravity in G, then an increase per second once the margin has passed. */
+export interface VersusGravityRules {
+  /** Gravity in G (rows per 1/60 s) at the start of the match. */
+  grav: number;
+  /** G added every second after the margin; 0 keeps the gravity flat. */
+  gravInc: number;
+  /** Match time in ms before the gravity starts to rise. */
+  gravMargin: number;
+}
+
+/** Gravity in G at `timeMs` of match time: the base gravity plus the increase once the margin has passed. */
+export const versusGravityG = (rules: VersusGravityRules, timeMs: number): number =>
+  rules.grav +
+  (timeMs > rules.gravMargin ? (rules.gravInc * (timeMs - rules.gravMargin)) / 1000 : 0);
+
+/** Milliseconds per row at `timeMs` of match time; gravity is held at `maxG` so the rows per frame stay bounded. */
+export const versusGravityMs = (rules: VersusGravityRules, timeMs: number, maxG: number): number =>
+  1000 / (60 * Math.min(versusGravityG(rules, timeMs), maxG));

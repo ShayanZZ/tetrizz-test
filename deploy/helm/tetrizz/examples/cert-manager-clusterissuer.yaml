@@ -1,0 +1,35 @@
+# Let's Encrypt issuers for cert-manager (1.21 was the newest release looked up, 14 Dec 2026): one that
+# answers the HTTP-01 challenge through an Ingress, one through a Gateway API route. Use the one that
+# matches how you expose the game. Put your own address in `email`.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: you@example.org
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: example
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-gateway
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: you@example.org
+    privateKeySecretRef:
+      name: letsencrypt-gateway-account-key
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: public
+                namespace: gateways
+                kind: Gateway

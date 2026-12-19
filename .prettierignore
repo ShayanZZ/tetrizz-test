@@ -11,3 +11,6 @@ docs/PLAN.md
 apps/web/public/manifest.json
 deploy/helm/*/templates
 deploy/helm/*/README.md
+
+# Rendered from the Helm chart by scripts/render-kustomize.mjs; a test refuses a hand-made difference.
+deploy/kustomize/base/

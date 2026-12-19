@@ -101,8 +101,9 @@ Three kinds of text are yours to translate:
 - `size.bytes`, `size.kilobytes`, `size.megabytes`: a file size (`{n} KB`; `{n}` is the number,
   already written in your digits).
 - `ping.ms`: a ping (`{n}ms`).
-- `edit.numberRange`: the note under a typed value that is out of range (`{min}` and `{max}`
-  are already written in your digits).
+- `edit.rangeDecimal`, `edit.rangeWhole`: the hint under a value box while a number is typed
+  (`{min}`, `{max}` and `{digits}` are already written in your digits); `edit.notSaved` is the
+  toast when a typed value was refused (`{rule}` is the hint).
 
 The clock mark `:` and the order of a date (year, month, day, then the time: `2026-12-02  14:05`)
 stay as they are in every language; only the digits and the calendar change.

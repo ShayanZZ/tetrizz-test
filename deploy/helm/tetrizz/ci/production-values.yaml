@@ -64,3 +64,44 @@ serviceAccount:
 service:
   annotations:
     example.org/zone: a
+web:
+  replicaCount: 3
+  image:
+    digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 50m
+      memory: 48Mi
+    limits:
+      cpu: "1"
+      memory: 160Mi
+  preStopSeconds: 8
+  terminationGracePeriodSeconds: 40
+  config:
+    server:
+      url: /
+ingress:
+  enabled: true
+  className: example
+  hosts:
+    - play.example.org
+  tls:
+    - secretName: tetrizz-tls
+      hosts:
+        - play.example.org
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress
+  egress:
+    database:
+      to:
+        - ipBlock:
+            cidr: 10.20.0.0/24
+    backplane:
+      to:
+        - ipBlock:
+            cidr: 10.20.1.0/24

@@ -10,6 +10,8 @@ import { MP, qCountIdx, versusLobbyState, vsGarbageMode } from "./lobby";
 import { gameRandom } from "../core/random";
 import { stFxKick } from "./stations";
 import { onlineSessionState } from "../net/online-session";
+import { LIMITS } from "../core/limits";
+import { versusGravityG, versusGravityMs } from "@tetrizz/core";
 
 export function consumeIdx(i) {
   ensureStream(MP.ptrs[i] + 1);
@@ -229,6 +231,16 @@ export function calcLockLabel(nRows, spin, type) {
     label = clearWordText(nRows);
   }
   return { label: label, cls: cls, labelCol: labelCol };
+}
+
+/** Gravity in G at `timeMs` of match time: the base gravity plus the gravity increase once the gravity margin has passed. */
+export function vsGravityG(timeMs) {
+  return versusGravityG(versusLobbyState.vs, timeMs);
+}
+
+/** Milliseconds per row at `timeMs` of match time in the battle and wide modes; never faster than the top of the GRAVITY stepper. */
+export function vsGravMsAt(timeMs) {
+  return versusGravityMs(versusLobbyState.vs, timeMs, LIMITS.grav.max);
 }
 
 export function vsMult() {

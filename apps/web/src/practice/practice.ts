@@ -36,6 +36,7 @@ import {
   stUpdateStats,
 } from "../versus/stations";
 import { layoutMp, vsUpdateHud } from "../versus/rounds";
+import { LIMITS } from "../core/limits";
 
 const practiceState = {
   SMART_TABLE: null,
@@ -445,7 +446,11 @@ export function buildPieceModal() {
 
 export function changePracticeLevel(d) {
   if (configState.mode !== "practice") return;
-  configState.practice.level = clamp(configState.practice.level + d, 0, 20);
+  configState.practice.level = clamp(
+    configState.practice.level + d,
+    LIMITS.level.min,
+    LIMITS.level.max,
+  );
   game.level = configState.practice.levelUp
     ? configState.practice.level + Math.floor(game.lines / 10)
     : configState.practice.level;

@@ -1,0 +1,29 @@
+{{- if .Values.monitoring.dashboards.enabled }}
+{{- include "tetrizz.monitoring.needMetrics" (dict "what" "monitoring.dashboards.enabled" "Values" .Values) }}
+{{- $d := .Values.monitoring.dashboards }}
+{{- $job := include "tetrizz.monitoring.job" . }}
+{{- $ns := default .Release.Namespace $d.namespace }}
+{{- /* The dashboards of the Compose stack name the job "tetrizz" and the node exporter "node"; here they are what your Prometheus has. */}}
+{{- $sets := list (dict "name" "dashboards" "glob" "files/monitoring/dashboards/*.json") }}
+{{- if $d.analytics }}{{ $sets = append $sets (dict "name" "dashboards-analytics" "glob" "files/monitoring/dashboards-analytics/*.json") }}{{ end }}
+{{- range $set := $sets }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-%s" (include "tetrizz.fullname" $ | trunc 40 | trimSuffix "-") $set.name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tetrizz.labels" $ | nindent 4 }}
+    {{- toYaml $d.labels | nindent 4 }}
+  {{- with $d.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{- range $path, $_ := $.Files.Glob $set.glob }}
+  {{ base $path }}: |-
+    {{- $.Files.Get $path | replace `job=\"tetrizz\"` (printf `job=\"%s\"` $job) | replace `job=\"node\"` (printf `job=\"%s\"` $d.nodeJob) | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,34 @@
+# Staging: production's shape on a smaller scale, to try an update before it reaches players.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tetrizz-staging
+resources:
+  - ../../base
+  - namespace.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/environment: staging
+patches:
+  - target:
+      kind: Ingress
+      name: tetrizz
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging.play.example.org
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: staging.play.example.org
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: tetrizz-server
+      spec:
+        minReplicas: 2
+        maxReplicas: 4
+images:
+  - name: ghcr.io/shayanzz/tetrizz-server
+    newTag: "1.2.0"
+  - name: ghcr.io/shayanzz/tetrizz-web
+    newTag: "1.2.0"

@@ -1,0 +1,48 @@
+# Flux: the Helm chart itself, from the same GitRepository, with the values written here. Use this instead of the
+# Kustomization when you want the chart's options (network policies, monitoring, the CloudNativePG database and its
+# backups). A failed upgrade is rolled back by Helm and retried; a pod that never becomes ready fails the release.
+#
+# The Secrets named in the values are made outside Git, as in kustomization-production.yaml.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tetrizz
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: tetrizz
+  targetNamespace: tetrizz
+  chart:
+    spec:
+      chart: ./deploy/helm/tetrizz
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: tetrizz
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    database:
+      existingSecret: tetrizz-postgres
+    backplane:
+      existingSecret: tetrizz-valkey
+    ingress:
+      enabled: true
+      hosts:
+        - play.example.org
+      tls:
+        - secretName: tetrizz-tls
+          hosts:
+            - play.example.org
+    autoscaling:
+      server:
+        enabled: true
+        minReplicas: 3
+        maxReplicas: 12

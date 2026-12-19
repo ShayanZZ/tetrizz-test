@@ -1,0 +1,39 @@
+{{- $s := .Values.autoscaling.server }}
+{{- if and $s.enabled (eq $s.engine "keda") }}
+{{- if not $s.keda.prometheusAddress }}
+{{- fail "autoscaling.server.keda.prometheusAddress is empty: KEDA reads the number of connections from Prometheus" }}
+{{- end }}
+{{- if gt (int $s.minReplicas) (int $s.maxReplicas) }}
+{{- fail "autoscaling.server.minReplicas is above maxReplicas" }}
+{{- end }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "tetrizz.server.fullname" . }}
+  labels:
+    {{- include "tetrizz.server.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "tetrizz.server.fullname" . }}
+  minReplicaCount: {{ $s.minReplicas }}
+  maxReplicaCount: {{ $s.maxReplicas }}
+  pollingInterval: {{ $s.keda.pollingInterval }}
+  cooldownPeriod: {{ $s.keda.cooldownSeconds }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ $s.scaleDownStabilizationSeconds }}
+          selectPolicy: Min
+          policies:
+            - type: Pods
+              value: {{ $s.scaleDownPods }}
+              periodSeconds: {{ $s.scaleDownPeriodSeconds }}
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ $s.keda.prometheusAddress | quote }}
+        query: {{ default (printf "sum(tetrizz_connections{namespace=%q,service=%q})" .Release.Namespace (include "tetrizz.server.fullname" .)) $s.keda.query | quote }}
+        threshold: {{ $s.keda.connectionsPerPod | quote }}
+{{- end }}

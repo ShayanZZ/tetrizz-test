@@ -18,7 +18,7 @@ Work is split into phases and milestones (section 15). The repo zip plus docs/PR
 4. Ask questions only when essential, one at a time.
 5. At the end of each phase, give a rough estimate of how much context the chat has used and say whether to continue here or start a new chat.
 6. Keep tool output small: summarise, do not dump files or long logs.
-7. After each phase deliver the repo zip and update docs/PROGRESS.md (phase status, decisions, how to run the harness, known issues, next step).
+7. After each phase deliver the repo zip and update docs/PROGRESS.md (phase status, decisions, how to run the harness, known issues, next step). Keep it short (under 60 KB, a test checks it): move the sections older than the previous phase into docs/archive/ word for word and shorten the Status block. A "see PROGRESS, Phase X" in this plan means the live file or docs/archive/.
 8. Comments are written from scratch: purpose of each file, TSDoc on exports, "why" notes for non-obvious logic. Never refer to past fixes, phases or chat conversations.
 9. Suggested effort level: High for Phases 0, 4, 5, 6, 7, 8; Medium for 1, 2, 3, 9, 11; Max only when stuck on a hard bug.
 
@@ -240,10 +240,15 @@ Goal: a production deployment, not a demo. The server runs as several pods behin
 | 8g-3c-3 | Cluster alerts (Prometheus rules for the new metrics) (**done 10 Dec 2026**, see PROGRESS, "Phase 8g-3c-3") |
 | 8g-3c-4 | `deploy/compose/compose.cluster.yaml`, tests that start and kill real server processes (**done 11 Dec 2026**, see PROGRESS, "Phase 8g-3c-4") |
 | 8g-4 | Image publishing; the `web` image non-root and read-only; chart skeleton (server Deployment, Service, ConfigMap, Secret references, probes, security context, resources, PodDisruptionBudget, spread, values and schema); lint and schema checks in CI **Done 13 Dec 2026** (see PROGRESS, "Phase 8g-4"): the old `web` target became `edge` (the VPS front door); the new `web` target is the page alone, non-root on port 8080; `release.yml`; the chart has no `web` workload yet (8g-5) |
-| 8g-5 | `web` workload; Ingress and Gateway API routes with WebSocket timeouts; NetworkPolicy; TLS example; autoscaling |
-| 8g-6 | Data services: PostgreSQL (Secret or CloudNativePG), the backplane (external or in-chart), SQLite for the lite mode; backups and the tested restore procedure |
-| 8g-7 | Monitoring: ServiceMonitor, PrometheusRule, dashboards, pod alerts, notifier settings |
-| 8g-8 | Kustomize base and overlays, Argo CD and Flux examples; the kind job (install, rolling update, rollback, pod kill); chart publishing; `docs/KUBERNETES.md`; links from `docs/DEPLOYMENT.md` and the README; changelog |
+| 8g-5 | `web` workload; Ingress and Gateway API routes with WebSocket timeouts; NetworkPolicy; TLS example; autoscaling **Done 14 Dec 2026** (see PROGRESS, "Phase 8g-5"): the controller-specific WebSocket annotations were left to the owner of the controller, because the community Ingress NGINX is retired and the others name them differently |
+| 8g-6a | PostgreSQL by a CloudNativePG `Cluster` the chart makes (or an existing Secret); the network policy reaches it by default **Done 14 Dec 2026** (see PROGRESS, "Phase 8g-6a") |
+| 8g-6b | The backplane in the chart: an in-chart Valkey for small installs (or an external endpoint) **Done 15 Dec 2026** (see PROGRESS, "Phase 8g-6b") |
+| 8g-6c-1 | SQLite for the lite mode (one pod, a volume, a backup CronJob, a restore script) **Done 15 Dec 2026** (see PROGRESS, "Phase 8g-6c-1") |
+| 8g-6c-2 | PostgreSQL backups through the operator and the tested restore procedure **Done 16 Dec 2026** (see PROGRESS, "Phase 8g-6c-2"): through the Barman Cloud plugin (the built-in support goes in CloudNativePG 1.32); the restore is a values block, `database.cnpg.recovery`, not a hand-written manifest; "tested" means rendered, schema-checked and refused where wrong, not run on a cluster |
+| 8g-7 | Monitoring: ServiceMonitor, PrometheusRule, dashboards, pod alerts, notifier settings **Done 16 Dec 2026** (see PROGRESS, "Phase 8g-7"): the rules and dashboards of the Compose stack are copied into the chart and rendered with the right job; the pod, PostgreSQL, backup and WAL alerts are the chart's own and unit-tested with `promtool`; the notifier side is an `AlertmanagerConfig` example, because the cluster's Alertmanager is the owner's |
+| 8g-8a | Kustomize base and overlays, Argo CD and Flux examples; the backup store of the guide moved from MinIO to Garage **Done 17 Dec 2026** (see PROGRESS, "Phase 8g-8a"): the base is rendered from the chart and checked for drift, the examples are checked against the tools' schemas and the chart |
+| 8g-8b | The kind job (install, rolling update, rollback, pod kill, a backup to a Garage and a restore); chart publishing **Written 19 Dec 2026, not yet run** (see PROGRESS, "Phase 8g-8b"): `tests/kind` and the `kubernetes` job of `ci.yml` (kind 0.33.0 on Kubernetes 1.34 and 1.37, Traefik, cert-manager, CloudNativePG, the Barman Cloud plugin, a Garage), and a `chart` job in `release.yml` (OCI push to GHCR, cosign by digest, provenance); the Prometheus Operator part of the plan's kind job and the GitOps examples' switch to the OCI chart are left for after the first green run |
+| 8g-8c | `docs/KUBERNETES.md`; links from `docs/DEPLOYMENT.md` and the README; changelog |
 
 ## 14. Improvements and features
 

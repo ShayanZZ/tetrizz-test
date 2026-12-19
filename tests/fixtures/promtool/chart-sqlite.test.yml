@@ -1,0 +1,54 @@
+# Unit tests of the PrometheusRule the chart renders from ci/monitoring-sqlite-values.yaml: release "r",
+# namespace "default", one pod, the job set to tetrizz-lite, the SQLite backup CronJob (limit 36 hours = 129600 s).
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="tetrizz-lite", namespace="default", instance="10.0.0.1:8787"}'
+        values: "0x2400"
+      - series: 'kube_cronjob_status_last_successful_time{namespace="default", cronjob="r-tetrizz-sqlite-backup"}'
+        values: "0x2400"
+      - series: 'kube_cronjob_status_last_successful_time{namespace="default", cronjob="another-backup"}'
+        values: "1000000x2400"
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: TetrizzSqliteBackupTooOld
+        exp_alerts: []
+      - eval_time: 38h
+        alertname: TetrizzSqliteBackupTooOld
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The last SQLite backup is too old
+              description: The backup CronJob has not succeeded in 36 hours (monitoring.prometheusRule.backupMaxAgeHours). Look at its last Job and its pod log; the copies may also be out of space on the backup volume.
+      - eval_time: 38h
+        alertname: TetrizzSqliteBackupNeverSucceeded
+        exp_alerts: []
+      # the job override reaches the rules of the Compose file too
+      - eval_time: 5m
+        alertname: TetrizzServerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: tetrizz-lite, namespace: default, instance: "10.0.0.1:8787"}
+            exp_annotations:
+              summary: The room server does not answer /metrics
+              description: Prometheus could not scrape 10.0.0.1:8787 for 2 minutes. If it is the only server process, players cannot create or join server rooms.
+
+  # a CronJob that has existed longer than the limit and never succeeded
+  - interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="default", cronjob="r-tetrizz-sqlite-backup"}'
+        values: "0x2400"
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: TetrizzSqliteBackupNeverSucceeded
+        exp_alerts: []
+      - eval_time: 38h
+        alertname: TetrizzSqliteBackupNeverSucceeded
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: default, cronjob: r-tetrizz-sqlite-backup}
+            exp_annotations:
+              summary: The SQLite backup has never succeeded
+              description: The CronJob is older than 36 hours and none of its Jobs has completed.

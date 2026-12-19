@@ -1,0 +1,14 @@
+# The page comes from a static host; only the room server runs here, behind an Ingress.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+server:
+  allowedOrigins:
+    - https://play.example.org
+web:
+  enabled: false
+ingress:
+  enabled: true
+  hosts:
+    - rooms.example.org

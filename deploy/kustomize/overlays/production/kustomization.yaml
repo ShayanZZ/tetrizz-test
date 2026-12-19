@@ -1,0 +1,46 @@
+# Production: three to twelve server pods, a larger CPU request so that the autoscaler counts in real use, and the image tag of
+# the release. Pin the images by digest before you rely on this overlay: replace `newTag` by `digest: sha256:...` (the digest
+# of the published image, shown by GHCR and in the release workflow), so that a moved tag cannot change what runs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tetrizz
+resources:
+  - ../../base
+  - namespace.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/environment: production
+patches:
+  - target:
+      kind: Ingress
+      name: tetrizz
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: play.example.org
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: play.example.org
+  - patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: tetrizz-server
+      spec:
+        minReplicas: 3
+        maxReplicas: 12
+  - target:
+      kind: Deployment
+      name: tetrizz-server
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "2"
+images:
+  - name: ghcr.io/shayanzz/tetrizz-server
+    newTag: "1.2.0"
+  - name: ghcr.io/shayanzz/tetrizz-web
+    newTag: "1.2.0"

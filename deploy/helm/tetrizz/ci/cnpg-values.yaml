@@ -1,0 +1,27 @@
+# PostgreSQL by a CloudNativePG Cluster the chart makes: the server reads its address from the
+# operator's Secret, and the network policy lets the server reach the Cluster's pods without being told where they are.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  cnpg:
+    enabled: true
+    instances: 3
+    antiAffinity: hard
+    storage:
+      size: 20Gi
+      storageClass: fast-ssd
+    parameters:
+      shared_buffers: 128MB
+      max_connections: 100
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress
+  egress:
+    backplane:
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: valkey

@@ -35,7 +35,9 @@ plays exactly as v1.2.0 and only adds a version label to the main menu.
 pull request cancels the older run; runs on `main` always finish). `check` formats, lints,
 type-checks, tests and builds; the browser harness then runs as parallel `regression-*` jobs, each
 on the builds that `check` made; `lint-shell` runs ShellCheck on every shell script; `deploy-files`
-and `deploy-stack` check the VPS stack and start it for real. `ci-result` is the one result of all
+and `deploy-stack` check the VPS stack and start it for real; `chart` checks the Helm chart and
+`kubernetes` installs it on a kind cluster (two Kubernetes versions) and updates, rolls back, kills a
+pod, backs up and restores. `ci-result` is the one result of all
 of them (everything but the informational screenshot comparison): require that job in a branch rule
 (Settings, Branches). `tests/harness/check_ci_coverage.py` fails the run when a check, or one part
 of a split check, is in no job, so when you add a check put it in a job of `ci.yml` and in the list
@@ -81,7 +83,7 @@ deploy/           everything that runs or ships the app (see deploy/README.md): 
 scripts/          backup, restore and health-check scripts of the VPS stack
 legacy/           the untouched v1.2.0 files, used as the reference
 tests/            unit tests, regression harness, recordings, fixtures, benchmarks
-docs/             PLAN.md (the refactor plan), PROGRESS.md (status log), DEPLOYMENT.md, DOCKER.md, SERVER.md,
+docs/             PLAN.md (the refactor plan), PROGRESS.md (status log; finished phases in archive/), DEPLOYMENT.md, DOCKER.md, SERVER.md,
                   PRIVACY.md (for operators), TRANSLATING.md (adding a language)
 ```
 

@@ -95,13 +95,13 @@ describe("handling presets: names", () => {
 
 describe("handling presets: normalizeHandling", () => {
   it("clamps DAS and ARR", () => {
-    expect(normalizeHandling({ das: 5, arr: 999, sdf: 4 }, SDF_OPTS)).toEqual({
-      das: 50,
-      arr: 100,
+    expect(normalizeHandling({ das: -5, arr: 9999, sdf: 4 }, SDF_OPTS)).toEqual({
+      das: 0,
+      arr: 500,
       sdf: 4,
     });
-    expect(normalizeHandling({ das: 301.6, arr: -3, sdf: null }, SDF_OPTS)).toEqual({
-      das: 300,
+    expect(normalizeHandling({ das: 1000.6, arr: -3, sdf: null }, SDF_OPTS)).toEqual({
+      das: 1000,
       arr: 0,
       sdf: null,
     });

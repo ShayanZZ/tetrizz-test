@@ -4,7 +4,7 @@
  * what needs no tool and so runs everywhere: the schema against the server's own settings, and the
  * page-only Caddyfile against the one of the VPS stack.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -28,7 +28,7 @@ const free: Record<string, { type?: string; minimum?: number; maximum?: number }
   SCHEMA.properties.server.properties.config.properties;
 
 /** Settings the chart leaves to the server's own default on purpose. */
-const LEFT_ALONE = new Set(["POD_ID", "SQLITE_PATH"]);
+const LEFT_ALONE = new Set(["POD_ID"]);
 
 describe("the chart's schema and the server's settings", () => {
   it("knows the server's settings by name", () => {
@@ -59,6 +59,7 @@ describe("the chart's schema and the server's settings", () => {
       "DATABASE_URL",
       "DB_SCHEMA",
       "DB_POOL_MAX",
+      "SQLITE_PATH",
       "BACKPLANE",
       "REDIS_URL",
       "REDIS_KEY_PREFIX",
@@ -159,5 +160,206 @@ describe("the web image", () => {
   it("leaves the VPS stack on the front-door image, as before", () => {
     expect(read("compose.yaml")).toMatch(/target: edge/);
     expect(dockerfile).toMatch(/AS edge\nCOPY deploy\/Caddyfile \/etc\/caddy\/Caddyfile/);
+  });
+});
+
+describe("the chart's page, routes and autoscaling agree with the images and the server", () => {
+  const values = read("deploy/helm/tetrizz/values.yaml");
+  const template = (f: string): string => read(`deploy/helm/tetrizz/templates/${f}`);
+  const routes = ["ingress.yaml", "httproute.yaml"].map(template).join("\n");
+  const caddy = read("deploy/web/Caddyfile");
+  const dockerfile = read("Dockerfile");
+  const webStage = dockerfile.slice(dockerfile.indexOf("AS web\n"));
+
+  it("runs the page pods on the port, the user and the health path of the web image", () => {
+    expect(values).toMatch(/^web:[\s\S]*?^ {2}port: 8080$/m);
+    expect(caddy).toMatch(/^:8080 \{/m);
+    expect(values).toMatch(/^ {4}runAsUser: 65532$/m);
+    expect(webStage).toMatch(/^USER 65532:65532$/m);
+    expect(template("web-deployment.yaml")).toContain("path: /_health");
+    expect(caddy).toContain("handle /_health");
+  });
+
+  it("starts the page with the config.json the image itself ships", () => {
+    const shipped = JSON.parse(read("deploy/web/config.json"));
+    const text = values.slice(values.indexOf("\n  config:\n    server:"));
+    expect(text).toMatch(/^ {2}config:\n {4}server:\n {6}url: \/$/m);
+    expect(shipped).toEqual({ server: { url: "/" } });
+    expect(template("web-deployment.yaml")).toContain("mountPath: /etc/tetrizz");
+    expect(caddy).toContain("root * /etc/tetrizz");
+  });
+
+  it("names the images the release workflow publishes", () => {
+    const release = read(".github/workflows/release.yml");
+    expect(release).toContain("image: [server, web]");
+    expect(release).toContain("/tetrizz-${{ matrix.image }}");
+    expect(values).toContain("repository: ghcr.io/shayanzz/tetrizz-server");
+    expect(values).toContain("repository: ghcr.io/shayanzz/tetrizz-web");
+  });
+
+  it("routes to the room server the paths that the VPS front door sends it, and not /metrics or /readyz", () => {
+    const edge = read("deploy/Caddyfile");
+    for (const path of ["/ws", "/api/v1", "/healthz"]) {
+      expect(edge, `${path} is not routed by the VPS front door`).toContain(`handle ${path}`);
+      expect(routes, `${path} is not routed by the chart`).toContain(path);
+    }
+    expect(routes).not.toMatch(/\/metrics|\/readyz/);
+  });
+
+  it("matches /healthz exactly in both kinds of route", () => {
+    expect(template("ingress.yaml")).toContain('"/healthz" "type" "Exact"');
+    expect(template("httproute.yaml")).toMatch(/type: Exact\n\s+value: \/healthz/);
+  });
+
+  it("keeps the long timeout on the socket's rule alone", () => {
+    const route = template("httproute.yaml");
+    expect(route.match(/timeouts:/g)).toHaveLength(1);
+    expect(route.indexOf("timeouts:")).toBeLessThan(route.indexOf("/api/v1"));
+    expect(route.indexOf("value: /ws")).toBeLessThan(route.indexOf("timeouts:"));
+  });
+
+  it("states a heartbeat that the server really has", () => {
+    expect(CONFIG).toMatch(/int\("HEARTBEAT_SECONDS", 20, /);
+    expect(values).toContain("the server pings every 20 s");
+  });
+
+  it("scales on a metric the server exports, and only ever one pod at a time down", () => {
+    expect(read("apps/server/src/metrics.ts")).toContain('gauge("tetrizz_connections"');
+    expect(template("keda-scaledobject.yaml")).toContain("tetrizz_connections");
+    expect(values).toMatch(/scaleDownPods: 1$/m);
+  });
+
+  it("keeps the server's pod count out of the Deployment when an autoscaler owns it", () => {
+    for (const f of ["server-deployment.yaml", "web-deployment.yaml"])
+      expect(template(f)).toMatch(
+        /\{\{- if not \.Values\.autoscaling\.(server|web)\.enabled \}\}\n\s+replicas:/,
+      );
+  });
+
+  it("lets nothing out of the page pods and keeps the metadata address out of the notifier's reach", () => {
+    expect(template("networkpolicy.yaml")).toContain("egress: []");
+    expect(values).toContain("169.254.0.0/16");
+  });
+});
+
+describe("the chart's CloudNativePG database agrees with the server and the other stacks", () => {
+  const values = read("deploy/helm/tetrizz/values.yaml");
+  const template = (f: string): string => read(`deploy/helm/tetrizz/templates/${f}`);
+  const cluster = template("postgres-cluster.yaml");
+  const image = /image: ghcr\.io\/cloudnative-pg\/postgresql:(\d+)\.(\d+)-system-trixie/.exec(
+    values,
+  );
+
+  it("runs the PostgreSQL major that the Compose stack and CI run", () => {
+    const compose = /image: postgres:(\d+)\./.exec(read("deploy/compose/compose.postgres.yaml"));
+    const ci = /image: postgres:(\d+)\s/.exec(read(".github/workflows/ci.yml"));
+    expect(image).not.toBeNull();
+    expect(image![1]).toBe(compose![1]);
+    expect(image![1]).toBe(ci![1]);
+  });
+
+  it("hands the server an address it accepts, from the Secret key the operator makes", () => {
+    expect(template("_helpers.tpl")).toMatch(/cnpg\.enabled \}\}uri\{\{ else/);
+    expect(CONFIG).toContain("postgres:// or postgresql://");
+  });
+
+  it("keeps every pod's connections, even at the most pods, below PostgreSQL's default limit", () => {
+    const pool = Number(/poolMax: (\d+)/.exec(values)![1]);
+    const most = Number(
+      /maxReplicas: (\d+)/.exec(values.slice(values.indexOf("\nautoscaling:")))![1],
+    );
+    expect(pool * most).toBeLessThan(100);
+  });
+
+  it("makes no superuser, pins the image and names its pods the way the operator labels them", () => {
+    expect(cluster).toContain("enableSuperuserAccess: false");
+    expect(cluster).toContain('hasSuffix ":latest"');
+    expect(cluster).toContain("cnpg.io/cluster:");
+    expect(template("networkpolicy.yaml")).toContain('"cnpg.io/cluster"');
+  });
+
+  it("leaves the database owner's own Secret to the operator and offers no password value", () => {
+    expect(cluster).not.toMatch(/password/i);
+    expect(JSON.stringify(SCHEMA.properties.database.properties.cnpg.properties)).not.toMatch(
+      /password/i,
+    );
+  });
+
+  it("is refused together with an existing Secret, and with the database off", () => {
+    expect(cluster).toContain("database.existingSecret");
+    expect(cluster).toContain("needs database.driver postgres");
+  });
+});
+
+describe("the chart's Valkey agrees with the server and the Compose stack", () => {
+  const values = read("deploy/helm/tetrizz/values.yaml");
+  const template = (f: string): string => read(`deploy/helm/tetrizz/templates/${f}`);
+  const deployment = template("valkey-deployment.yaml");
+  const compose = read("deploy/compose/compose.cluster.yaml");
+  const valkeyProps = SCHEMA.properties.backplane.properties.valkey.properties;
+
+  it("runs the Valkey release that the Compose stack runs", () => {
+    const chart = /repository: docker\.io\/valkey\/valkey\n\s+# -- Tag[^\n]*\n\s+tag: (\S+)/.exec(
+      values,
+    );
+    const stack = /image: valkey\/valkey:(\S+)/.exec(compose);
+    expect(chart).not.toBeNull();
+    expect(chart![1]).toBe(stack![1]);
+  });
+
+  it("writes nothing to disk and refuses a write when full, as the Compose stack does", () => {
+    for (const line of ['save ""', "appendonly no", "maxmemory-policy noeviction"]) {
+      expect(deployment).toContain(line);
+      expect(compose).toContain(line);
+    }
+  });
+
+  it("gives the store three quarters of the pod's memory, as the Compose stack does", () => {
+    expect(template("_helpers.tpl")).toContain(
+      "div (mul 3 (int .Values.backplane.valkey.memoryMb)) 4",
+    );
+    const memory = Number(/\n\s+memoryMb: (\d+)/.exec(values)![1]);
+    const stack = /maxmemory (\d+)mb/.exec(compose);
+    expect((memory * 3) / 4).toBe(Number(stack![1]));
+  });
+
+  it("builds an address the server accepts and keeps the password out of values and arguments", () => {
+    expect(template("server-deployment.yaml")).toContain("redis://:$(VALKEY_PASSWORD)@%s:6379");
+    expect(CONFIG).toContain('parsed.protocol === "redis:"');
+    expect(Object.keys(valkeyProps).filter((k) => /password/i.test(k))).toEqual([]);
+    expect(deployment).not.toContain("--requirepass");
+    expect(deployment).toContain("exec valkey-server -");
+    expect(deployment).toContain('include "tetrizz.secretEnv" (dict "name" "VALKEY_PASSWORD"');
+    expect(template("_helpers.tpl")).toContain("secretKeyRef");
+  });
+
+  it("is one pod that is replaced and never rolled, with no budget that would block a drain", () => {
+    expect(deployment).toContain("replicas: 1");
+    expect(deployment).toContain("type: Recreate");
+    expect(
+      existsSync(join(__dirname, "..", "..", "deploy/helm/tetrizz/templates/valkey-pdb.yaml")),
+    ).toBe(false);
+  });
+
+  it("is promised to come back empty without losing rooms only because the server puts them back", () => {
+    const backplane = read("apps/server/src/backplane-redis.ts");
+    expect(backplane).toContain("The store may have lost the directory while it was away");
+    expect(backplane).toMatch(/void renew\(\);/);
+    // The comment in values.yaml wraps over lines; compare it as one text.
+    expect(values.replace(/\n\s*# /g, " ")).toContain("put the rooms they hold back by themselves");
+  });
+
+  it("is refused without its Secret, beside an address Secret and off the redis backplane", () => {
+    expect(deployment).toContain("backplane.valkey.existingSecret is empty");
+    expect(deployment).toContain(
+      "backplane.valkey.enabled and backplane.existingSecret are both set",
+    );
+    expect(deployment).toContain("backplane.valkey.enabled needs backplane.type redis");
+  });
+
+  it("offers a key prefix the server accepts, no other", () => {
+    const server = /!\/(\^[^/]+\$)\/\.test\(keyPrefix\)/.exec(CONFIG);
+    expect(server).not.toBeNull();
+    expect(SCHEMA.properties.backplane.properties.keyPrefix.pattern).toBe(server![1]);
   });
 });

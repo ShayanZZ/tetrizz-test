@@ -1,0 +1,41 @@
+# Deny by default, with the way in and the ways out named; the server autoscaled by HPA.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+metrics:
+  enabled: true
+  existingSecret: tetrizz-metrics
+notifier:
+  existingSecret: tetrizz-notify
+web:
+  enabled: true
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+  egress:
+    database:
+      to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: tetrizz
+    backplane:
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: valkey
+autoscaling:
+  server:
+    enabled: true
+    engine: hpa
+    targetMemoryUtilizationPercentage: 80

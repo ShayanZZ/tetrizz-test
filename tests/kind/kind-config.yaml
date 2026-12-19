@@ -1,0 +1,15 @@
+# Four nodes, like a small cluster: the control plane (which takes no workloads) and three workers, so
+# that the server's pods can be spread over several nodes. Port 8080 of the machine reaches the
+# ingress controller's NodePort (30080), which is how the checks talk to the site.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: 127.0.0.1
+        protocol: TCP
+  - role: worker
+  - role: worker
+  - role: worker

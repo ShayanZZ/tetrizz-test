@@ -1,0 +1,17 @@
+{{- if .Values.backplane.valkey.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tetrizz.valkey.fullname" . }}
+  labels:
+    {{- include "tetrizz.valkey.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey
+      protocol: TCP
+  selector:
+    {{- include "tetrizz.valkey.selectorLabels" . | nindent 4 }}
+{{- end }}

@@ -1,0 +1,52 @@
+# The chart as the kind job installs it: three server pods and two page pods behind the Traefik ingress,
+# the chart's own Valkey, PostgreSQL by CloudNativePG with a backup to the Garage of the job. Images are
+# the ones the job built and loaded (run.sh sets the tag). The Secrets named here are made by run.sh.
+replicaCount: 3
+
+image:
+  repository: tetrizz-server
+  pullPolicy: IfNotPresent
+
+web:
+  image:
+    repository: tetrizz-web
+    pullPolicy: IfNotPresent
+
+server:
+  allowedOrigins:
+    - http://tetrizz.kind.test:8080
+  config:
+    HANDOVER_ON_STOP: true
+
+# On, with no token: the job reads each pod's /metrics from inside the pod to find the pod that holds a room.
+metrics:
+  enabled: true
+
+backplane:
+  valkey:
+    enabled: true
+    existingSecret: tetrizz-valkey-auth
+
+database:
+  cnpg:
+    enabled: true
+    # One instance: PostgreSQL's own failover is the operator's business, the job is about this chart.
+    instances: 1
+    storage:
+      size: 1Gi
+    backup:
+      enabled: true
+      destinationPath: s3://tetrizz-backups/play/
+      endpointURL: http://garage.garage.svc.cluster.local:3900
+      addressingStyle: path
+      credentials:
+        existingSecret: tetrizz-backup-s3
+        regionKey: AWS_REGION
+      checksumWhenRequired: true
+      retentionPolicy: 7d
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - tetrizz.kind.test

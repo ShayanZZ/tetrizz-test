@@ -146,11 +146,239 @@ Supabase or other relay brokers can be added to that `config.json` (see the comm
 ## Kubernetes
 
 The Helm chart in `deploy/helm/tetrizz` (its README lists every value) runs the room server as several pods behind one
-Service. It needs a Valkey or Redis server and, for the analytics, PostgreSQL, each by reference to an existing Secret;
-the schema refuses an installation that would lose rooms (several pods on the memory backplane, SQLite with several
-pods). The images come from `docs/DOCKER.md` ("Published images"). This is the first part of the chart: the room server,
-its Service and its disruption budget. The page workload, the Ingress or Gateway routes, network policies, autoscaling,
-data services, monitoring and the install guide follow in the next parts of Phase 8g.
+Service and the page as a second Deployment, with an Ingress or Gateway API route, network policies and autoscaling as
+options. The room server needs a Valkey or Redis server and, for the analytics, PostgreSQL. Each is either named by an
+existing Secret or, for a small install, made by the chart: a CloudNativePG `Cluster` (`database.cnpg.enabled`; install
+the operator first) and one Valkey pod (`backplane.valkey.enabled`, with the Secret of its password; one pod is one point
+of failure, and the values say what a restart of it costs). The schema refuses an installation that would lose rooms
+(several pods on the memory backplane). The images come from `docs/DOCKER.md` ("Published images"). The chart's
+PostgreSQL can be backed up to an object store and restored, and the chart can make the monitoring objects for the
+Prometheus Operator and Grafana (both below). The install guide follows in the next part of Phase 8g.
+
+### The lite mode: SQLite on one pod
+
+For a small install that needs neither Valkey nor PostgreSQL: `database.driver: sqlite`, `backplane.type: memory` and
+`replicaCount: 1` (`deploy/helm/tetrizz/ci/sqlite-values.yaml` is the whole file). The server keeps its analytics in one SQLite
+file on a volume (`database.sqlite.storage`; a local or block volume, not NFS). The price is one pod: the server is updated by
+`Recreate` (two pods on one file would corrupt it), so an upgrade restarts it and the players reconnect, and a node that fails
+takes the server with it until the pod starts elsewhere. The schema refuses `sqlite` with several pods, an autoscaler, the Redis
+backplane or a CloudNativePG `Cluster`. The claims are kept when the release is uninstalled
+(`helm.sh/resource-policy: keep`); delete them by hand when the data is no longer wanted.
+
+**Backup.** A CronJob (`database.sqlite.backup`, daily at 03:17 by default) runs the server image on the node where the server
+pod runs (a `ReadWriteOnce` volume is on one node only), takes a snapshot of the live database (`VACUUM INTO`, no downtime),
+compresses it, reads the compressed copy back and checks it (integrity, the tables of the schema), and only then keeps it:
+7 daily copies in `daily/` and 4 weekly ones in `weekly/` on a second volume. A failed check fails the Job and keeps no copy.
+Look at the last runs with `kubectl get cronjob,job` and `kubectl logs job/<name>`; make one now with
+`kubectl create job --from=cronjob/<release>-tetrizz-sqlite-backup backup-now`. **The copies are in the same cluster.** Copy the
+backup volume off-site as well (a `VolumeSnapshot` of the backup volume, or your backup tool); the chart does not do that.
+
+**Off-site copies.** The CronJob writes to a second volume of the same cluster, so a lost cluster takes the copies with the game.
+The step that puts them elsewhere is a **snapshot of the backup volume, taken by your storage**: a CSI `VolumeSnapshot`, which a
+cloud driver keeps outside the volume's own failure domain (a driver for a local disk does not: check yours). The chart has no hook
+that runs a command of yours. Such a hook could not be tested here, and the day a restore needs it is the worst day to find that it
+never worked; a snapshot is the storage layer's own, much used way. `examples/sqlite-backup-volumesnapshot.yaml` is one snapshot
+(before an upgrade, say); take them on a schedule with whatever your cluster already uses (the cloud's snapshot policy, Velero,
+SnapScheduler), because a second scheduler inside this chart would only be one more thing to keep working. To restore from a
+snapshot, make a claim from it (`dataSource` of kind `VolumeSnapshot`), name it in `database.sqlite.backup.storage.existingClaim`,
+and restore as below. If you would rather keep the copies in an object store, the CloudNativePG route (below) already does that for
+PostgreSQL; the lite mode has no such option.
+
+**Restore.** Try it once on a test install, before you need it.
+
+1. Stop the server: `kubectl scale deployment/<server> --replicas=0`.
+2. Edit `deploy/helm/tetrizz/examples/sqlite-restore-pod.yaml` (the names of your release, the image tag of the running server,
+   the backup file: the Job's log names each copy, or list them with the `ls` command in the file's header) and apply it.
+3. `kubectl logs pod/tetrizz-sqlite-restore`. The script checks the backup first and refuses if the database is still open. It does
+   not delete the database that was in place: it moves it, with its side files, into `before-restore-<time>/` on the data volume.
+4. `kubectl delete pod tetrizz-sqlite-restore`, then `kubectl scale deployment/<server> --replicas=1`, and wait for `/readyz`.
+5. When the restored game is right, remove the old database: `kubectl exec deployment/<server> -- rm -r /data/sqlite/before-restore-<time>`.
+
+On a lost volume: make the claims again (`helm upgrade` does when they are gone, or name your own with `existingClaim`), put the
+last off-site copy on the backup volume, and restore from it the same way; an empty data volume needs no `before-restore`.
+What is tested: the backup and restore scripts and the snapshot tool are run for real against databases the server made
+(`tests/server/sqlite-lite-mode.test.ts`: a live snapshot, rotation, a damaged database or backup refused, a restore refused
+while the database is open, an empty volume), and the chart's rendering is checked by `tests/harness/check_chart.py`. A cluster
+has not run them yet: that is the kind job of part 8g-8.
+
+### Backing up PostgreSQL (CloudNativePG)
+
+`database.cnpg.backup` makes the `Cluster` keep two things in an S3-compatible bucket: every WAL file as soon as it is complete,
+and a base backup on a schedule (daily at 03:17 by default, taken from a replica when there is one). Together they let a restore
+stop at any moment inside the retention window (30 days by default), and the copies are outside the cluster, so they survive it.
+It uses the Barman Cloud **plugin** of CloudNativePG: the operator's built-in Barman Cloud support is deprecated and 1.31 is the
+last release that has it, so the chart does not use it.
+
+**The object store.** Any S3-compatible service works. This guide starts with **Garage**, a small, maintained store that one
+machine can run (`deploy/garage/`), and is the recommendation for the first real install. Why this one, as read on 17 Dec 2026:
+
+- It is alive and funded: v2.6.0 came out on 25 November 2026 with an administration page paid for by NLnet, the 1.x line
+  was retired on purpose, an official Helm chart exists, and GitLab's migration guide away from its bundled MinIO offers Garage as
+  one option. It is developed by a French non-profit, Deuxfleurs, not by a company that sells a paid edition.
+- It is small: one static program, no database to run beside it, and a single-node mode (`--single-node`) that makes the
+  layout, a bucket and a key from environment variables on the first start.
+- It does what Barman Cloud needs: `PutObject`, multipart upload, `ListObjectsV2`, `DeleteObjects`.
+
+What it does not do, so that you know before you rely on it: **no object versioning and no Object Lock yet** (its
+maintainers plan versioning for 2027), no server-side encryption, and one node holds one copy, so the machine's disk is the
+only copy of your backups. Run it **on a machine that is not part of the cluster** (a small second VPS is enough) and back that
+machine's volume up like any disk. Garage is AGPL-3.0; that matters only if you change its code and offer the changed program
+to others, not for running it. The other maintained choices: **RustFS** (Apache 2.0; the plugin's documentation and
+CloudNativePG's own tests now use it, but it reached 1.0 only in September 2026 and had several security fixes during its alpha
+releases, so give it time before it holds the only copy), **SeaweedFS** (Apache 2.0, has versioning and Object Lock, more parts
+to run), AIStor (MinIO's commercial product), Ceph RGW (made for a data centre, too much for this), or a cloud bucket.
+
+`ci/cnpg-backup-values.yaml` is the setup for a self-hosted store like Garage: an endpoint behind its own certificate
+authority, path-style addressing, the checksum switch below. The values do not change between stores except the endpoint,
+`addressingStyle`, the CA and `checksumWhenRequired`. The plugin takes Amazon S3 as its reference implementation, so a problem
+that appears on one store only is that store's incompatibility. **Nothing here was run against Garage** (no cluster and no
+Docker in the sandbox that wrote this); the kind job planned for the end of Phase 8g backs up to a Garage and restores. Until
+you have seen it yourself, take the first backup and then **restore it once into a test cluster** before you trust the store,
+whichever it is.
+
+To run Garage on its own machine:
+
+```sh
+cd deploy/garage && cp env.example .env      # fill in .env with the commands it names
+docker compose up -d
+```
+
+Garage does not speak HTTPS itself, and the S3 port carries your keys. The compose file binds it to the loopback address; put a
+reverse proxy with a certificate in front of it. With Caddy on the same machine, this is all of it:
+
+```
+s3.backups.example.org {
+	reverse_proxy 127.0.0.1:3900
+}
+```
+
+(or keep the port on a private network such as WireGuard and use `endpointCA` for your own certificate authority). For a test,
+or when a second cluster is the "other machine", Garage's own chart runs it inside Kubernetes: `helm repo add garage
+https://garagehq.deuxfleurs.fr/_helm`, then `helm install --create-namespace --namespace garage garage garage/garage --set
+garage.singleNode=true`. Inside the cluster it is not off-site.
+
+Before the first install:
+
+1. The operator (1.30 or newer; the chart's schemas are those of 1.31) and **cert-manager** run in the cluster, and the plugin is
+   installed **in the operator's namespace** (usually `cnpg-system`), for example:
+
+   ```sh
+   kubectl apply -f https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml
+   ```
+
+   (or with the plugin's Helm chart; its installation page lists the checks). The chart installs neither the operator nor the
+   plugin.
+
+2. The bucket exists (nothing in the chart makes it; Garage's `GARAGE_DEFAULT_BUCKET` does) and you have a Secret with its keys:
+   `kubectl create secret generic tetrizz-backup-s3 --from-literal=ACCESS_KEY_ID=... --from-literal=ACCESS_SECRET_KEY=... --from-literal=AWS_REGION=garage`
+   (the region is the `s3_region` of `deploy/garage/garage.toml`; name its key with `credentials.regionKey: AWS_REGION`).
+   On a cloud with roles (EKS, GKE) use `credentials.inheritFromIAMRole` and put the role on the instances' service account with
+   `database.cnpg.serviceAccountAnnotations` instead.
+3. Values (`deploy/helm/tetrizz/ci/cnpg-backup-values.yaml` is a whole file for Garage or another S3-compatible service of your
+   own, `cnpg-backup-iam-values.yaml` one for Amazon S3 with a role): `backup.enabled`, `backup.destinationPath: s3://bucket/folder/`
+   and `backup.credentials.existingSecret`. Some S3-compatible services need `addressingStyle: path` and
+   `checksumWhenRequired: true` (uploads otherwise fail with an `x-amz-content-sha256` error). A service of another provider
+   (Azure, Google Cloud) works through an `ObjectStore` you make yourself, named in `backup.existingObjectStore`.
+
+The chart then makes an `ObjectStore` (where, with what keys, how long to keep), a `ScheduledBackup`, and the plugin entry of the
+`Cluster`. `immediate: true` takes the first backup at once, so a wrong bucket or key shows in minutes: look at
+`kubectl get backup,scheduledbackup`, `kubectl describe backup <name>` and `kubectl cnpg status <cluster>` (the WAL archiving
+line) after the install. The plugin deletes what falls out of the retention window after the next backup; set no bucket
+lifecycle rule that removes objects the plugin still needs (the plugin's object store page has a section on it). The chart makes
+no network policy for the PostgreSQL pods: if your namespace denies egress, allow HTTPS to the object store. The plugin's sidecar
+in each instance pod has `backup.sidecar.resources`, **not measured on a cluster**: if it is killed for memory, WAL files
+stay on the primary's volume until it fills, so watch for restarts of the sidecar in the first days.
+
+### Restoring PostgreSQL
+
+A restore makes a **new** `Cluster` from the copies in the bucket (disaster recovery, a copy for a test, or a point in time); it
+does not change a database that runs. Try it once on a scratch namespace before you need it.
+
+1. In the target cluster: the operator, cert-manager and the plugin as above, and the Secrets you need again. The operator does
+   not back up Secrets: make `tetrizz-backup-s3` and the Valkey Secret yourself.
+2. Find the folder to read. It is the `Cluster` name of the installation that wrote the copies (`<release>-tetrizz-postgres`,
+   see `kubectl get cluster` there), or its `backup.serverName` if it had one. In the bucket each folder under
+   `destinationPath` holds `base/` and `wals/`.
+3. Copy `deploy/helm/tetrizz/examples/cnpg-restore-values.yaml` and set **two different folders**: `recovery.serverName` is the
+   one to read, `backup.serverName` is the one the new `Cluster` writes to, which must have no copies yet. If they were the same,
+   the operator would stop the new `Cluster` at `Setting up primary` with `Expected empty archive`; the chart refuses the values
+   before that happens. Keep the same `backup.destinationPath`, credentials and `databaseName` as the old installation (the
+   database and its owner are copied from the backup under their old names). `recovery.targetTime` (with a time zone, for example
+   `2026-12-10 10:00:00+00`) stops at that moment; `recovery.backupID` starts from a given base backup; with neither it goes to
+   the last archived WAL file.
+4. `helm install` it. Watch `kubectl get cluster -w` and the pods: first a recovery pod that fetches the base backup and replays
+   the WAL, then the instances. The operator makes the `<cluster>-app` Secret the server reads and, once the restore is done,
+   makes the owner role match it.
+5. Check the data (`kubectl cnpg psql <cluster> -- -d <databaseName> -c '\dt'` and a count on a table you know), `/readyz` of the
+   server, and that `kubectl get backup` shows the first backup of the new folder.
+6. Keep the `recovery` values in later `helm upgrade`s. The operator reads `bootstrap` when it first makes the `Cluster`; what it
+   does if an upgrade drops them is not tried here. A trial in a scratch namespace leaves a folder in the bucket (the new
+   `backup.serverName`): delete it by hand when you are done.
+
+What is tested here and what is not: the chart's rendering, its refusals (a backup with no destination or keys, a restore that
+writes where it reads, a time with no time zone, ...) and every field it writes against the CRD schemas of the plugin and the
+operator (`tests/harness/check_chart.py`, `tests/server/cnpg-backup.test.ts`). The behaviour was read in the CloudNativePG 1.31
+and Barman Cloud plugin 0.16.0 documents on 16 Dec 2026. **No cluster ran a backup or a restore**: the plugin's sidecar, the
+first backup, a restore to a time and the owner's access after a restore are first run in a real cluster (part 8g-8 adds a kind
+job for the chart; the object store there would be a local S3-compatible service).
+
+### Monitoring on Kubernetes
+
+The chart can make the objects that connect the room server to a Prometheus Operator (kube-prometheus-stack, or the operator on
+its own) and to Grafana. Each is **off** and all of them need `metrics.enabled`, because the server answers `/metrics` only then.
+The chart does not look for the custom resource definitions: `helm template` and GitOps tools have no cluster to ask, so you
+switch on what your cluster has. `deploy/helm/tetrizz/ci/monitoring-values.yaml` is a whole file with everything on.
+
+| Value                               | Makes                                                                                                                                        | The cluster needs                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `monitoring.serviceMonitor.enabled` | a ServiceMonitor for `/metrics` of every server pod (a bearer token from `metrics.existingSecret`, when you set one)                         | the Prometheus Operator's CRDs                                  |
+| `monitoring.podMonitor.enabled`     | a PodMonitor for the PostgreSQL pods of the chart's `Cluster` (`database.cnpg.enabled`); the operator's own `enablePodMonitor` is deprecated | the same                                                        |
+| `monitoring.prometheusRule.enabled` | one PrometheusRule with the alerts below                                                                                                     | the same, and kube-state-metrics for the pod and CronJob alerts |
+| `monitoring.dashboards.enabled`     | a ConfigMap with the three operations dashboards (`analytics: true` adds the two business ones)                                              | Grafana with its dashboard sidecar                              |
+
+Set `monitoring.labels` to what your Prometheus selects by (with kube-prometheus-stack, `release: <its release name>`) and
+`monitoring.namespace` if it watches one namespace only. The Secret of the bearer token must then also exist in that namespace:
+the operator reads a scrape credential from the namespace of the ServiceMonitor. With `networkPolicy.enabled`, add the
+Prometheus pods to `networkPolicy.metricsFrom`, or the scrape is refused. The KEDA scaler's query (`autoscaling.server.keda`)
+matches the series a ServiceMonitor produces (`service` and `namespace` labels).
+
+**One source.** The alerts of `deploy/prometheus/rules/tetrizz.yml` (the server, and the shared backplane when there is one) and
+the dashboards of `deploy/grafana` are the files the Docker stack loads. A chart can read only its own folder, so
+`deploy/helm/tetrizz/files/monitoring/` holds byte-for-byte copies, which `node scripts/sync-chart-monitoring.mjs` refreshes and
+`tests/server/chart-monitoring.test.ts` refuses to let drift. Only the `job` label differs: the Docker stack's series are `job="tetrizz"`;
+a ServiceMonitor names the job after the Service, so the chart rewrites it when it renders (`monitoring.prometheusRule.job` for a
+Prometheus that scrapes the server another way). The rules assume one release per namespace and Prometheus; two releases with the
+same name in two namespaces would share a job.
+
+**The alerts of the chart** are in `files/monitoring/chart-rules.yml`, each group made only when it applies:
+
+| Group                     | Alerts                                                                                                                                                                             | Made when                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `tetrizz-pods`            | no server answers; fewer servers than the chart is set to run; pods not available; restarts; crash loop; killed for memory                                                         | `monitoring.prometheusRule.pods`                                                   |
+| `tetrizz-postgres`        | PostgreSQL down; no metrics from the database pods                                                                                                                                 | `database.cnpg.enabled` and `monitoring.prometheusRule.database`                   |
+| `tetrizz-postgres-backup` | last base backup too old; last backup failed; no backup metrics; WAL archiving failing; WAL files waiting to be archived (the primary's disk fills); the backup sidecar restarting | the same, and `database.cnpg.backup.enabled`                                       |
+| `tetrizz-sqlite-backup`   | last SQLite backup too old; none has ever succeeded                                                                                                                                | `database.driver: sqlite`, its backup on, and `monitoring.prometheusRule.database` |
+
+`backupMaxAgeHours` (36 by default, for a daily schedule) is the age at which a missing backup is an alert; set it to your longest
+normal gap. There is no alert on rooms adopted by another pod: every rolling update hands rooms over, so it would fire on every
+release; a pod that died is `TetrizzRoomsAbandoned`, in the shared backplane group. The PostgreSQL alerts read the PodMonitor's
+series; without it, `TetrizzPostgresMetricsMissing` says so after 15 minutes. The backup metrics are the Barman Cloud plugin's
+(`barman_cloud_cloudnative_pg_io_*`); the operator's older `cnpg_collector_*backup*` ones are deprecated and not used.
+
+**Delivering the alerts** is the cluster's Alertmanager's job. `examples/alertmanagerconfig.yaml` routes them to Telegram and
+Discord the way `deploy/alertmanager` does for the Docker stack (critical every hour, the rest every four); the server's own
+notifier (`notifier.existingSecret`) keeps reporting what only the server sees from inside.
+
+**The dashboards** read a Prometheus data source with the uid `prometheus` (kube-prometheus-stack's default), one panel of the
+health dashboard reads a Loki one with the uid `loki`, its host panel reads the node exporter's job (`monitoring.dashboards.nodeJob`,
+`node-exporter` by default), and the business dashboards read a PostgreSQL data source with the uid `tetrizz-db` that you make in
+Grafana with a read-only role. The chart makes none of the data sources.
+
+What is tested: the rendering and schemas of every object (`tests/harness/check_chart.py`, with kubeconform and the Prometheus
+Operator's schemas), that every selector, port, token, job, namespace and pod pattern matches what the chart renders, and the
+alerts themselves with `promtool test rules` on the rendered rules (`tests/fixtures/promtool`). What is not: none of it has run on a
+cluster, so the metric names of kube-state-metrics, CloudNativePG and the plugin are those of their documentation and
+sources, not of a live scrape. Part 8g-8 is where that changes.
 
 ## A static host plus your own server
 

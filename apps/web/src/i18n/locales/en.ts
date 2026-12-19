@@ -990,7 +990,9 @@ export const messages = {
   "size.kilobytes": "{n} KB",
   "size.megabytes": "{n} MB",
   "ping.ms": "{n}ms",
-  "edit.numberRange": "Enter a number between {min} and {max}",
+  "edit.rangeDecimal": "Allowed: {min} to {max}, up to {digits} decimals",
+  "edit.rangeWhole": "Allowed: whole numbers from {min} to {max}",
+  "edit.notSaved": "Not saved. {rule}",
 
   // The words of the menu screens' dialogs and notes that `ui/screens.ts` still wrote itself (10e-3e-5b)
   "options.saved": "Settings saved ✓",

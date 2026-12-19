@@ -1,0 +1,43 @@
+{{- if eq .Values.database.driver "sqlite" }}
+{{- $s := .Values.database.sqlite }}
+{{- if not $s.storage.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tetrizz.sqlite.dataClaim" . }}
+  labels:
+    {{- include "tetrizz.sqlite.labels" . | nindent 4 }}
+  annotations:
+    # The game's data outlives the release: `helm uninstall` leaves the claim, delete it by hand.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $s.storage.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $s.storage.size | quote }}
+{{- end }}
+{{- if and $s.backup.enabled (not $s.backup.storage.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tetrizz.sqlite.backupClaim" . }}
+  labels:
+    {{- include "tetrizz.sqlite.backup.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $s.backup.storage.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $s.backup.storage.size | quote }}
+{{- end }}
+{{- end }}

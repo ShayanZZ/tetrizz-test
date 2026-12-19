@@ -1,0 +1,171 @@
+# Alerts that only make sense on Kubernetes, so they are not in deploy/prometheus. Everything between
+# two @ signs is filled in by templates/monitoring-prometheusrule.yaml; nothing else in this file is
+# changed when it is rendered, so promtool can read it after the same replacement (tests/fixtures/chart-rules.test.yml).
+#
+# Metrics: `up` (the ServiceMonitor), kube-state-metrics (kube_deployment_*, kube_pod_*,
+# kube_pod_init_container_*, kube_cronjob_*), the CloudNativePG exporter (cnpg_collector_*,
+# cnpg_pg_stat_archiver_*) and the Barman Cloud plugin (barman_cloud_cloudnative_pg_io_*).
+# A group is rendered only when its values are on; see the table in docs/DEPLOYMENT.md.
+groups:
+  - name: tetrizz-pods
+    rules:
+      - alert: TetrizzNoServer
+        expr: absent(up{job="@JOB@", namespace="@NAMESPACE@"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No room server answers
+          description: Prometheus has reached no room server for 2 minutes. Players cannot create or join server rooms. Look at "kubectl -n @NAMESPACE@ get pods" and at the ServiceMonitor if the pods are running.
+
+      - alert: TetrizzFewerServers
+        # Fewest pods the chart is set to run: replicaCount, or autoscaling.server.minReplicas.
+        expr: count(up{job="@JOB@", namespace="@NAMESPACE@"} == 1) < @MIN_SERVERS@
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Fewer room servers than the chart is set to run
+          description: Only {{ $value }} of @MIN_SERVERS@ room servers have answered /metrics for 5 minutes. A pod may be stuck, evicted or unschedulable ("kubectl -n @NAMESPACE@ describe pod").
+
+      - alert: TetrizzPodsUnavailable
+        # A rolling update with maxUnavailable 0 never shows here; a pod that cannot become ready does.
+        expr: max by (deployment) (kube_deployment_status_replicas_unavailable{namespace="@NAMESPACE@", deployment=~"@SERVER@|@WEB@"}) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.deployment }} has pods that are not available"
+          description: "{{ $value }} pods of {{ $labels.deployment }} have not been ready for 15 minutes. Look at the pod events and at the readiness probe (/readyz also fails when the shared store or the database is out of reach)."
+
+      - alert: TetrizzPodRestarting
+        expr: sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="@NAMESPACE@", pod=~"(@SERVER@|@WEB@|@VALKEY@)-.+"}[30m])) > 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.pod }} restarted more than twice in 30 minutes"
+          description: "Look at the previous container's log (kubectl logs --previous) and at the reason it stopped."
+
+      - alert: TetrizzPodCrashLooping
+        expr: max by (pod, container) (max_over_time(kube_pod_container_status_waiting_reason{namespace="@NAMESPACE@", pod=~"(@SERVER@|@WEB@|@VALKEY@)-.+", reason="CrashLoopBackOff"}[5m])) >= 1
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.pod }} is in CrashLoopBackOff"
+          description: The container has been starting and failing for 15 minutes.
+
+      - alert: TetrizzPodOOMKilled
+        expr: >-
+          increase(kube_pod_container_status_restarts_total{namespace="@NAMESPACE@", pod=~"(@SERVER@|@WEB@|@VALKEY@)-.+"}[10m]) > 0
+          and on (namespace, pod, container)
+          kube_pod_container_status_last_terminated_reason{namespace="@NAMESPACE@", reason="OOMKilled"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.pod }} was killed for using too much memory"
+          description: "Its memory limit is too low for the load, or the heap ceiling (server.heapMb) is too close to it. Rooms of a killed server are adopted by the others, and their players reconnect."
+
+  - name: tetrizz-postgres
+    rules:
+      - alert: TetrizzPostgresDown
+        expr: cnpg_collector_up{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL in {{ $labels.pod }} is not up"
+          description: The exporter of the instance reports PostgreSQL down for 5 minutes. With no primary the servers answer 503 on /readyz.
+
+      - alert: TetrizzPostgresMetricsMissing
+        # Nothing scraped means no database alert can fire: the PodMonitor is off, does not match the Prometheus, or the exporter is unreachable.
+        expr: absent(cnpg_collector_up{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"})
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: No metrics from the PostgreSQL pods
+          description: Prometheus has no cnpg_collector_up for @POSTGRES@ since 15 minutes. Turn on monitoring.podMonitor, or check that your Prometheus selects the PodMonitor (monitoring.labels).
+
+  - name: tetrizz-postgres-backup
+    rules:
+      - alert: TetrizzPostgresBackupTooOld
+        expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"}) > @BACKUP_MAX_AGE@
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: The last PostgreSQL base backup is too old
+          description: No backup has completed in @BACKUP_MAX_HOURS@ hours (monitoring.prometheusRule.backupMaxAgeHours). Look at "kubectl -n @NAMESPACE@ get backups", the ScheduledBackup and the object store credentials.
+
+      - alert: TetrizzPostgresBackupFailed
+        expr: max(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"}) > max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"})
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The last PostgreSQL base backup failed
+          description: A backup failed after the last one that succeeded. The Backup object and the plugin sidecar's log (container plugin-barman-cloud) say why.
+
+      - alert: TetrizzPostgresBackupMetricsMissing
+        expr: absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"})
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: No backup metrics from the Barman Cloud plugin
+          description: Without them the two alerts on the age and the failure of backups cannot fire. The plugin may not be installed or the PodMonitor may be off.
+
+      - alert: TetrizzPostgresWalArchiveFailing
+        expr: sum by (pod) (rate(cnpg_pg_stat_archiver_failed_count{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+"}[10m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.pod }} fails to archive its WAL files"
+          description: Archiving to the object store has been failing for 10 minutes. Check the bucket, the credentials and the network to the store (networkPolicy, DNS, the CA).
+
+      - alert: TetrizzPostgresWalBacklog
+        # The primary keeps every WAL file that is not archived: when this stays high its disk fills up and PostgreSQL stops.
+        expr: max by (pod) (cnpg_collector_pg_wal_archive_status{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+", value="ready"}) > @WAL_READY@
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.pod }} holds {{ $value }} WAL files that are not archived"
+          description: The files stay on the primary's disk until they are archived. Fix the archiving (see TetrizzPostgresWalArchiveFailing) before the volume is full, or PostgreSQL stops.
+
+      - alert: TetrizzPostgresBackupSidecarRestarting
+        expr: >-
+          increase(kube_pod_init_container_status_restarts_total{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+", container="plugin-barman-cloud"}[30m]) > 0
+          or
+          increase(kube_pod_container_status_restarts_total{namespace="@NAMESPACE@", pod=~"@POSTGRES@-[0-9]+", container="plugin-barman-cloud"}[30m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The backup sidecar of {{ $labels.pod }} restarted"
+          description: Most often it ran out of memory (database.cnpg.backup.sidecar.resources), and while it is down WAL files are not archived.
+
+  - name: tetrizz-sqlite-backup
+    rules:
+      - alert: TetrizzSqliteBackupTooOld
+        expr: time() - max(kube_cronjob_status_last_successful_time{namespace="@NAMESPACE@", cronjob="@SQLITE_BACKUP@"}) > @BACKUP_MAX_AGE@
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The last SQLite backup is too old
+          description: The backup CronJob has not succeeded in @BACKUP_MAX_HOURS@ hours (monitoring.prometheusRule.backupMaxAgeHours). Look at its last Job and its pod log; the copies may also be out of space on the backup volume.
+
+      - alert: TetrizzSqliteBackupNeverSucceeded
+        # The CronJob exists for longer than the limit and has no successful run at all.
+        expr: >-
+          absent(kube_cronjob_status_last_successful_time{namespace="@NAMESPACE@", cronjob="@SQLITE_BACKUP@"})
+          and on ()
+          (time() - max(kube_cronjob_created{namespace="@NAMESPACE@", cronjob="@SQLITE_BACKUP@"}) > @BACKUP_MAX_AGE@)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The SQLite backup has never succeeded
+          description: The CronJob is older than @BACKUP_MAX_HOURS@ hours and none of its Jobs has completed.

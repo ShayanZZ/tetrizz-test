@@ -366,6 +366,8 @@ describe("stepper values and typed numbers", () => {
     expect(controls).not.toContain("Enter a number between");
     expect(controls).toContain("readNumberText(inp.value)");
     expect(controls).not.toMatch(/inp\.value = String\(/);
-    expect(messages["edit.numberRange"]).toBe("Enter a number between {min} and {max}");
+    expect(messages["edit.rangeDecimal"]).toBe("Allowed: {min} to {max}, up to {digits} decimals");
+    expect(messages["edit.rangeWhole"]).toBe("Allowed: whole numbers from {min} to {max}");
+    expect(messages["edit.notSaved"]).toBe("Not saved. {rule}");
   });
 });

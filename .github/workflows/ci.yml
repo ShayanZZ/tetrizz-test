@@ -282,7 +282,7 @@ jobs:
       - run: python tests/harness/check_ci_coverage.py
 
   # The Helm chart: lint, every values file rendered, the schema's refusals, the manifests checked
-  # against the Kubernetes schemas of the oldest and the newest version the chart names, and a policy
+  # against the Kubernetes schemas of the oldest and the newest version the chart names, the Kustomize base and overlays and the Argo CD and Flux examples, and a policy
   # scan. Needs no build, so it runs while `check` does. The tools are pinned and verified by checksum.
   chart:
     name: Helm chart (lint, schema, policy)
@@ -293,13 +293,20 @@ jobs:
       KUBECONFORM_SHA256: "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
       KUBE_LINTER_VERSION: "0.8.3"
       KUBE_LINTER_SHA256: "1a6d8419b11971372971fdbc22682b684ebfb7cf1c39591662d1b6ca736c41df"
-      HELM_DOCS_VERSION: "1.15.1"
-      HELM_DOCS_SHA256: "cf91a800baa3da3443ffb0842317b0f9d2ecffb2deb598ddefd2bc53cd634b88"
+      HELM_DOCS_VERSION: "1.16.0"
+      HELM_DOCS_SHA256: "7dd43f8d36b79eaba79bc9e5b20d5164cf0f04afbc75892c848cd6ab9c643b97"
+      KUSTOMIZE_VERSION: "5.8.3"
+      KUSTOMIZE_SHA256: "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61"
+      PROMETHEUS_VERSION: "3.17.0"
+      PROMETHEUS_SHA256: "9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -310,8 +317,11 @@ jobs:
           curl -fsSL -o kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
           curl -fsSL -o kube-linter.tgz "https://github.com/stackrox/kube-linter/releases/download/v${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz"
           curl -fsSL -o helm-docs.tgz "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_x86_64.tar.gz"
-          printf '%s  kubeconform.tgz\n%s  kube-linter.tgz\n%s  helm-docs.tgz\n' "$KUBECONFORM_SHA256" "$KUBE_LINTER_SHA256" "$HELM_DOCS_SHA256" | sha256sum -c -
-          tar xzf kubeconform.tgz kubeconform && tar xzf kube-linter.tgz kube-linter && tar xzf helm-docs.tgz helm-docs
+          curl -fsSL -o prometheus.tgz "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+          curl -fsSL -o kustomize.tgz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          printf '%s  kubeconform.tgz\n%s  kube-linter.tgz\n%s  helm-docs.tgz\n%s  prometheus.tgz\n%s  kustomize.tgz\n' "$KUBECONFORM_SHA256" "$KUBE_LINTER_SHA256" "$HELM_DOCS_SHA256" "$PROMETHEUS_SHA256" "$KUSTOMIZE_SHA256" | sha256sum -c -
+          tar xzf kubeconform.tgz kubeconform && tar xzf kube-linter.tgz kube-linter && tar xzf helm-docs.tgz helm-docs && tar xzf kustomize.tgz kustomize
+          tar xzf prometheus.tgz --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
           echo "$HOME/tools" >> "$GITHUB_PATH"
       - run: python tests/harness/check_chart.py --require
 
@@ -324,6 +334,64 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash tests/harness/check_web_image.sh
+
+  # The chart on a real cluster: kind with four nodes, once on the oldest Kubernetes the chart names and
+  # once on a newer one. tests/kind/run.sh installs the operators and the chart, replaces and rolls back
+  # the server with a player connected, kills the pod that holds the player's room, backs PostgreSQL up
+  # to a Garage and restores it into a second installation. It needs no build of the repository, so it
+  # runs while `check` does; it only needs the two images, which Docker builds with a cache. The versions
+  # of everything it installs are in tests/kind/versions.env.
+  kubernetes:
+    name: Kubernetes ${{ matrix.kubernetes }} (kind)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kubernetes: "1.34.11"
+            node-image: kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d
+          - kubernetes: "1.37.0"
+            node-image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      # kind is verified against the checksum in versions.env; kubectl is the version of the cluster (it may
+      # differ from the cluster's by one minor version at most) and is verified against the checksum that
+      # Kubernetes publishes next to it.
+      - name: Fetch kind and kubectl
+        run: |
+          set -a && source tests/kind/versions.env && set +a
+          mkdir -p "$HOME/tools" && cd "$HOME/tools"
+          curl -fsSL -o kind "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  kind" | sha256sum -c -
+          curl -fsSL -o kubectl "https://dl.k8s.io/release/v${{ matrix.kubernetes }}/bin/linux/amd64/kubectl"
+          echo "$(curl -fsSL "https://dl.k8s.io/release/v${{ matrix.kubernetes }}/bin/linux/amd64/kubectl.sha256")  kubectl" | sha256sum -c -
+          chmod +x kind kubectl
+          echo "$HOME/tools" >> "$GITHUB_PATH"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: server
+          load: true
+          tags: tetrizz-server:kind1
+          cache-from: type=gha,scope=kind-server
+          cache-to: type=gha,scope=kind-server,mode=max
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
+          load: true
+          tags: tetrizz-web:kind1
+          cache-from: type=gha,scope=kind-web
+          cache-to: type=gha,scope=kind-web,mode=max
+      - name: Chart on kind (install, update, rollback, pod kill, backup, restore)
+        env:
+          KIND_NODE_IMAGE: ${{ matrix.node-image }}
+        run: bash tests/kind/run.sh
 
   # The one result of all the checks: green only when every job above and below succeeded, so a
   # branch rule needs just this one name. A job that was skipped (because `check` failed) counts as a
@@ -347,6 +415,7 @@ jobs:
       - deploy-stack
       - chart
       - web-image
+      - kubernetes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

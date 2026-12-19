@@ -1,0 +1,27 @@
+# The same on Amazon S3, with no keys: the instances' service account carries a role (IRSA), the backup is
+# taken from the primary, uncompressed, and no first backup is asked for.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  cnpg:
+    enabled: true
+    serviceAccountAnnotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/tetrizz-postgres-backup
+    backup:
+      enabled: true
+      destinationPath: s3://tetrizz-backups-eu/
+      credentials:
+        inheritFromIAMRole: true
+      compression:
+        wal: ""
+        data: ""
+      retentionPolicy: 4w
+      target: primary
+      immediate: false
+      sidecar:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi

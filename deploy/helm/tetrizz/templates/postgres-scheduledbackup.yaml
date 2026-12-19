@@ -1,0 +1,21 @@
+{{- $b := .Values.database.cnpg.backup }}
+{{- if and .Values.database.cnpg.enabled $b.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ include "tetrizz.postgres.fullname" . }}
+  labels:
+    {{- include "tetrizz.postgres.labels" . | nindent 4 }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  immediate: {{ $b.immediate }}
+  # The Backup objects this makes go with the ScheduledBackup. The copies in the bucket do not: only the
+  # retention policy of the ObjectStore deletes those.
+  backupOwnerReference: self
+  method: plugin
+  target: {{ $b.target }}
+  cluster:
+    name: {{ include "tetrizz.postgres.fullname" . }}
+  pluginConfiguration:
+    name: {{ include "tetrizz.postgres.backupPlugin" . }}
+{{- end }}

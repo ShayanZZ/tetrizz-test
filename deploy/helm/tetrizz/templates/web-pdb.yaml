@@ -1,0 +1,14 @@
+{{- if and .Values.web.enabled .Values.web.podDisruptionBudget.enabled (gt (int (include "tetrizz.web.maxPods" .)) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "tetrizz.web.fullname" . }}
+  labels:
+    {{- include "tetrizz.web.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ toYaml .Values.web.podDisruptionBudget.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "tetrizz.web.selectorLabels" . | nindent 6 }}
+{{- end }}

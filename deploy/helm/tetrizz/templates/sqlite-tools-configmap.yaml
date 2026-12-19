@@ -1,0 +1,13 @@
+{{- if eq .Values.database.driver "sqlite" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tetrizz.sqlite.tools.fullname" . }}
+  labels:
+    {{- include "tetrizz.sqlite.labels" . | nindent 4 }}
+data:
+  backup.sh: |
+    {{- .Files.Get "files/sqlite-backup.sh" | nindent 4 }}
+  restore.sh: |
+    {{- .Files.Get "files/sqlite-restore.sh" | nindent 4 }}
+{{- end }}

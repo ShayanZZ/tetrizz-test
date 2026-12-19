@@ -65,6 +65,7 @@ import {
   onOff,
   shapeLabel,
 } from "./option-labels";
+import { LIMITS } from "../core/limits";
 
 export const settingsState = {
   optsSnapshot: null,
@@ -182,19 +183,20 @@ export function restoreOpts() {
 export function loadSettings() {
   try {
     const d = parseInt(storage.get("tetris_das"));
-    if (!isNaN(d)) configState.DAS = clamp(d, 50, 300);
+    if (!isNaN(d)) configState.DAS = clamp(d, LIMITS.das.min, LIMITS.das.max);
     const a = parseInt(storage.get("tetris_arr"));
-    if (!isNaN(a)) configState.ARR = clamp(a, 0, 100);
+    if (!isNaN(a)) configState.ARR = clamp(a, LIMITS.arr.min, LIMITS.arr.max);
     const s = parseInt(storage.get("tetris_sdf"));
     if (!isNaN(s)) configState.sdfIdx = clamp(s, 0, SDF_OPTS.length - 1);
     const fv = parseInt(storage.get("tetris_fx"));
-    if (!isNaN(fv)) configState.fxStrength = clamp(fv, 0, 100);
+    if (!isNaN(fv)) configState.fxStrength = clamp(fv, LIMITS.fx.min, LIMITS.fx.max);
     const cf = parseInt(storage.get("tetris_clearfx"));
-    if (!isNaN(cf)) configState.clearFx = clamp(cf, 0, 100);
+    if (!isNaN(cf)) configState.clearFx = clamp(cf, LIMITS.clearFx.min, LIMITS.clearFx.max);
     const gv = parseInt(storage.get("tetris_grid"));
-    if (!isNaN(gv)) configState.gridVis = clamp(gv, 0, 100);
+    if (!isNaN(gv)) configState.gridVis = clamp(gv, LIMITS.grid.min, LIMITS.grid.max);
     const _sws = parseInt(storage.get("tetris_swipesens"));
-    if (!isNaN(_sws)) configState.swipeSens = clamp(_sws, 1, 10);
+    if (!isNaN(_sws))
+      configState.swipeSens = clamp(_sws, LIMITS.swipeSens.min, LIMITS.swipeSens.max);
     const bshStored = storage.get("tetris_blockshape");
     if (bshStored && BLOCK_SHAPES.includes(bshStored)) configState.blockShape = bshStored;
     const bsOld = storage.get("tetris_blockstyle");
@@ -220,7 +222,8 @@ export function loadSettings() {
         _g === "off" || _g === "gray" || _g === "color" ? _g : _g === "0" ? "color" : "gray";
     }
     const _gov = parseInt(storage.get("tetris_ghostOpacity"));
-    if (!isNaN(_gov)) bindingsState.ghostOpacity = clamp(_gov, 0, 100);
+    if (!isNaN(_gov))
+      bindingsState.ghostOpacity = clamp(_gov, LIMITS.ghostOpacity.min, LIMITS.ghostOpacity.max);
     bindingsState.bgEnabled = storage.get("tetris_bg") !== "0";
     {
       const motion = storage.get("tetris_motion");

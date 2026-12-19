@@ -1,0 +1,37 @@
+# Garage as an S3-compatible store for the PostgreSQL backups of the Kubernetes chart (database.cnpg.backup).
+# Run it on a machine that is NOT part of the cluster it backs up, so that the copies survive the cluster.
+#
+#   cd deploy/garage && cp env.example .env     # then fill in .env as env.example says
+#   docker compose up -d
+#
+# Garage 2.3 or newer makes the bucket and the key from GARAGE_DEFAULT_* on the first start (--single-node
+# --default-bucket); later starts find them again. The data lives in the `garage` volume: back that volume up
+# like any other disk, because a store that has one node has one copy.
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?see env.example}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?see env.example}
+      GARAGE_DEFAULT_BUCKET: ${GARAGE_DEFAULT_BUCKET:-tetrizz-backups}
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:?see env.example}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:?see env.example}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage:/var/lib/garage
+    ports:
+      # The S3 port carries the keys: put HTTPS in front of it (a reverse proxy on this machine, see
+      # docs/DEPLOYMENT.md) or reach it only over a private network. Loopback by default.
+      - "127.0.0.1:3900:3900"
+      # The admin API and its web page: loopback only; reach it by an SSH tunnel.
+      - "127.0.0.1:3903:3903"
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  garage:

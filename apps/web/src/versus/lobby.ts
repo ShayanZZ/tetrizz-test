@@ -25,6 +25,7 @@ import {
   targetLabelText,
   touchSwitchText,
 } from "./lobby-labels";
+import { DIGITS, LIMITS } from "../core/limits";
 
 export const versusLobbyState = {
   vs: undefined,
@@ -220,14 +221,42 @@ export function clampVs() {
     0.25,
     10,
   );
-  versusLobbyState.vs.rounds = clamp(Math.round(vnum(versusLobbyState.vs.rounds, 3)), 1, 9);
+  versusLobbyState.vs.rounds = clamp(
+    Math.round(vnum(versusLobbyState.vs.rounds, 3)),
+    LIMITS.rounds.min,
+    LIMITS.rounds.max,
+  );
   if (!TARGET_OPTS.includes(versusLobbyState.vs.target)) versusLobbyState.vs.target = "random";
-  versusLobbyState.vs.grav = clamp(vnum(versusLobbyState.vs.grav, 0.02), 0.001, 2);
-  versusLobbyState.vs.gravInc = clamp(vnum(versusLobbyState.vs.gravInc, 0), 0, 0.05);
-  versusLobbyState.vs.gravMargin = clamp(vnum(versusLobbyState.vs.gravMargin, 60000), 0, 600000);
-  versusLobbyState.vs.gMult = clamp(vnum(versusLobbyState.vs.gMult, 1), 0, 10);
-  versusLobbyState.vs.gMargin = clamp(vnum(versusLobbyState.vs.gMargin, 10800), 0, 600000);
-  versusLobbyState.vs.gInc = clamp(vnum(versusLobbyState.vs.gInc, 0), 0, 0.1);
+  versusLobbyState.vs.grav = clamp(
+    vnum(versusLobbyState.vs.grav, VS_DEFAULTS.grav),
+    LIMITS.grav.min,
+    LIMITS.grav.max,
+  );
+  versusLobbyState.vs.gravInc = clamp(
+    vnum(versusLobbyState.vs.gravInc, VS_DEFAULTS.gravInc),
+    LIMITS.gravInc.min,
+    LIMITS.gravInc.max,
+  );
+  versusLobbyState.vs.gravMargin = clamp(
+    vnum(versusLobbyState.vs.gravMargin, VS_DEFAULTS.gravMargin),
+    LIMITS.gravMarginSec.min * 1000,
+    LIMITS.gravMarginSec.max * 1000,
+  );
+  versusLobbyState.vs.gMult = clamp(
+    vnum(versusLobbyState.vs.gMult, VS_DEFAULTS.gMult),
+    LIMITS.gMult.min,
+    LIMITS.gMult.max,
+  );
+  versusLobbyState.vs.gMargin = clamp(
+    vnum(versusLobbyState.vs.gMargin, VS_DEFAULTS.gMargin),
+    LIMITS.gMarginSec.min * 1000,
+    LIMITS.gMarginSec.max * 1000,
+  );
+  versusLobbyState.vs.gInc = clamp(
+    vnum(versusLobbyState.vs.gInc, VS_DEFAULTS.gInc),
+    LIMITS.gInc.min,
+    LIMITS.gInc.max,
+  );
   versusLobbyState.vs.autoPps = !!versusLobbyState.vs.autoPps;
   versusLobbyState.vs.reverse = !!versusLobbyState.vs.reverse;
   if (!MODE_MOD[versusLobbyState.vs.submode]) versusLobbyState.vs.submode = "battle";
@@ -255,7 +284,10 @@ export function loadVs() {
 
 export function vsAdjust(k, d) {
   if (k === "gravMargin" || k === "gMargin") d *= 1000;
-  versusLobbyState.vs[k] = +(vnum(versusLobbyState.vs[k], 0) + d).toFixed(4);
+  // Margins are kept in milliseconds (whole numbers); every other value keeps its own decimals.
+  const digits =
+    k === "gravMargin" || k === "gMargin" ? 0 : (DIGITS[k as keyof typeof DIGITS] ?? 4);
+  versusLobbyState.vs[k] = +(vnum(versusLobbyState.vs[k], 0) + d).toFixed(digits);
   clampVs();
   saveVs();
   refreshVs();
@@ -382,12 +414,13 @@ export function refreshVsBody() {
     if (k === "diff" || k === "rounds") txt = formatInt(versusLobbyState.vs[k]);
     else if (k === "pps")
       txt = versusLobbyState.vs.autoPps ? autoValueText() : trimN(versusLobbyState.vs.pps, 2);
-    else if (k === "grav") txt = trimN(versusLobbyState.vs.grav, 3);
-    else if (k === "gravInc") txt = trimN(versusLobbyState.vs.gravInc, 4);
-    else if (k === "gravMargin") txt = trimN(versusLobbyState.vs.gravMargin / 1000, 1);
-    else if (k === "gMult") txt = trimN(versusLobbyState.vs.gMult, 2);
-    else if (k === "gMargin") txt = trimN(versusLobbyState.vs.gMargin / 1000, 1);
-    else if (k === "gInc") txt = trimN(versusLobbyState.vs.gInc, 3);
+    else if (k === "grav") txt = trimN(versusLobbyState.vs.grav, DIGITS.grav);
+    else if (k === "gravInc") txt = trimN(versusLobbyState.vs.gravInc, DIGITS.gravInc);
+    else if (k === "gravMargin")
+      txt = trimN(versusLobbyState.vs.gravMargin / 1000, DIGITS.gravMargin);
+    else if (k === "gMult") txt = trimN(versusLobbyState.vs.gMult, DIGITS.gMult);
+    else if (k === "gMargin") txt = trimN(versusLobbyState.vs.gMargin / 1000, DIGITS.gMargin);
+    else if (k === "gInc") txt = trimN(versusLobbyState.vs.gInc, DIGITS.gInc);
     val.textContent = txt;
   });
   document.querySelectorAll("[data-vtgl]").forEach((b) => {
@@ -420,7 +453,7 @@ export function refreshVsBody() {
       html += `<div class="step" data-bot-step data-slot="${slot}" data-key="diff" data-min="1" data-max="10"><span class="lb">${words.level}</span><span class="ctl"><button data-d="-1">−</button><b class="val editable">${botStepText(p, "diff")}</b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
       html += `<div class="step" data-bot-step data-slot="${slot}" data-key="autoPps"><span class="lb">${words.autoPps}</span><span class="ctl"><button class="tgl ${p.autoPps ? "" : "off"}">${onOff(!!p.autoPps)}</button></span></div>`;
       const ppsDisabled = p.autoPps ? ' style="opacity:0.4;pointer-events:none"' : "";
-      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-float ${ppsDisabled}><span class="lb">${words.botPps}</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
+      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-digits="${DIGITS.pps}" data-float ${ppsDisabled}><span class="lb">${words.botPps}</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
     });
     _botSteps.forEach((s) => {
       s.innerHTML = html;

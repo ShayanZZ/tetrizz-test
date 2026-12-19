@@ -27,6 +27,7 @@ import {
   rpIsMulti,
   rpSetPPIcon,
 } from "../replay/replay";
+import { LIMITS } from "../core/limits";
 
 export const snapshotState = {
   snapCtx: null,
@@ -446,16 +447,29 @@ export function activateStepButton(el) {
   if (optStep && el.dataset.d !== undefined) {
     const s = optStep.dataset.s,
       d = +el.dataset.d;
-    if (s === "das") configState.DAS = clamp(configState.DAS + d, 50, 300);
-    else if (s === "arr") configState.ARR = clamp(configState.ARR + d, 0, 100);
+    if (s === "das") configState.DAS = clamp(configState.DAS + d, LIMITS.das.min, LIMITS.das.max);
+    else if (s === "arr")
+      configState.ARR = clamp(configState.ARR + d, LIMITS.arr.min, LIMITS.arr.max);
     else if (s === "sdf")
       configState.sdfIdx = clamp(configState.sdfIdx + d, 0, SDF_OPTS.length - 1);
-    else if (s === "fx") configState.fxStrength = clamp(configState.fxStrength + d, 0, 100);
-    else if (s === "clearFx") configState.clearFx = clamp(configState.clearFx + d, 0, 100);
-    else if (s === "grid") configState.gridVis = clamp(configState.gridVis + d, 0, 100);
-    else if (s === "swipeSens") configState.swipeSens = clamp(configState.swipeSens + d, 1, 10);
+    else if (s === "fx")
+      configState.fxStrength = clamp(configState.fxStrength + d, LIMITS.fx.min, LIMITS.fx.max);
+    else if (s === "clearFx")
+      configState.clearFx = clamp(configState.clearFx + d, LIMITS.clearFx.min, LIMITS.clearFx.max);
+    else if (s === "grid")
+      configState.gridVis = clamp(configState.gridVis + d, LIMITS.grid.min, LIMITS.grid.max);
+    else if (s === "swipeSens")
+      configState.swipeSens = clamp(
+        configState.swipeSens + d,
+        LIMITS.swipeSens.min,
+        LIMITS.swipeSens.max,
+      );
     else if (s === "ghostOpacity")
-      bindingsState.ghostOpacity = clamp(bindingsState.ghostOpacity + d, 0, 100);
+      bindingsState.ghostOpacity = clamp(
+        bindingsState.ghostOpacity + d,
+        LIMITS.ghostOpacity.min,
+        LIMITS.ghostOpacity.max,
+      );
     refreshOpts();
     return true;
   }

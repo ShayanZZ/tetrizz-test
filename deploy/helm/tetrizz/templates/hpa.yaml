@@ -1,0 +1,78 @@
+{{- define "tetrizz.hpaBehavior" -}}
+behavior:
+  scaleDown:
+    stabilizationWindowSeconds: {{ .stabilizationSeconds }}
+    selectPolicy: Min
+    policies:
+      - type: Pods
+        value: {{ .pods }}
+        periodSeconds: {{ .periodSeconds }}
+{{- end }}
+{{- $s := .Values.autoscaling.server }}
+{{- if and $s.enabled (eq $s.engine "hpa") }}
+{{- if gt (int $s.minReplicas) (int $s.maxReplicas) }}
+{{- fail "autoscaling.server.minReplicas is above maxReplicas" }}
+{{- end }}
+{{- if and (not $s.targetCPUUtilizationPercentage) (not $s.targetMemoryUtilizationPercentage) }}
+{{- fail "autoscaling.server needs a CPU or a memory target (or engine keda)" }}
+{{- end }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "tetrizz.server.fullname" . }}
+  labels:
+    {{- include "tetrizz.server.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "tetrizz.server.fullname" . }}
+  minReplicas: {{ $s.minReplicas }}
+  maxReplicas: {{ $s.maxReplicas }}
+  metrics:
+    {{- if $s.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $s.targetCPUUtilizationPercentage }}
+    {{- end }}
+    {{- if $s.targetMemoryUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ $s.targetMemoryUtilizationPercentage }}
+    {{- end }}
+  {{- include "tetrizz.hpaBehavior" (dict "stabilizationSeconds" $s.scaleDownStabilizationSeconds "pods" $s.scaleDownPods "periodSeconds" $s.scaleDownPeriodSeconds) | nindent 2 }}
+{{- end }}
+{{- $w := .Values.autoscaling.web }}
+{{- if and .Values.web.enabled $w.enabled }}
+{{- if gt (int $w.minReplicas) (int $w.maxReplicas) }}
+{{- fail "autoscaling.web.minReplicas is above maxReplicas" }}
+{{- end }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "tetrizz.web.fullname" . }}
+  labels:
+    {{- include "tetrizz.web.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "tetrizz.web.fullname" . }}
+  minReplicas: {{ $w.minReplicas }}
+  maxReplicas: {{ $w.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $w.targetCPUUtilizationPercentage }}
+  {{- include "tetrizz.hpaBehavior" (dict "stabilizationSeconds" 300 "pods" 1 "periodSeconds" 60) | nindent 2 }}
+{{- end }}

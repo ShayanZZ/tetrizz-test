@@ -1,7 +1,56 @@
-TetriZZ room server {{ .Chart.AppVersion }} is installed as {{ .Values.replicaCount }} pod(s): {{ include "tetrizz.server.fullname" . }}.
+TetriZZ room server {{ .Chart.AppVersion }} is installed as {{ if .Values.autoscaling.server.enabled }}{{ .Values.autoscaling.server.minReplicas }} to {{ .Values.autoscaling.server.maxReplicas }}{{ else }}{{ .Values.replicaCount }}{{ end }} pod(s): {{ include "tetrizz.server.fullname" . }}.
+{{- if .Values.web.enabled }}
+The page is served by {{ include "tetrizz.web.fullname" . }} ({{ if .Values.autoscaling.web.enabled }}{{ .Values.autoscaling.web.minReplicas }} to {{ .Values.autoscaling.web.maxReplicas }}{{ else }}{{ .Values.web.replicaCount }}{{ end }} pod(s)).
+{{- end }}
 
   kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "tetrizz.server.fullname" . }}
   helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}
 
 The Service {{ include "tetrizz.server.fullname" . }}:{{ .Values.service.port }} serves /ws, /api/v1, /healthz and /readyz.
-Route /ws, /api/v1 and /healthz to it from your Ingress or Gateway; never route /metrics or /readyz to the internet.
+{{- if or .Values.ingress.enabled .Values.gateway.httpRoute.enabled }}
+{{ if .Values.ingress.enabled }}The Ingress{{ else }}The HTTPRoute{{ end }} sends /ws, /api/v1 and /healthz to it{{ if .Values.web.enabled }} and everything else to the page{{ end }}; /metrics and /readyz are not routed.
+{{- else }}
+Nothing routes to it from outside yet: set ingress.enabled or gateway.httpRoute.enabled (see examples/ in the chart),
+or route /ws, /api/v1 and /healthz yourself{{ if .Values.web.enabled }} and everything else to {{ include "tetrizz.web.fullname" . }}:{{ .Values.web.service.port }}{{ end }}.
+Never route /metrics or /readyz to the internet.
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+
+networkPolicy.enabled is false: any pod in the cluster can reach these pods. Switch it on in production.
+{{- end }}
+{{- if .Values.backplane.valkey.enabled }}
+
+Valkey is one pod ({{ include "tetrizz.valkey.fullname" . }}) with nothing on disk and the password from the Secret {{ .Values.backplane.valkey.existingSecret }}. While it is down /readyz answers 503 and the room servers leave the Service; use a highly available store of your own when that matters.
+{{- end }}
+{{- if eq .Values.database.driver "sqlite" }}
+
+The database is the SQLite file on the volume {{ include "tetrizz.sqlite.dataClaim" . }}: one pod, restarted (not rolled) by an update, so players reconnect when you upgrade. The claim is kept when the release is uninstalled.
+{{- if .Values.database.sqlite.backup.enabled }}
+The CronJob {{ include "tetrizz.sqlite.backup.fullname" . }} ({{ .Values.database.sqlite.backup.schedule }}) writes its copies to the volume {{ include "tetrizz.sqlite.backupClaim" . }}. That is the same cluster: copy the backup volume off-site too, and try a restore before you need one (docs/DEPLOYMENT.md).
+{{- else }}
+There is no backup CronJob (database.sqlite.backup.enabled is false): the file on the volume is the only copy.
+{{- end }}
+{{- end }}
+{{- if and .Values.database.cnpg.enabled .Values.database.cnpg.backup.enabled }}
+
+PostgreSQL is backed up through the Barman Cloud plugin: WAL files and base backups ({{ .Values.database.cnpg.backup.schedule }}) go to {{ if .Values.database.cnpg.backup.existingObjectStore }}the ObjectStore {{ .Values.database.cnpg.backup.existingObjectStore }}{{ else }}{{ .Values.database.cnpg.backup.destinationPath }}{{ end }}, under the folder {{ include "tetrizz.postgres.archiveName" . }}. The operator, cert-manager and the plugin (in the operator's namespace) must already run: the chart installs none of them. Look at `kubectl get backup,scheduledbackup` after the install: the first backup is the proof that the bucket and the keys are right. Nothing has tested a restore here: try one on a scratch namespace (docs/DEPLOYMENT.md, "Restoring PostgreSQL").
+{{- else if .Values.database.cnpg.enabled }}
+
+database.cnpg.backup.enabled is false: the PostgreSQL volumes are the only copy of the game's data.
+{{- end }}
+{{- if .Values.database.cnpg.recovery.enabled }}
+
+This Cluster is made from a backup: it reads the folder {{ include "tetrizz.postgres.recoverySource" . }} and writes its own copies to {{ include "tetrizz.postgres.archiveName" . }}. Check the data before you point players at it.
+{{- end }}
+{{- if and .Values.metrics.enabled (not .Values.monitoring.serviceMonitor.enabled) }}
+
+metrics.enabled is true, but nothing scrapes /metrics yet: monitoring.serviceMonitor.enabled makes the ServiceMonitor (the Prometheus Operator's CRDs must exist), or point your own Prometheus at the pods.
+{{- end }}
+{{- if and .Values.monitoring.prometheusRule.enabled .Values.monitoring.prometheusRule.database .Values.database.cnpg.enabled (not .Values.monitoring.podMonitor.enabled) }}
+
+The PostgreSQL alerts read the metrics of the database pods, and monitoring.podMonitor.enabled is false: unless you scrape them another way, TetrizzPostgresMetricsMissing will fire.
+{{- end }}
+{{- if .Values.monitoring.dashboards.enabled }}
+
+The dashboards read a Prometheus data source with the uid "prometheus" (one panel a Loki one with the uid "loki"){{ if .Values.monitoring.dashboards.analytics }}, the business ones a PostgreSQL one with the uid "tetrizz-db"{{ end }}. Grafana's sidecar must watch the namespace {{ default .Release.Namespace .Values.monitoring.dashboards.namespace }}.
+{{- end }}

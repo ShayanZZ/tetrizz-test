@@ -1,0 +1,17 @@
+# The whole data tier from this chart, for a small install: PostgreSQL by a CloudNativePG Cluster and one
+# Valkey pod (the address of the Valkey is made by the chart; only its password comes from a Secret you make).
+# The network policies let the servers reach both without being told where they are.
+backplane:
+  valkey:
+    enabled: true
+    existingSecret: tetrizz-valkey-auth
+    memoryMb: 192
+database:
+  cnpg:
+    enabled: true
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress

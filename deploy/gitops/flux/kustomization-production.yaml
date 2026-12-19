@@ -1,0 +1,26 @@
+# Flux: the production overlay of the Kustomize base. `wait` and `healthChecks` make Flux report the update as failed,
+# and keep it from going on, when the server Deployment does not become ready. For dev or staging, copy this file and
+# change `path`, `name` and the namespace of the health check.
+#
+# The two Secrets the server reads (`tetrizz-postgres`, `tetrizz-valkey`) are not in Git: make them in the namespace
+# yourself, or from External Secrets or Sealed Secrets (docs/KUBERNETES.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tetrizz-production
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: tetrizz
+  path: ./deploy/kustomize/overlays/production
+  prune: true
+  wait: true
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: tetrizz-server
+      namespace: tetrizz

@@ -1,0 +1,23 @@
+# The page and the room server behind a Gateway API Gateway that the platform already runs
+# (examples/gateway.yaml is such a Gateway). Needs Gateway API v1.2 or later (the `timeouts` field).
+# Install:  helm install tetrizz deploy/helm/tetrizz -f examples/gateway-api-values.yaml
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+service:
+  # Tells an implementation that supports it that this port carries WebSockets. Leave it out if yours
+  # does not read it; the socket then works as long as the implementation passes upgrades.
+  appProtocol: kubernetes.io/ws
+gateway:
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: public
+        namespace: gateways
+        sectionName: https
+    hostnames:
+      - play.example.org
+    # 0s: no request timeout on /ws. The server pings every 20 s.
+    socketTimeouts:
+      request: 0s

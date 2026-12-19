@@ -1,0 +1,53 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+{{- include "tetrizz.monitoring.needMetrics" (dict "what" "monitoring.prometheusRule.enabled" "Values" .Values) }}
+{{- $r := .Values.monitoring.prometheusRule }}
+{{- $job := include "tetrizz.monitoring.job" . }}
+{{- /* The alerts of the Compose stack name their job "tetrizz"; here it is the job this release's series have. */}}
+{{- $server := .Files.Get "files/monitoring/tetrizz-rules.yml" | replace `job="tetrizz"` (printf `job="%s"` $job) | fromYaml }}
+{{- $tokens := dict
+  "JOB" $job
+  "NAMESPACE" .Release.Namespace
+  "MIN_SERVERS" (include "tetrizz.server.minPods" .)
+  "SERVER" (include "tetrizz.server.fullname" .)
+  "WEB" (include "tetrizz.web.fullname" .)
+  "VALKEY" (include "tetrizz.valkey.fullname" .)
+  "POSTGRES" (include "tetrizz.postgres.fullname" .)
+  "SQLITE_BACKUP" (include "tetrizz.sqlite.backup.fullname" .)
+  "BACKUP_MAX_AGE" (mul (int $r.backupMaxAgeHours) 3600)
+  "BACKUP_MAX_HOURS" $r.backupMaxAgeHours
+  "WAL_READY" $r.walSegmentsWaiting }}
+{{- $text := .Files.Get "files/monitoring/chart-rules.yml" }}
+{{- range $token, $value := $tokens }}
+{{- $text = replace (printf "@%s@" $token) (toString $value) $text }}
+{{- end }}
+{{- $own := fromYaml $text }}
+{{- $postgres := and (eq .Values.database.driver "postgres") .Values.database.cnpg.enabled }}
+{{- $sqlite := and (eq .Values.database.driver "sqlite") .Values.database.sqlite.backup.enabled }}
+{{- $groups := list }}
+{{- range $server.groups }}
+{{- if or (eq .name "tetrizz-server") (and (eq .name "tetrizz-cluster") (eq $.Values.backplane.type "redis")) }}
+{{- $groups = append $groups . }}
+{{- end }}
+{{- end }}
+{{- range $own.groups }}
+{{- $on := false }}
+{{- if eq .name "tetrizz-pods" }}{{ $on = $r.pods }}{{ end }}
+{{- if eq .name "tetrizz-postgres" }}{{ $on = and $r.database $postgres }}{{ end }}
+{{- if eq .name "tetrizz-postgres-backup" }}{{ $on = and $r.database $postgres $.Values.database.cnpg.backup.enabled }}{{ end }}
+{{- if eq .name "tetrizz-sqlite-backup" }}{{ $on = and $r.database $sqlite }}{{ end }}
+{{- if $on }}{{ $groups = append $groups . }}{{ end }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "tetrizz.fullname" . }}
+  namespace: {{ include "tetrizz.monitoring.namespace" . }}
+  labels:
+    {{- include "tetrizz.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    {{- toYaml $groups | nindent 4 }}
+{{- end }}

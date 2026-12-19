@@ -109,8 +109,10 @@ body.vsplay .bot-level .blv-v {
   font:
     600 min(2.4vh, 4.2vw, 17px)/1 "Chakra Petch",
     sans-serif;
+  /* Keeps its usual width for short values and grows only for long numbers (3600, 0.0001), so a value is never cut off. */
   min-width: clamp(46px, 13vw, 68px);
-  width: clamp(46px, 13vw, 68px);
+  width: auto;
+  max-width: 34vw;
   text-align: center;
   flex: 0 0 auto;
   padding: 0 4px;
@@ -230,7 +232,10 @@ body.vsplay .bot-level .blv-v {
   padding: 0 2px;
 }
 .val input {
-  width: 100%;
+  /* --vl is the number of characters typed (set from the script) so the field always shows the whole number. */
+  width: calc(var(--vl, 5) * 1ch + 16px);
+  min-width: 100%;
+  max-width: 34vw;
   box-sizing: border-box;
   font:
     600 min(2.4vh, 4.2vw, 17px)/1 "Chakra Petch",
@@ -247,6 +252,27 @@ body.vsplay .bot-level .blv-v {
   border-color: var(--red);
   color: var(--red);
   animation: badshake 0.3s;
+}
+/* What a value box accepts (range and decimals), shown under the box while it is open. */
+.val-hint {
+  position: fixed;
+  z-index: 160;
+  max-width: min(86vw, 340px);
+  padding: 7px 11px;
+  border: 1px solid var(--acchi);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--txt);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font:
+    600 12px/1.4 "IBM Plex Mono",
+    monospace;
+  text-align: center;
+  pointer-events: none;
+}
+.val-hint.bad {
+  border-color: var(--red);
+  color: var(--red);
 }
 @keyframes badshake {
   25% {

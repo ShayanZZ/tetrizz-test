@@ -38,7 +38,7 @@ import {
   versusLobbyState,
   vsGarbageMode,
 } from "../versus/lobby";
-import { ensureStream, setMpGauges, stTopOut } from "../versus/garbage";
+import { ensureStream, setMpGauges, stTopOut, vsGravMsAt } from "../versus/garbage";
 import {
   drawStHold,
   drawStNexts,
@@ -1355,14 +1355,7 @@ function onlineAdvanceSnapshot(lf, elAt) {
     guard = 0,
     _lk = 0;
   function _gmsAt() {
-    if (vsGarbageMode()) {
-      const G =
-        versusLobbyState.vs.grav +
-        (tm > versusLobbyState.vs.gravMargin
-          ? (versusLobbyState.vs.gInc * (tm - versusLobbyState.vs.gravMargin)) / 1000
-          : 0);
-      return Math.max(25, 1000 / (60 * G));
-    }
+    if (vsGarbageMode()) return vsGravMsAt(tm);
     return gravMsFor("vsbot", level);
   }
   while (remain > 0 && guard++ < 400 && alive) {

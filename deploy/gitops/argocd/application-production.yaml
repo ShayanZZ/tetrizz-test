@@ -1,0 +1,34 @@
+# Argo CD: the production overlay of the Kustomize base (deploy/kustomize/overlays/production), as one Application.
+# Replace repoURL by the address of your copy of this repository. `targetRevision` is a release tag, so production
+# moves only when you move the tag here, not when someone pushes to main.
+#
+# The two Secrets the server reads (`tetrizz-postgres`: key DATABASE_URL; `tetrizz-valkey`: key REDIS_URL) are not in
+# Git: make them in the namespace yourself, or from External Secrets or Sealed Secrets (docs/KUBERNETES.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetrizz-production
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shayanzz/tetrizz.git
+    targetRevision: v1.2.0
+    path: deploy/kustomize/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tetrizz
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

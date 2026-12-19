@@ -296,8 +296,8 @@
       "additionalProperties": false,
       "properties": {
         "driver": {
-          "enum": ["off", "postgres"],
-          "description": "off (quoted!) or postgres"
+          "enum": ["off", "postgres", "sqlite"],
+          "description": "off (quoted!), postgres or sqlite"
         },
         "existingSecret": {
           "type": "string"
@@ -313,6 +313,277 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        },
+        "sqlite": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$"
+                },
+                "storageClass": {
+                  "type": "string"
+                },
+                "existingClaim": {
+                  "type": "string"
+                },
+                "fsGroup": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              }
+            },
+            "backup": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "schedule": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "timeZone": {
+                  "type": "string"
+                },
+                "keepDaily": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 365
+                },
+                "keepWeekly": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 520
+                },
+                "activeDeadlineSeconds": {
+                  "type": "integer",
+                  "minimum": 60,
+                  "maximum": 86400
+                },
+                "startingDeadlineSeconds": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 86400
+                },
+                "storage": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "size": {
+                      "type": "string",
+                      "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$"
+                    },
+                    "storageClass": {
+                      "type": "string"
+                    },
+                    "existingClaim": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "resources": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "cnpg": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instances": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            },
+            "image": {
+              "type": "string",
+              "pattern": "^\\S+[:@]\\S+$",
+              "description": "a PostgreSQL image with a tag or a digest"
+            },
+            "imagePullPolicy": {
+              "enum": ["Always", "IfNotPresent", "Never"]
+            },
+            "databaseName": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,30}$",
+              "description": "lower-case letters, digits and underscores, starting with a letter"
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$",
+                  "description": "a Kubernetes quantity such as 10Gi"
+                },
+                "storageClass": {
+                  "type": "string"
+                }
+              }
+            },
+            "resources": {
+              "type": "object"
+            },
+            "parameters": {
+              "type": "object"
+            },
+            "antiAffinity": {
+              "enum": ["soft", "hard", "none"]
+            },
+            "serviceAccountAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "backup": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "existingObjectStore": {
+                  "type": "string",
+                  "maxLength": 253,
+                  "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+                  "description": "the name of an ObjectStore, or empty"
+                },
+                "destinationPath": {
+                  "type": "string",
+                  "pattern": "^$|^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/\\S*)?$",
+                  "description": "s3://<bucket>/<folder>/, or empty"
+                },
+                "endpointURL": {
+                  "type": "string",
+                  "pattern": "^$|^https?://\\S+$",
+                  "description": "an http or https address, or empty"
+                },
+                "addressingStyle": {
+                  "enum": ["", "auto", "path", "virtual"]
+                },
+                "endpointCA": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "existingSecret": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "credentials": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "existingSecret": {
+                      "type": "string"
+                    },
+                    "accessKeyIdKey": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "secretAccessKeyKey": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "regionKey": {
+                      "type": "string"
+                    },
+                    "inheritFromIAMRole": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "checksumWhenRequired": {
+                  "type": "boolean"
+                },
+                "compression": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "wal": {
+                      "enum": ["", "gzip", "bzip2", "lz4", "snappy", "xz", "zstd"]
+                    },
+                    "data": {
+                      "enum": ["", "gzip", "bzip2", "lz4", "snappy", "zstd"]
+                    }
+                  }
+                },
+                "retentionPolicy": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*[dwm]$",
+                  "description": "a number and d, w or m (days, weeks, months), such as 30d"
+                },
+                "serverName": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$",
+                  "description": "letters, digits, - and _, starting with a letter or digit"
+                },
+                "schedule": {
+                  "type": "string",
+                  "pattern": "^\\S+( +\\S+){5}$",
+                  "description": "six cron fields, the first of seconds: 0 17 3 * * *"
+                },
+                "immediate": {
+                  "type": "boolean"
+                },
+                "target": {
+                  "enum": ["prefer-standby", "primary"]
+                },
+                "sidecar": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "resources": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "recovery": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "serverName": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$",
+                  "description": "letters, digits, - and _, starting with a letter or digit"
+                },
+                "targetTime": {
+                  "type": "string",
+                  "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$",
+                  "description": "a time with a time zone, such as 2026-12-10 10:00:00+00"
+                },
+                "backupID": {
+                  "type": "string",
+                  "pattern": "^$|^[0-9]{8}T[0-9]{6}$",
+                  "description": "a Barman backup id such as 20261210T031700"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -332,7 +603,74 @@
         },
         "keyPrefix": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+          "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        "valkey": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["repository", "tag"],
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1,
+                  "not": {
+                    "const": "latest"
+                  }
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^$|^sha256:[a-f0-9]{64}$"
+                },
+                "pullPolicy": {
+                  "enum": ["Always", "IfNotPresent", "Never"]
+                }
+              }
+            },
+            "existingSecret": {
+              "type": "string"
+            },
+            "secretKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "memoryMb": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 16384
+            },
+            "cpu": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "request": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
+                  "description": "a Kubernetes CPU quantity such as 50m"
+                },
+                "limit": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
+                  "description": "a Kubernetes CPU quantity such as 500m"
+                }
+              }
+            },
+            "terminationGracePeriodSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            }
+          }
         }
       }
     },
@@ -361,6 +699,132 @@
         }
       }
     },
+    "monitoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "interval": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h)$"
+            },
+            "scrapeTimeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h)$"
+            },
+            "relabelings": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "metricRelabelings": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "podMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "interval": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h)$"
+            },
+            "scrapeTimeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h)$"
+            }
+          }
+        },
+        "prometheusRule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "job": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_./:-]*$"
+            },
+            "pods": {
+              "type": "boolean"
+            },
+            "database": {
+              "type": "boolean"
+            },
+            "backupMaxAgeHours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8760
+            },
+            "walSegmentsWaiting": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        },
+        "dashboards": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "namespace": {
+              "type": "string",
+              "pattern": "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "maxLength": 63
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "nodeJob": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_./:-]+$"
+            },
+            "analytics": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
     "service": {
       "type": "object",
       "additionalProperties": false,
@@ -375,6 +839,10 @@
         },
         "annotations": {
           "type": "object"
+        },
+        "appProtocol": {
+          "type": "string",
+          "pattern": "^$|^kubernetes\\.io/(ws|wss|h2c)$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(/[A-Za-z0-9._-]+)?$"
         }
       }
     },
@@ -560,6 +1028,474 @@
     },
     "podLabels": {
       "type": "object"
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^$|^sha256:[a-f0-9]{64}$"
+            },
+            "pullPolicy": {
+              "enum": ["Always", "IfNotPresent", "Never"]
+            }
+          },
+          "required": ["repository"]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "annotations": {
+              "type": "object"
+            }
+          }
+        },
+        "config": {
+          "type": "object",
+          "required": ["server"],
+          "properties": {
+            "server": {
+              "type": "object"
+            }
+          }
+        },
+        "resources": {
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "runAsNonRoot": {
+              "const": true
+            },
+            "runAsUser": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967294
+            },
+            "runAsGroup": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967294
+            },
+            "seccompProfile": {
+              "type": "object"
+            }
+          }
+        },
+        "securityContext": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "allowPrivilegeEscalation": {
+              "const": false
+            },
+            "readOnlyRootFilesystem": {
+              "const": true
+            },
+            "capabilities": {
+              "type": "object",
+              "properties": {
+                "drop": {
+                  "type": "array",
+                  "contains": {
+                    "const": "ALL"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "probes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "startup": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                }
+              }
+            },
+            "liveness": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                }
+              }
+            },
+            "readiness": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                }
+              }
+            }
+          }
+        },
+        "preStopSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "podDisruptionBudget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxUnavailable": {
+              "type": ["integer", "string"]
+            }
+          }
+        },
+        "affinity": {
+          "type": "object"
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "className": {
+          "type": "string"
+        },
+        "annotations": {
+          "type": "object"
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "tls": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "httpRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "annotations": {
+              "type": "object"
+            },
+            "parentRefs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"]
+              }
+            },
+            "hostnames": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "socketTimeouts": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "request": {
+                  "type": "string",
+                  "pattern": "^([0-9]{1,5}(h|m|s|ms)){1,4}$"
+                },
+                "backendRequest": {
+                  "type": "string",
+                  "pattern": "^([0-9]{1,5}(h|m|s|ms)){1,4}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ingressFrom": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "metricsFrom": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dns": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "database": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                }
+              }
+            },
+            "backplane": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                }
+              }
+            },
+            "https": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "engine": {
+              "enum": ["hpa", "keda"]
+            },
+            "minReplicas": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "maxReplicas": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 50
+            },
+            "targetCPUUtilizationPercentage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "targetMemoryUtilizationPercentage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "scaleDownStabilizationSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "scaleDownPods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "scaleDownPeriodSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            },
+            "keda": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "prometheusAddress": {
+                  "type": "string"
+                },
+                "connectionsPerPod": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "query": {
+                  "type": "string"
+                },
+                "pollingInterval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                },
+                "cooldownSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 86400
+                }
+              }
+            }
+          }
+        },
+        "web": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "minReplicas": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "maxReplicas": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 50
+            },
+            "targetCPUUtilizationPercentage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -602,16 +1538,77 @@
       "then": {
         "properties": {
           "backplane": {
-            "properties": {
-              "existingSecret": {
-                "type": "string",
-                "minLength": 1
+            "anyOf": [
+              {
+                "properties": {
+                  "existingSecret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["existingSecret"]
+              },
+              {
+                "properties": {
+                  "valkey": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  }
+                },
+                "required": ["valkey"]
               }
-            },
-            "required": ["existingSecret"]
+            ]
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "backplane": {
+            "properties": {
+              "valkey": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["valkey"]
+          }
+        },
+        "required": ["backplane"]
+      },
+      "then": {
+        "properties": {
+          "backplane": {
+            "properties": {
+              "type": {
+                "const": "redis"
+              },
+              "existingSecret": {
+                "maxLength": 0
+              },
+              "valkey": {
+                "properties": {
+                  "existingSecret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["existingSecret"]
+              }
+            }
+          }
+        }
+      },
+      "$comment": "The Valkey of this chart needs the Secret with its password, runs only as the redis backplane, and is the one store address the server has: backplane.existingSecret must stay empty."
     },
     {
       "if": {
@@ -630,16 +1627,796 @@
       "then": {
         "properties": {
           "database": {
-            "properties": {
-              "existingSecret": {
-                "type": "string",
-                "minLength": 1
+            "anyOf": [
+              {
+                "properties": {
+                  "existingSecret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["existingSecret"]
+              },
+              {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  }
+                },
+                "required": ["cnpg"]
               }
-            },
-            "required": ["existingSecret"]
+            ]
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "autoscaling": {
+            "properties": {
+              "server": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["server"]
+          }
+        },
+        "required": ["autoscaling"]
+      },
+      "then": {
+        "properties": {
+          "backplane": {
+            "properties": {
+              "type": {
+                "const": "redis"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "An autoscaled server can have several pods, which share their rooms through Valkey or Redis."
+    },
+    {
+      "if": {
+        "properties": {
+          "database": {
+            "properties": {
+              "driver": {
+                "const": "sqlite"
+              }
+            },
+            "required": ["driver"]
+          }
+        },
+        "required": ["database"]
+      },
+      "then": {
+        "properties": {
+          "replicaCount": {
+            "maximum": 1
+          },
+          "backplane": {
+            "properties": {
+              "type": {
+                "const": "memory"
+              },
+              "valkey": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          },
+          "autoscaling": {
+            "properties": {
+              "server": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          },
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "$comment": "SQLite is one file: one pod (replicaCount 1, no autoscaler), the memory backplane (no Valkey), and no CloudNativePG Cluster. Several pods need PostgreSQL."
+    },
+    {
+      "if": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["ingress"]
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "hosts": {
+                "minItems": 1
+              }
+            },
+            "required": ["hosts"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gateway": {
+            "properties": {
+              "httpRoute": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["httpRoute"]
+          }
+        },
+        "required": ["gateway"]
+      },
+      "then": {
+        "properties": {
+          "gateway": {
+            "properties": {
+              "httpRoute": {
+                "properties": {
+                  "parentRefs": {
+                    "minItems": 1
+                  },
+                  "hostnames": {
+                    "minItems": 1
+                  }
+                },
+                "required": ["parentRefs", "hostnames"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["networkPolicy"]
+      },
+      "then": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "ingressFrom": {
+                "minItems": 1
+              }
+            },
+            "required": ["ingressFrom"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "A backup is of the Cluster the chart makes (database.cnpg.enabled). For a PostgreSQL you run yourself, the backup is yours."
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        },
+                        "required": ["enabled"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          },
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "existingObjectStore": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["existingObjectStore"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "destinationPath": {
+                        "maxLength": 0
+                      }
+                    }
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "An ObjectStore you made holds the destination: destinationPath beside it would be a second, silent source."
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        },
+                        "required": ["enabled"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          },
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "existingObjectStore": {
+                            "type": "string",
+                            "maxLength": 0
+                          }
+                        },
+                        "required": ["existingObjectStore"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "destinationPath": {
+                        "minLength": 1
+                      }
+                    },
+                    "required": ["destinationPath"]
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "A backup needs a place to go: database.cnpg.backup.destinationPath (s3://bucket/folder/), or the name of an ObjectStore of your own."
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        },
+                        "required": ["enabled"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          },
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "existingObjectStore": {
+                            "type": "string",
+                            "maxLength": 0
+                          }
+                        },
+                        "required": ["existingObjectStore"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          },
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "credentials": {
+                            "properties": {
+                              "inheritFromIAMRole": {
+                                "const": false
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "credentials": {
+                        "properties": {
+                          "existingSecret": {
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["existingSecret"]
+                      }
+                    },
+                    "required": ["credentials"]
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "The access keys come from a Secret you make (credentials.existingSecret), or from the pod's cloud role (credentials.inheritFromIAMRole)."
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        },
+                        "required": ["enabled"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          },
+          {
+            "properties": {
+              "database": {
+                "properties": {
+                  "cnpg": {
+                    "properties": {
+                      "backup": {
+                        "properties": {
+                          "credentials": {
+                            "properties": {
+                              "inheritFromIAMRole": {
+                                "const": true
+                              }
+                            },
+                            "required": ["inheritFromIAMRole"]
+                          }
+                        },
+                        "required": ["credentials"]
+                      }
+                    },
+                    "required": ["backup"]
+                  }
+                },
+                "required": ["cnpg"]
+              }
+            },
+            "required": ["database"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "credentials": {
+                        "properties": {
+                          "existingSecret": {
+                            "maxLength": 0
+                          }
+                        }
+                      }
+                    },
+                    "required": ["credentials"]
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "Keys and a cloud role are two ways in; the plugin would use one of them and the other would only mislead."
+    },
+    {
+      "if": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "recovery": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  }
+                },
+                "required": ["recovery"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "backup": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  }
+                },
+                "required": ["backup"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "A restore reads the object store that database.cnpg.backup names, so backup.enabled must be on."
+    },
+    {
+      "if": {
+        "properties": {
+          "monitoring": {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["serviceMonitor"]
+          }
+        },
+        "required": ["monitoring"]
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["metrics"]
+      },
+      "$comment": "The ServiceMonitor of this chart is made for the server's /metrics, which is off until metrics.enabled."
+    },
+    {
+      "if": {
+        "properties": {
+          "monitoring": {
+            "properties": {
+              "prometheusRule": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["prometheusRule"]
+          }
+        },
+        "required": ["monitoring"]
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["metrics"]
+      },
+      "$comment": "The PrometheusRule of this chart is made for the server's /metrics, which is off until metrics.enabled."
+    },
+    {
+      "if": {
+        "properties": {
+          "monitoring": {
+            "properties": {
+              "dashboards": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["dashboards"]
+          }
+        },
+        "required": ["monitoring"]
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["metrics"]
+      },
+      "$comment": "The dashboards of this chart is made for the server's /metrics, which is off until metrics.enabled."
+    },
+    {
+      "if": {
+        "properties": {
+          "monitoring": {
+            "properties": {
+              "podMonitor": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["podMonitor"]
+          }
+        },
+        "required": ["monitoring"]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "properties": {
+              "cnpg": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["cnpg"]
+          }
+        },
+        "required": ["database"]
+      },
+      "$comment": "The PodMonitor selects the pods of the CloudNativePG Cluster this chart makes."
     }
   ]
 }

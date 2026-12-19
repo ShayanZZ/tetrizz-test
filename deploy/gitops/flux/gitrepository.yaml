@@ -1,0 +1,13 @@
+# Flux: where the manifests come from. The two files beside this one read from it. Replace url by the address of your
+# copy of this repository; `ref.tag` is the release production runs (move it to update), and a Kustomization for dev
+# or staging can use a second GitRepository that follows `branch: main`.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: tetrizz
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/shayanzz/tetrizz.git
+  ref:
+    tag: v1.2.0

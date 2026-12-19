@@ -6,6 +6,8 @@
  * factor stays valid if the option list is ever reordered.
  */
 
+import { LIMITS } from "./limits";
+
 export interface HandlingValues {
   /** Delayed Auto Shift in ms. */
   das: number;
@@ -20,8 +22,8 @@ export interface HandlingPreset extends HandlingValues {
 }
 
 export const HANDLING_LIMITS = {
-  das: { min: 50, max: 300 },
-  arr: { min: 0, max: 100 },
+  das: LIMITS.das,
+  arr: LIMITS.arr,
 } as const;
 
 export const HANDLING_PRESET_NAME_MAX = 14;

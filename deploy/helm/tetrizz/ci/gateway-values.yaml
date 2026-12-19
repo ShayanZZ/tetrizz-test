@@ -1,0 +1,27 @@
+# A Gateway API route; the server autoscaled by KEDA from the number of connections.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+service:
+  appProtocol: kubernetes.io/ws
+gateway:
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: public
+        namespace: gateways
+        sectionName: https
+    hostnames:
+      - play.example.org
+    socketTimeouts:
+      request: 0s
+autoscaling:
+  server:
+    enabled: true
+    engine: keda
+    minReplicas: 3
+    maxReplicas: 12
+    keda:
+      prometheusAddress: http://prometheus-operated.monitoring.svc:9090
+      connectionsPerPod: 300

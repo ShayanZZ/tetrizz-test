@@ -2,9 +2,13 @@ name: Release
 
 # Publishes the room server and the page as multi-architecture images on GitHub's container
 # registry when a version tag is pushed (git tag v1.2.0 && git push origin v1.2.0). Each image
-# carries an SBOM and build provenance as attestations next to it. The tag must be the version in
-# package.json and the commit must have a green `CI result`, so nothing unchecked is published.
-# "Run workflow" builds both images for both architectures without pushing: a dry run.
+# carries an SBOM and build provenance as attestations next to it. Then the Helm chart is published
+# as an OCI artifact next to them (oci://ghcr.io/<owner>/charts/tetrizz, the chart's version and
+# appVersion are the tag's version), signed with cosign (keyless, by this workflow's identity) and
+# with a GitHub build-provenance attestation. The tag must be the version in package.json and the
+# commit must have a green `CI result`, so nothing unchecked is published.
+# "Run workflow" builds both images for both architectures and packages the chart without pushing
+# anything: a dry run.
 
 on:
   push:
@@ -117,5 +121,75 @@ jobs:
             echo "Tags:"
             echo '```'
             echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The chart goes out after the images it pulls (by the tag, which is its appVersion), so no published
+  # chart names an image that does not exist. The same digest is signed and attested.
+  chart:
+    name: Helm chart (OCI artifact)
+    needs: [verify, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' }}
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Chart name
+        id: name
+        run: echo "repository=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" >> "$GITHUB_OUTPUT"
+      # The version of the chart is the version of the release: Chart.yaml keeps a placeholder.
+      - name: Package
+        run: |
+          helm lint --strict deploy/helm/tetrizz -f deploy/helm/tetrizz/ci/default-values.yaml --set "image.tag=$VERSION"
+          helm package deploy/helm/tetrizz --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP/chart"
+          helm show chart "$RUNNER_TEMP/chart/tetrizz-$VERSION.tgz"
+      - name: Log in to the registry
+        if: ${{ env.PUBLISH == 'true' }}
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: printf '%s' "$REGISTRY_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - name: Push
+        id: push
+        if: ${{ env.PUBLISH == 'true' }}
+        run: |
+          helm push "$RUNNER_TEMP/chart/tetrizz-$VERSION.tgz" "oci://${{ steps.name.outputs.repository }}" 2>&1 | tee "$RUNNER_TEMP/push.log"
+          digest=$(sed -n 's/^Digest: \(sha256:[0-9a-f]\{64\}\)$/\1/p' "$RUNNER_TEMP/push.log")
+          [ -n "$digest" ] || { echo "::error::helm push did not print a digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: ${{ env.PUBLISH == 'true' }}
+      - name: Sign
+        if: ${{ env.PUBLISH == 'true' }}
+        run: cosign sign --yes "${{ steps.name.outputs.repository }}/tetrizz@${{ steps.push.outputs.digest }}"
+      - name: Attest the build
+        if: ${{ env.PUBLISH == 'true' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.repository }}/tetrizz
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Summary
+        if: ${{ env.PUBLISH == 'true' }}
+        run: |
+          {
+            echo "### Helm chart ${VERSION}"
+            echo
+            echo "Digest: \`${{ steps.push.outputs.digest }}\`"
+            echo
+            echo '```'
+            echo "helm install tetrizz oci://${{ steps.name.outputs.repository }}/tetrizz --version ${VERSION}"
+            echo "cosign verify ${{ steps.name.outputs.repository }}/tetrizz@${{ steps.push.outputs.digest }} \\"
+            echo "  --certificate-identity-regexp 'https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@.*' \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { log } from "../core/logger";
-import { formatTrimmed, readNumberText, tPlain } from "../i18n";
+import { formatInt, formatTrimmed, readNumberText, tPlain } from "../i18n";
 import { MOBILE, configState, noop, softMs } from "../core/config";
 import { ACTION_MAP, PLAY_ONLY, bindingsState, heldSet } from "../input/bindings";
 import { game, input, recomputeSoft } from "../game/state";
@@ -24,7 +24,9 @@ import {
   toggleMute,
   togglePause,
 } from "../game/game";
-import { refreshOpts, showEditNote } from "./settings";
+import { refreshOpts } from "./settings";
+import { announce } from "./announce";
+import { toast } from "./toast";
 import { toggleEdit } from "../practice/practice";
 import { activateStepButton, refreshPractice, startStepHold } from "../practice/snapshot";
 import {
@@ -106,6 +108,9 @@ export function openValueEditor(val, step) {
         step.dataset.unit === "s" ||
         ["pps", "grav", "gravInc", "gMult", "gInc"].indexOf(key) >= 0)) ||
     (isB && key === "pps");
+  // Decimals the option keeps (0 = whole numbers). The markup names them; a float option without a
+  // name keeps four, as before.
+  const digits = step.dataset.digits !== undefined ? +step.dataset.digits : useFloat ? 4 : 0;
   const get = () => {
     if (isT) return configState.practice[key];
     if (isB) {
@@ -152,7 +157,11 @@ export function openValueEditor(val, step) {
   const inp = document.createElement("input");
   inp.type = "text";
   inp.inputMode = "decimal";
-  inp.value = formatTrimmed(orig, 4);
+  inp.value = formatTrimmed(orig, digits);
+  inp.maxLength = 12;
+  const fitWidth = () => inp.style.setProperty("--vl", String(Math.max(4, inp.value.length)));
+  inp.addEventListener("input", fitWidth);
+  fitWidth();
   val.textContent = "";
   val.appendChild(inp);
   let done = false;
@@ -161,37 +170,85 @@ export function openValueEditor(val, step) {
     done = true;
     game.activeValueFinish = null;
     if (inp.parentNode) inp.remove();
-    val.textContent = formatTrimmed(v, 4);
+    hint.remove();
+    removeEventListener("scroll", placeHint, { capture: true });
+    removeEventListener("resize", placeHint);
+    val.textContent = formatTrimmed(v, digits);
     refresh();
   };
+  // What the player may type, said in words: shown under the box as soon as it opens and again, in
+  // red, when a typed value is refused. One sentence covers the range and the decimals.
+  const rule =
+    digits > 0
+      ? tPlain("edit.rangeDecimal", {
+          min: formatTrimmed(min, digits),
+          max: formatTrimmed(max, digits),
+          digits: formatInt(digits),
+        })
+      : tPlain("edit.rangeWhole", { min: formatInt(min), max: formatInt(max) });
+  const hint = document.createElement("div");
+  hint.className = "val-hint";
+  hint.id = "valHint";
+  hint.textContent = rule;
+  document.body.appendChild(hint);
+  inp.setAttribute("aria-describedby", "valHint");
+  const placeHint = () => {
+    if (!inp.isConnected) {
+      hint.remove();
+      return;
+    }
+    const r = inp.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const left = r.left + r.width / 2 - hint.offsetWidth / 2;
+    hint.style.left = Math.max(8, Math.min(left, vw - hint.offsetWidth - 8)) + "px";
+    const below = r.bottom + 6;
+    hint.style.top =
+      (below + hint.offsetHeight > innerHeight - 8 ? r.top - hint.offsetHeight - 6 : below) + "px";
+  };
+  placeHint();
+  addEventListener("scroll", placeHint, { capture: true, passive: true });
+  addEventListener("resize", placeHint);
+  inp.addEventListener("input", () => {
+    hint.classList.remove("bad");
+    placeHint();
+  });
+  // Typed text as a number, or null when it is not one. Only digits and one decimal mark count:
+  // "12abc" used to be read as 12 and "10.5" in a whole-number box as 10.
   const parse = () => {
     const r = readNumberText(inp.value);
-    const n = useFloat ? parseFloat(r) : parseInt(r, 10);
-    return r !== "" && !isNaN(n) ? n : null;
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(r) ? parseFloat(r) : null;
   };
+  // In range, and with no more decimals than the option keeps.
+  const accepts = (n) => n !== null && n >= min && n <= max && Number(n.toFixed(digits)) === n;
   const commitOrStay = () => {
     if (done) return false;
     const n = parse();
-    if (n === null || n < min || n > max) {
+    if (!accepts(n)) {
       inp.classList.remove("bad");
+      hint.classList.remove("bad");
       void inp.offsetWidth;
       inp.classList.add("bad");
-      showEditNote(
-        tPlain("edit.numberRange", { min: formatTrimmed(min, 4), max: formatTrimmed(max, 4) }),
-      );
+      hint.classList.add("bad");
+      announce(rule);
       return false;
     }
     apply(n);
     finishWith(n);
     return true;
   };
-  const finalize = () => {
+  // Leaves the box. A value that is not accepted is dropped and the old one stays; when the player
+  // clicked away (not Escape) the toast says so, because the box would otherwise just change back.
+  const finalize = (clickedAway) => {
     if (done) return;
+    const typed = inp.value.trim();
     const n = parse();
-    if (n !== null && n >= min && n <= max) {
+    if (accepts(n)) {
       apply(n);
       finishWith(n);
-    } else finishWith(orig);
+    } else {
+      finishWith(orig);
+      if (clickedAway === true && typed !== "") toast(tPlain("edit.notSaved", { rule }));
+    }
   };
   game.activeValueFinish = finalize;
   inp.addEventListener("keydown", (ev) => {
@@ -205,7 +262,7 @@ export function openValueEditor(val, step) {
     }
   });
   inp.addEventListener("blur", () => {
-    finalize();
+    finalize(true);
   });
   setTimeout(() => {
     try {

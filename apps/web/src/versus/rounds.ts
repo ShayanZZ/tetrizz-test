@@ -68,6 +68,7 @@ import {
   refreshQueuesAll,
   setMpGauges,
   stTopOut,
+  vsGravMsAt,
 } from "./garbage";
 import {
   drawStHold,
@@ -932,13 +933,7 @@ export function vsFrame(dt, present = true) {
   versusLobbyState.vsTime += dt;
   for (const st of MP.stations) if (st.alive) st.timeMs += dt;
   if (vsGarbageMode()) {
-    const G =
-      versusLobbyState.vs.grav +
-      (versusLobbyState.vsTime > versusLobbyState.vs.gravMargin
-        ? (versusLobbyState.vs.gInc * (versusLobbyState.vsTime - versusLobbyState.vs.gravMargin)) /
-          1000
-        : 0);
-    const gm = Math.max(25, 1000 / (60 * G));
+    const gm = vsGravMsAt(versusLobbyState.vsTime);
     for (const st of MP.stations) st.gravMs = gm;
   } else {
     for (const st of MP.stations) st.gravMs = gravMsFor("vsbot", st.level);

@@ -1,0 +1,63 @@
+{{- $b := .Values.database.cnpg.backup }}
+{{- if and .Values.database.cnpg.enabled $b.enabled (not $b.existingObjectStore) }}
+{{- if and (not $b.credentials.inheritFromIAMRole) (not $b.credentials.existingSecret) }}
+{{- fail "database.cnpg.backup.credentials.existingSecret is empty: name the Secret that holds the access keys, or set credentials.inheritFromIAMRole" }}
+{{- end }}
+# Where the Cluster's WAL files and base backups go. The plugin's `serverName` field of an ObjectStore stays
+# empty on purpose: the folder is chosen by the Cluster's plugin parameters (backup.serverName).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ include "tetrizz.postgres.objectStore" . }}
+  labels:
+    {{- include "tetrizz.postgres.labels" . | nindent 4 }}
+spec:
+  retentionPolicy: {{ $b.retentionPolicy | quote }}
+  configuration:
+    destinationPath: {{ $b.destinationPath | quote }}
+    {{- with $b.endpointURL }}
+    endpointURL: {{ . | quote }}
+    {{- end }}
+    {{- with $b.addressingStyle }}
+    s3AddressingStyle: {{ . }}
+    {{- end }}
+    {{- if $b.endpointCA.existingSecret }}
+    endpointCA:
+      name: {{ $b.endpointCA.existingSecret | quote }}
+      key: {{ $b.endpointCA.key | quote }}
+    {{- end }}
+    s3Credentials:
+      {{- if $b.credentials.inheritFromIAMRole }}
+      inheritFromIAMRole: true
+      {{- else }}
+      accessKeyId:
+        name: {{ $b.credentials.existingSecret | quote }}
+        key: {{ $b.credentials.accessKeyIdKey | quote }}
+      secretAccessKey:
+        name: {{ $b.credentials.existingSecret | quote }}
+        key: {{ $b.credentials.secretAccessKeyKey | quote }}
+      {{- with $b.credentials.regionKey }}
+      region:
+        name: {{ $b.credentials.existingSecret | quote }}
+        key: {{ . | quote }}
+      {{- end }}
+      {{- end }}
+    {{- with $b.compression.wal }}
+    wal:
+      compression: {{ . }}
+    {{- end }}
+    {{- with $b.compression.data }}
+    data:
+      compression: {{ . }}
+    {{- end }}
+  instanceSidecarConfiguration:
+    {{- if $b.checksumWhenRequired }}
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+    {{- end }}
+    resources:
+      {{- toYaml $b.sidecar.resources | nindent 6 }}
+{{- end }}

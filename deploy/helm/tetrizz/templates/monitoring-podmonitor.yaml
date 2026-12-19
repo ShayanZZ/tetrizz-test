@@ -1,0 +1,26 @@
+{{- if .Values.monitoring.podMonitor.enabled }}
+{{- include "tetrizz.monitoring.needMetrics" (dict "what" "monitoring.podMonitor.enabled" "Values" .Values) }}
+{{- if not .Values.database.cnpg.enabled }}{{ fail "monitoring.podMonitor.enabled needs database.cnpg.enabled: it selects the pods of the CloudNativePG Cluster this chart makes" }}{{ end }}
+{{- $m := .Values.monitoring.podMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "tetrizz.postgres.fullname" . }}
+  namespace: {{ include "tetrizz.monitoring.namespace" . }}
+  labels:
+    {{- include "tetrizz.postgres.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace | quote }}
+  selector:
+    matchLabels:
+      cnpg.io/cluster: {{ include "tetrizz.postgres.fullname" . }}
+  podMetricsEndpoints:
+    - port: metrics
+      interval: {{ $m.interval }}
+      scrapeTimeout: {{ $m.scrapeTimeout }}
+{{- end }}

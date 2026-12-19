@@ -1,0 +1,49 @@
+# Argo CD: the three overlays (dev, staging, production) as three Applications from one ApplicationSet. Dev and staging
+# follow `main` and sync by themselves; production follows a release tag and waits for a person to press Sync.
+# Replace repoURL by the address of your copy of this repository.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tetrizz
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+            namespace: tetrizz-dev
+            revision: main
+            auto: "true"
+          - env: staging
+            namespace: tetrizz-staging
+            revision: main
+            auto: "true"
+          - env: production
+            namespace: tetrizz
+            revision: v1.2.0
+            auto: "false"
+  template:
+    metadata:
+      name: "tetrizz-{{.env}}"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/shayanzz/tetrizz.git
+        targetRevision: "{{.revision}}"
+        path: "deploy/kustomize/overlays/{{.env}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{.namespace}}"
+      syncPolicy:
+        syncOptions:
+          - ServerSideApply=true
+  templatePatch: |
+    {{- if eq .auto "true" }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}

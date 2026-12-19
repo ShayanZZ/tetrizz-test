@@ -1,0 +1,124 @@
+{{- if .Values.backplane.valkey.enabled }}
+{{- $v := .Values.backplane.valkey }}
+{{- if ne .Values.backplane.type "redis" }}
+{{- fail "backplane.valkey.enabled needs backplane.type redis" }}
+{{- end }}
+{{- if .Values.backplane.existingSecret }}
+{{- fail "backplane.valkey.enabled and backplane.existingSecret are both set: the server has one store address, so use the Valkey of this chart or one of your own, not both" }}
+{{- end }}
+{{- if not $v.existingSecret }}
+{{- fail "backplane.valkey.existingSecret is empty: name the Secret that holds the Valkey password" }}
+{{- end }}
+{{- /* One pod with nothing on disk. It is replaced, never rolled: two stores at once would split the rooms. */}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tetrizz.valkey.fullname" . }}
+  labels:
+    {{- include "tetrizz.valkey.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "tetrizz.valkey.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "tetrizz.valkey.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "tetrizz.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $v.terminationGracePeriodSeconds }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: valkey
+          image: {{ include "tetrizz.valkey.image" . | quote }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          # The settings come in on standard input, so the password is not in the list of processes.
+          # Nothing is written to disk: after a restart the room servers put their rooms back.
+          # noeviction: a full store must refuse a write, never drop a room without a word.
+          command: ["sh", "-c"]
+          args:
+            - |
+              exec valkey-server - <<CONF
+              requirepass $VALKEY_PASSWORD
+              save ""
+              appendonly no
+              maxmemory {{ include "tetrizz.valkey.maxMemoryMb" . }}mb
+              maxmemory-policy noeviction
+              CONF
+          ports:
+            - name: valkey
+              containerPort: 6379
+              protocol: TCP
+          env:
+            {{- include "tetrizz.secretEnv" (dict "name" "VALKEY_PASSWORD" "secret" $v.existingSecret "key" $v.secretKey) | nindent 12 }}
+            # valkey-cli (the probes) signs in with this.
+            {{- include "tetrizz.secretEnv" (dict "name" "REDISCLI_AUTH" "secret" $v.existingSecret "key" $v.secretKey) | nindent 12 }}
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli ping | grep -q PONG"]
+            periodSeconds: 2
+            failureThreshold: 15
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli ping | grep -q PONG"]
+            periodSeconds: 10
+            failureThreshold: 6
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 3
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: {{ $v.cpu.request }}
+              memory: {{ printf "%dMi" (int $v.memoryMb) }}
+            limits:
+              cpu: {{ $v.cpu.limit | quote }}
+              memory: {{ printf "%dMi" (int $v.memoryMb) }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

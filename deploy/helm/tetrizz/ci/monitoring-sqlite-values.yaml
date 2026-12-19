@@ -1,0 +1,17 @@
+# The lite mode with monitoring: one server pod, the SQLite backup CronJob and its alert, no PostgreSQL rules,
+# no cluster rules (the backplane is in memory), no bearer token (Prometheus scrapes the pod directly).
+replicaCount: 1
+database:
+  driver: sqlite
+backplane:
+  type: memory
+metrics:
+  enabled: true
+monitoring:
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true
+    job: tetrizz-lite
+  dashboards:
+    enabled: true

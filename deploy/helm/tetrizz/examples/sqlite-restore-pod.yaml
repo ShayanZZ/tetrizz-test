@@ -1,0 +1,67 @@
+# A one-off pod that puts a backup of the lite mode's SQLite database back in place (docs/DEPLOYMENT.md,
+# "Backup and restore"). The names are those of a release called `tetrizz`; for another release name,
+# replace `tetrizz-` in the three names below with `<release>-tetrizz-` (or `<fullnameOverride>-`).
+# Stop the server first (`kubectl scale deployment/tetrizz-server --replicas=0`): the script refuses to
+# run while the server has the database open. To list the copies instead, set the command to
+#   ["ls", "-lh", "/backups/daily", "/backups/weekly"]
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tetrizz-sqlite-restore
+  labels:
+    app.kubernetes.io/name: tetrizz
+    app.kubernetes.io/component: sqlite-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: restore
+      # The image of the server that is running (same tag or digest): it holds the check tool.
+      image: ghcr.io/shayanzz/tetrizz-server:1.0.0
+      command: ["sh", "/scripts/restore.sh", "/backups/daily/tetrizz-sqlite-20261215-031700.db.gz"]
+      env:
+        - name: SQLITE_PATH
+          value: /data/sqlite/tetrizz.db
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data/sqlite
+        - name: backups
+          mountPath: /backups
+          readOnly: true
+        - name: scripts
+          mountPath: /scripts
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: tetrizz-sqlite
+    - name: backups
+      persistentVolumeClaim:
+        claimName: tetrizz-sqlite-backup
+    - name: scripts
+      configMap:
+        name: tetrizz-sqlite-tools
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi

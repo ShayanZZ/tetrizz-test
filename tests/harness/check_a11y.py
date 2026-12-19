@@ -6,7 +6,7 @@ Usage: check_a11y.py <build.html | dist-directory>
     meta-viewport   the page forbids pinch zoom because the touch controls and swipes own the
                     gestures (the owner's choice; WCAG 1.4.4 asks for zoom);
     color-contrast  counted and printed as [INFO] but not failed: the palette is a design decision
-                    for the owner, see docs/PROGRESS.md (Phase 10d).
+                    for the owner, see docs/archive/PROGRESS-phases-9-10.md (Phase 10d).
 - every window has a dialog role and a name; a closed window cannot be read or reached
 - the steppers, toggles and group resets have names with context ("Decrease DAS", "GHOST: ON"), and
   a toggle's name follows its value

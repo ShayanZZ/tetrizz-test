@@ -1,0 +1,106 @@
+{{- if and (eq .Values.database.driver "sqlite") .Values.database.sqlite.backup.enabled }}
+{{- $b := .Values.database.sqlite.backup }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "tetrizz.sqlite.backup.fullname" . }}
+  labels:
+    {{- include "tetrizz.sqlite.backup.labels" . | nindent 4 }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  {{- with $b.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  # Never two at once, and a run that was missed by more than the deadline is skipped, not piled up.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $b.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $b.activeDeadlineSeconds }}
+      template:
+        metadata:
+          annotations:
+            checksum/scripts: {{ include (print $.Template.BasePath "/sqlite-tools-configmap.yaml") . | sha256sum }}
+            {{- with .Values.podAnnotations }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          labels:
+            {{- include "tetrizz.sqlite.backup.labels" . | nindent 12 }}
+            {{- with .Values.podLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        spec:
+          restartPolicy: Never
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          serviceAccountName: {{ include "tetrizz.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.priorityClassName }}
+          priorityClassName: {{ . }}
+          {{- end }}
+          securityContext:
+            {{- include "tetrizz.sqlite.podSecurityContext" . | nindent 12 }}
+          # A ReadWriteOnce volume is mounted on one node only: run where the server pod runs. With no
+          # server pod (it was scaled to 0) this pod stays Pending until the deadline, and the Job fails.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      {{- include "tetrizz.server.selectorLabels" . | nindent 22 }}
+          containers:
+            - name: backup
+              image: {{ include "tetrizz.server.image" . | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["sh", "/scripts/backup.sh"]
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              env:
+                - name: SQLITE_PATH
+                  value: /data/sqlite/tetrizz.db
+                - name: BACKUP_DIR
+                  value: /backups
+                - name: BACKUP_KEEP_DAILY
+                  value: {{ $b.keepDaily | quote }}
+                - name: BACKUP_KEEP_WEEKLY
+                  value: {{ $b.keepWeekly | quote }}
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: data
+                  mountPath: /data/sqlite
+                - name: backups
+                  mountPath: /backups
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "tetrizz.sqlite.dataClaim" . }}
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ include "tetrizz.sqlite.backupClaim" . }}
+            - name: scripts
+              configMap:
+                name: {{ include "tetrizz.sqlite.tools.fullname" . }}
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

@@ -1,0 +1,17 @@
+# Laid over values.yaml for the second installation, the restore: no page and no ingress, its own
+# folder to write to. `database.cnpg.recovery.serverName` (the folder to read: the Cluster name of the
+# first installation) is given by run.sh, which looks it up.
+replicaCount: 2
+
+web:
+  enabled: false
+
+ingress:
+  enabled: false
+
+database:
+  cnpg:
+    backup:
+      serverName: restored
+    recovery:
+      enabled: true

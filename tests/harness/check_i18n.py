@@ -1001,7 +1001,7 @@ def stepper_values(target):
 
         # Typed values (Options, DAS: 50 to 300).
         das = "%s .step[data-s=das] .val" % ACTIVE
-        note = "()=>[...document.querySelectorAll('%s [data-editnote]')].map(e=>(e.textContent||'').trim()).filter(Boolean)" % ACTIVE
+        note = "()=>[...document.querySelectorAll('.val-hint')].map(e=>(e.textContent||'').trim()).filter(Boolean)"
 
         def type_into(text, enter=True):
             g.page.click(das)
@@ -1019,9 +1019,9 @@ def stepper_values(target):
         stored = "()=>localStorage.getItem('tetris_das')"
         shown_das = "(s)=>document.querySelector(s).textContent"
         check("typed numbers: Options opens (English)", open_in(["options"], False))
-        type_into("999")
+        type_into("1001")
         n = g.ev(note)
-        check("typed numbers: English note for a number out of range", n == ["Enter a number between 50 and 300"], str(n))
+        check("typed numbers: English hint for a number out of range", n == ["Allowed: whole numbers from 0 to 1000"], str(n))
         check("typed numbers: the field stays open after a refused number", g.ev("(s)=>!!document.querySelector(s+' input')", das))
         g.page.keyboard.press("Escape")
         g.run(150)
@@ -1045,9 +1045,9 @@ def stepper_values(target):
         type_into("\u0661\u0666\u0665")
         save()
         check("typed numbers: Arabic-Indic digits are read too", g.ev(stored) == "165" and g.ev(shown_das, das) == "۱۶۵", str((g.ev(stored), g.ev(shown_das, das))))
-        type_into("۹۹۹")
+        type_into("۱۰۰۱")
         n = g.ev(note)
-        check("typed numbers: the note for a number out of range is written in the language's digits", len(n) == 1 and "۵۰" in n[0] and "۳۰۰" in n[0] and not ascii_digit.search(n[0]), str(n))
+        check("typed numbers: the hint for a number out of range is written in the language's digits", len(n) == 1 and "۱۰۰۰" in n[0] and not ascii_digit.search(n[0]), str(n))
         g.page.keyboard.press("Escape")
         g.run(150)
         save()

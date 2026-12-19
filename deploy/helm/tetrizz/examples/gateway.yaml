@@ -1,0 +1,26 @@
+# A Gateway with an HTTPS listener and a certificate from cert-manager, for examples/gateway-api-values.yaml.
+# It belongs to the platform team, not to this chart; the chart only attaches a route to it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateways
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-gateway
+spec:
+  gatewayClassName: example
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: play.example.org
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: tetrizz-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: tetrizz

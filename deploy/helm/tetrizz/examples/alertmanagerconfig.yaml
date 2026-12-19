@@ -1,0 +1,45 @@
+# Sends the alerts of this chart (monitoring.prometheusRule.enabled) to Telegram and Discord through the
+# Alertmanager of the Prometheus Operator, the way deploy/alertmanager does it for the Compose stack: critical
+# alerts repeat every hour, the others every four. The server's own notifier (notifier.existingSecret) keeps
+# working beside it: it reports what only the server can see from inside.
+#
+# Put it in the namespace of the release, and make the label below the one your Alertmanager selects
+# (`alertmanagerConfigSelector` of the Alertmanager; with kube-prometheus-stack it is usually `release`).
+# The operator adds `namespace="<this namespace>"` to every route of the file, so it receives the alerts of
+# this namespace only, which is where the chart's alerts carry their series.
+# Make the two Secrets first:
+#   kubectl create secret generic tetrizz-alert-telegram --from-literal=token=<bot token>
+#   kubectl create secret generic tetrizz-alert-discord --from-literal=url=<webhook url>
+# and set the chat id below.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: tetrizz
+  labels:
+    release: kube-prometheus-stack
+spec:
+  route:
+    receiver: owner
+    groupBy: [alertname]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+    routes:
+      - matchers:
+          - name: severity
+            value: critical
+        receiver: owner
+        repeatInterval: 1h
+  receivers:
+    - name: owner
+      telegramConfigs:
+        - botToken:
+            name: tetrizz-alert-telegram
+            key: token
+          chatID: 123456789
+          sendResolved: true
+      discordConfigs:
+        - apiURL:
+            name: tetrizz-alert-discord
+            key: url
+          sendResolved: true

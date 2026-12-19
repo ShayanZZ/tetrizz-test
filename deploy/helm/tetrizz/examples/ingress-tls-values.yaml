@@ -1,0 +1,25 @@
+# The page and the room server behind an Ingress, with a certificate from cert-manager.
+# Install:  helm install tetrizz deploy/helm/tetrizz -f examples/ingress-tls-values.yaml
+#           (plus the Secrets named below; see the README of the chart)
+#
+# cert-manager.io/cluster-issuer asks cert-manager (ingress-shim) for a certificate for the hosts
+# under `tls` and stores it in `secretName`; examples/cert-manager-clusterissuer.yaml makes the issuer.
+#
+# The chart sets no controller annotation. WebSocket timeouts of an Ingress are the controller's own
+# settings (its documentation names them); the socket must be allowed to stay open for a whole match,
+# and the server pings every 20 s, so an idle timeout above 20 s is never reached.
+backplane:
+  existingSecret: tetrizz-valkey
+database:
+  existingSecret: tetrizz-postgres
+ingress:
+  enabled: true
+  className: "" # the controller you run; empty uses the cluster's default class
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - play.example.org
+  tls:
+    - secretName: tetrizz-tls
+      hosts:
+        - play.example.org

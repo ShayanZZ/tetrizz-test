@@ -1,0 +1,18 @@
+# Garage (https://garagehq.deuxfleurs.fr) as the backup store of a TetriZZ install: one node, no replication.
+# The secrets (GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN) and the first bucket and key (GARAGE_DEFAULT_*) come from
+# the environment, see compose.yaml and env.example; nothing secret is written in this file.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "lmdb"
+# One node: a second copy of every object needs a second node. Garage refuses --single-node unless this is 1.
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+
+[s3_api]
+# The region a client must sign with. The chart's Secret holds it as AWS_REGION (database.cnpg.backup.credentials.regionKey).
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+api_bind_addr = "[::]:3903"

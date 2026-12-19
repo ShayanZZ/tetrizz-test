@@ -1,0 +1,63 @@
+# Garage as the backup store of the kind job: the same image, flags and configuration as
+# deploy/garage (the configuration file is made into the ConfigMap `garage-config` by run.sh, the keys
+# into the Secret `garage-env`). Data lives on an emptyDir: this store is thrown away with the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage
+  namespace: garage
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: garage
+  template:
+    metadata:
+      labels:
+        app: garage
+    spec:
+      containers:
+        - name: garage
+          image: ${GARAGE_IMAGE}
+          # Both set, so that the image's entrypoint (it changed on Garage's main branch in 2026) does not matter.
+          command: ["/garage", "server", "--single-node", "--default-bucket"]
+          envFrom:
+            - secretRef:
+                name: garage-env
+          ports:
+            - name: s3
+              containerPort: 3900
+          readinessProbe:
+            exec:
+              command: ["/garage", "status"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 12
+          volumeMounts:
+            - name: config
+              mountPath: /etc/garage.toml
+              subPath: garage.toml
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/garage
+      volumes:
+        - name: config
+          configMap:
+            name: garage-config
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  namespace: garage
+spec:
+  selector:
+    app: garage
+  ports:
+    - name: s3
+      port: 3900
+      targetPort: s3

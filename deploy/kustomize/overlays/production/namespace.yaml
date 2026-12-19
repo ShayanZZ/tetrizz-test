@@ -1,0 +1,10 @@
+# The namespace of the production environment. The chart targets the restricted Pod Security profile (non-root, read-only root
+# file system, no capabilities), so the namespace enforces it: a pod that breaks the profile is refused at once.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tetrizz
+  labels:
+    app.kubernetes.io/part-of: tetrizz
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

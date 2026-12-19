@@ -13,6 +13,7 @@ import { mpComputeU, versusLobbyState, vsGarbageMode } from "../versus/lobby";
 import { resetGaugeCache } from "../versus/garbage";
 import { layoutMp } from "../versus/rounds";
 import { onlineSessionState } from "../net/online-session";
+import { LIMITS } from "../core/limits";
 
 export const layoutState = {
   wrap: undefined,
@@ -52,25 +53,53 @@ export const layoutState = {
 export const $ = (id) => document.getElementById(id);
 
 export function clampPractice() {
-  configState.practice.level = clamp(Math.round(+configState.practice.level || 0), 0, 20);
-  configState.practice.width = clamp(Math.round(+configState.practice.width || 10), 4, 20);
-  configState.practice.height = clamp(Math.round(+configState.practice.height || 20), 4, 40);
-  configState.practice.garbage = clamp(Math.round(+configState.practice.garbage || 0), 0, 40);
-  configState.practice.mess = clamp(Math.round(+configState.practice.mess || 0), 0, 100);
+  configState.practice.level = clamp(
+    Math.round(+configState.practice.level || 0),
+    LIMITS.level.min,
+    LIMITS.level.max,
+  );
+  configState.practice.width = clamp(
+    Math.round(+configState.practice.width || 10),
+    LIMITS.width.min,
+    LIMITS.width.max,
+  );
+  configState.practice.height = clamp(
+    Math.round(+configState.practice.height || 20),
+    LIMITS.height.min,
+    LIMITS.height.max,
+  );
+  configState.practice.garbage = clamp(
+    Math.round(+configState.practice.garbage || 0),
+    LIMITS.garbage.min,
+    LIMITS.garbage.max,
+  );
+  configState.practice.mess = clamp(
+    Math.round(+configState.practice.mess || 0),
+    LIMITS.mess.min,
+    LIMITS.mess.max,
+  );
   configState.practice.autoIntervalMin = clamp(
     Math.round(+configState.practice.autoIntervalMin || 8),
-    1,
-    120,
+    LIMITS.autoInterval.min,
+    LIMITS.autoInterval.max,
   );
   configState.practice.autoIntervalMax = clamp(
     Math.round(+configState.practice.autoIntervalMax || 15),
-    1,
-    120,
+    LIMITS.autoInterval.min,
+    LIMITS.autoInterval.max,
   );
   if (configState.practice.autoIntervalMin > configState.practice.autoIntervalMax)
     configState.practice.autoIntervalMax = configState.practice.autoIntervalMin;
-  configState.practice.autoMin = clamp(Math.round(+configState.practice.autoMin || 0), 0, 20);
-  configState.practice.autoMax = clamp(Math.round(+configState.practice.autoMax || 0), 0, 20);
+  configState.practice.autoMin = clamp(
+    Math.round(+configState.practice.autoMin || 0),
+    LIMITS.autoLines.min,
+    LIMITS.autoLines.max,
+  );
+  configState.practice.autoMax = clamp(
+    Math.round(+configState.practice.autoMax || 0),
+    LIMITS.autoLines.min,
+    LIMITS.autoLines.max,
+  );
   if (configState.practice.autoMin > configState.practice.autoMax)
     configState.practice.autoMax = configState.practice.autoMin;
   configState.practice.levelUp = !!configState.practice.levelUp;

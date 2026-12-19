@@ -34,13 +34,46 @@ import { onlineSessionState } from "../net/online-session";
 import { closeDropdown, dropdownConfirm, dropdownMove, isDropdownOpen } from "../ui/dropdown";
 
 const gamepadState = {
-  gpPrev: null,
-  gpNavHold: { dir: "", t: 0, acc: 0 },
+  /** Per pad (its place in the list of connected pads): buttons and stick directions seen at the last poll, and the menu repeat. */
+  pads: {},
+  /** What the last poll did with the pads: "match" for the players of a versus match, "menu" for everything else. */
+  mode: "",
   _gpAcc: 0,
 };
 
 const GP_DAS = 250,
-  GP_ARR = 90;
+  GP_ARR = 90,
+  /** How often the pads are read outside play, in ms; short enough that a quick tap is not missed. */
+  GP_MENU_POLL = 33;
+
+/**
+ * Starts the button history again when the pads change job (a match starts, the pause menu opens).
+ * Otherwise the history is as old as the last time that job ran, and a button that is still held
+ * from the moment of the switch, such as the Start that paused the match, counts as a new press.
+ */
+function setPollMode(mode) {
+  if (gamepadState.mode === mode) return;
+  gamepadState.mode = mode;
+  gamepadState.pads = {};
+  MP.padPrev = {};
+}
+
+/** The saved state of a pad, or null when it has just been created (its first poll only records what is held). */
+function padState(k, gp) {
+  const s = gamepadState.pads[k];
+  if (s && s.b.length === gp.buttons.length) return s;
+  gamepadState.pads[k] = {
+    b: gp.buttons.map((x) => x.pressed),
+    a: [0, 0],
+    hold: { dir: "", t: 0, acc: 0 },
+  };
+  return null;
+}
+
+const stickDir = (gp, ai) => {
+  const v = gp.axes[ai] || 0;
+  return v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
+};
 
 function gpNav(dir) {
   const layer = activeLayer();
@@ -102,64 +135,42 @@ function mpPollPads(pads) {
   }
 }
 
-export function pollGamepad(dt) {
-  if (game.editMode) return;
-  gamepadState._gpAcc += dt;
-  const _gpInGame =
-    game.state === "playing" || game.state === "countdown" || game.state === "vsround";
-  if (!_gpInGame && gamepadState._gpAcc < 100) return;
-  gamepadState._gpAcc = 0;
-  const pads = [];
-  try {
-    const gs = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const x of gs) {
-      if (x) pads.push(x);
-    }
-  } catch (_) {
-    return;
-  }
-  if (
-    versusLobbyState.vsActive !== undefined &&
-    versusLobbyState.vsActive &&
-    (game.state === "playing" || game.state === "countdown")
-  ) {
-    mpPollPads(pads);
-    return;
-  }
-  const gp = pads[0] || null;
-  if (!gp) {
-    gamepadState.gpPrev = null;
-    return;
-  }
-  if (!gamepadState.gpPrev || gamepadState.gpPrev.b.length !== gp.buttons.length) {
-    gamepadState.gpPrev = { b: gp.buttons.map((x) => x.pressed), a: [0, 0] };
-    return;
-  }
-  if (bindingsState.listening) {
+/** Rebinding screen: the next button or stick direction of any pad becomes the binding. */
+function listenPads(pads) {
+  for (let k = 0; k < pads.length; k++) {
+    const gp = pads[k];
+    const s = padState(k, gp);
+    if (!s) continue;
     for (let i = 0; i < gp.buttons.length; i++) {
       const p = gp.buttons[i].pressed,
-        w = gamepadState.gpPrev.b[i];
-      if (p && !w && bindingsState.listening.dev === "pad") capture({ t: "pad", b: i });
-      gamepadState.gpPrev.b[i] = p;
+        w = s.b[i];
+      s.b[i] = p;
+      if (p && !w && bindingsState.listening && bindingsState.listening.dev === "pad")
+        capture({ t: "pad", b: i });
     }
     for (let ai = 0; ai < 2; ai++) {
-      const v = gp.axes[ai] || 0;
-      const dir = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
-      const prev = gamepadState.gpPrev.a[ai];
-      if (dir !== prev) {
-        if (dir !== 0 && bindingsState.listening.dev === "pad")
+      const dir = stickDir(gp, ai);
+      if (dir !== s.a[ai]) {
+        if (dir !== 0 && bindingsState.listening && bindingsState.listening.dev === "pad")
           capture({ t: "pad", axis: ai, dir });
-        gamepadState.gpPrev.a[ai] = dir;
+        s.a[ai] = dir;
       }
     }
-    return;
   }
-  const layer = activeLayer();
-  const inUi = menuOpen() || cfIsOpen() || !!layer;
+}
+
+/**
+ * One pad outside a versus match. Every pad can steer the menus, windows and the pause menu; only
+ * the first pad plays solo, practice and replays.
+ */
+function menuPollPad(gp, k, elapsed, layer, inUi) {
+  const s = padState(k, gp);
+  if (!s) return;
+  const plays = k === 0;
   for (let i = 0; i < gp.buttons.length; i++) {
     const p = gp.buttons[i].pressed,
-      w = gamepadState.gpPrev.b[i];
-    gamepadState.gpPrev.b[i] = p;
+      w = s.b[i];
+    s.b[i] = p;
     const isNav = i >= 12 && i <= 15;
     if (isNav && inUi) continue;
     if (p && !w) {
@@ -183,66 +194,110 @@ export function pollGamepad(dt) {
         gameState.kbNavActive = true;
         if (i === 0 || i === 9) confirmMenu();
         else if (i === 1) handleBack();
-        else {
+        else if (plays) {
           const act = bindingsState.reverse["p:b" + i];
           if (act) fireDown(act);
         }
       } else if (game.state !== "playing" && (i === 0 || i === 9)) confirmMenu();
-      else {
+      else if (plays) {
         const act = bindingsState.reverse["p:b" + i];
         if (act) fireDown(act);
       }
-    } else if (!p && w) {
+    } else if (!p && w && plays) {
       const act = bindingsState.reverse["p:b" + i];
       if (act) fireUp(act);
     }
   }
-  for (let ai = 0; ai < 2; ai++) {
-    const v = gp.axes[ai] || 0;
-    const dir = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
-    const prev = gamepadState.gpPrev.a[ai];
-    if (dir !== prev) {
-      if (prev !== 0) {
-        const act = bindingsState.reverse["p:a" + ai + ":" + prev];
-        if (act) fireUp(act);
+  if (plays) {
+    for (let ai = 0; ai < 2; ai++) {
+      const dir = stickDir(gp, ai);
+      const prev = s.a[ai];
+      if (dir !== prev) {
+        if (prev !== 0) {
+          const act = bindingsState.reverse["p:a" + ai + ":" + prev];
+          if (act) fireUp(act);
+        }
+        if (dir !== 0) {
+          const act = bindingsState.reverse["p:a" + ai + ":" + dir];
+          if (act) fireDown(act);
+        }
+        s.a[ai] = dir;
       }
-      if (dir !== 0) {
-        const act = bindingsState.reverse["p:a" + ai + ":" + dir];
-        if (act) fireDown(act);
-      }
-      gamepadState.gpPrev.a[ai] = dir;
     }
   }
-  if (inUi) {
-    let dir = "";
-    if (gp.buttons[12] && gp.buttons[12].pressed) dir = "up";
-    else if (gp.buttons[13] && gp.buttons[13].pressed) dir = "down";
-    else if (gp.buttons[14] && gp.buttons[14].pressed) dir = "left";
-    else if (gp.buttons[15] && gp.buttons[15].pressed) dir = "right";
-    if (!dir) {
-      const ax = gp.axes[0] || 0,
-        ay = gp.axes[1] || 0;
-      if (ay < -0.5) dir = "up";
-      else if (ay > 0.5) dir = "down";
-      else if (ax < -0.5) dir = "left";
-      else if (ax > 0.5) dir = "right";
-    }
-    if (dir) {
-      if (gamepadState.gpNavHold.dir !== dir) {
-        gamepadState.gpNavHold = { dir, t: 0, acc: 0 };
+  if (!inUi) {
+    s.hold = { dir: "", t: 0, acc: 0 };
+    return;
+  }
+  let dir = "";
+  if (gp.buttons[12] && gp.buttons[12].pressed) dir = "up";
+  else if (gp.buttons[13] && gp.buttons[13].pressed) dir = "down";
+  else if (gp.buttons[14] && gp.buttons[14].pressed) dir = "left";
+  else if (gp.buttons[15] && gp.buttons[15].pressed) dir = "right";
+  if (!dir) {
+    const ax = gp.axes[0] || 0,
+      ay = gp.axes[1] || 0;
+    if (ay < -0.5) dir = "up";
+    else if (ay > 0.5) dir = "down";
+    else if (ax < -0.5) dir = "left";
+    else if (ax > 0.5) dir = "right";
+  }
+  if (!dir) {
+    s.hold = { dir: "", t: 0, acc: 0 };
+  } else if (s.hold.dir !== dir) {
+    s.hold = { dir, t: 0, acc: 0 };
+    gpNav(dir);
+  } else {
+    // `elapsed` is the time since this pad was last read, so holding a direction repeats at GP_DAS / GP_ARR.
+    s.hold.t += elapsed;
+    if (s.hold.t >= GP_DAS) {
+      s.hold.acc += elapsed;
+      while (s.hold.acc >= GP_ARR) {
+        s.hold.acc -= GP_ARR;
         gpNav(dir);
-      } else {
-        gamepadState.gpNavHold.t += dt;
-        if (gamepadState.gpNavHold.t >= GP_DAS) {
-          gamepadState.gpNavHold.acc += dt;
-          while (gamepadState.gpNavHold.acc >= GP_ARR) {
-            gamepadState.gpNavHold.acc -= GP_ARR;
-            gpNav(dir);
-          }
-        }
       }
-    } else gamepadState.gpNavHold = { dir: "", t: 0, acc: 0 };
-  } else gamepadState.gpNavHold = { dir: "", t: 0, acc: 0 };
+    }
+  }
+}
+
+export function pollGamepad(dt) {
+  if (game.editMode) return;
+  gamepadState._gpAcc += dt;
+  const _gpInGame =
+    game.state === "playing" || game.state === "countdown" || game.state === "vsround";
+  if (!_gpInGame && gamepadState._gpAcc < GP_MENU_POLL) return;
+  const elapsed = Math.min(gamepadState._gpAcc, 100);
+  gamepadState._gpAcc = 0;
+  const pads = [];
+  try {
+    const gs = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const x of gs) {
+      if (x) pads.push(x);
+    }
+  } catch (_) {
+    return;
+  }
+  if (
+    versusLobbyState.vsActive !== undefined &&
+    versusLobbyState.vsActive &&
+    (game.state === "playing" || game.state === "countdown")
+  ) {
+    setPollMode("match");
+    mpPollPads(pads);
+    return;
+  }
+  setPollMode("menu");
+  if (!pads.length) {
+    gamepadState.pads = {};
+    return;
+  }
+  if (bindingsState.listening) {
+    listenPads(pads);
+    return;
+  }
+  const layer = activeLayer();
+  const inUi = menuOpen() || cfIsOpen() || !!layer;
+  for (let k = 0; k < pads.length; k++) menuPollPad(pads[k], k, elapsed, layer, inUi);
 }
 
 function ownerForBar(el) {
