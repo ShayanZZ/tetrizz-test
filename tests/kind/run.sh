@@ -188,16 +188,40 @@ install() {
 
 server_pods() { kubectl -n "$NS" get pods -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=server" -o name; }
 
-# The pod that holds the room says so in its metrics (the same signal the Compose stack's check uses).
+# rooms_held: "POD COUNT" for every server pod that is not being deleted, COUNT being the number of rooms
+# the pod holds (its metrics say so, the same signal the Compose stack's check uses), "?" when it did not answer.
+rooms_held() {
+  local pod count
+  for pod in $(kubectl -n "$NS" get pods -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=server" \
+    -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}}{{"\n"}}{{end}}{{end}}'); do
+    count=$(timeout 30 kubectl -n "$NS" exec "$pod" -c server -- node -e 'fetch("http://127.0.0.1:8787/metrics").then(async (r) => console.log(/^tetrizz_backplane_rooms_held (\d+)$/m.exec(await r.text())?.[1] ?? "?"))' 2>/dev/null) || count="?"
+    echo "$pod $count"
+  done
+}
+
+# room_owner: the pod that holds exactly one room (call it when the room of the step is the only one).
 room_owner() {
   local pod
-  for pod in $(server_pods); do
-    if timeout 30 kubectl -n "$NS" exec "$pod" -c server -- node -e 'fetch("http://127.0.0.1:8787/metrics").then(async (r) => process.exit(/^tetrizz_backplane_rooms_held 1$/m.test(await r.text()) ? 0 : 1))' 2>/dev/null; then
-      printf '%s' "$pod"
+  pod=$(rooms_held | awk '$2 == 1 { print $1; exit }')
+  [[ -n $pod ]] || return 1
+  printf 'pod/%s' "$pod"
+}
+
+# wait_no_rooms: the rooms of the earlier steps stay in their pods for the seat grace period (30 s) after the
+# players left, and a rollout hands them over to other pods, so one pod can hold two. Wait until no pod holds
+# any, so that the room of the next step is the only one.
+wait_no_rooms() {
+  local i held
+  for i in $(seq 1 60); do
+    held=$(rooms_held)
+    if ! grep -qE ' ([1-9][0-9]*|\?)$' <<<"$held"; then
+      echo "  no pod holds a room (after $((i * 3 - 3)) s)"
       return 0
     fi
+    sleep 3
   done
-  return 1
+  echo "$held" >&2
+  fail "rooms of the earlier steps are still held after three minutes"
 }
 
 step "install the chart ($NS, restricted profile enforced)"
@@ -283,7 +307,7 @@ monitor_stop() {
 
 step "two players share a room, held by one pod"
 probe_start SHARED
-owner=$(room_owner) || fail "no server pod says it holds the room"
+owner=$(room_owner) || { rooms_held >&2; fail "no server pod says it holds the room"; }
 echo "  the room is held by $owner"
 probe_stop 0
 
@@ -308,8 +332,9 @@ monitor_stop
 probe_stop 1
 
 step "the pod that holds the room is killed"
+wait_no_rooms
 probe_start KILL
-owner=$(room_owner) || fail "no server pod says it holds the room"
+owner=$(room_owner) || { rooms_held >&2; fail "no server pod says it holds the room"; }
 echo "  killing $owner"
 kubectl -n "$NS" delete "$owner" --grace-period=0 --force --wait=false
 # Another pod says it holds the room within two minutes: the room was taken over, not lost. (Whether the

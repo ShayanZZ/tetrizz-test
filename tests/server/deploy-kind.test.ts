@@ -103,7 +103,11 @@ describe("the values", () => {
 
   it("keep the owner's pod on the same signal as the Compose stack's check", () => {
     expect(values).toMatch(/^metrics:\n {2}enabled: true$/m);
-    expect(run).toContain("tetrizz_backplane_rooms_held 1");
+    expect(run).toContain("tetrizz_backplane_rooms_held");
+    // The room of a step is the only one held, or the pod that holds it cannot be told from one that holds two.
+    expect(run).toMatch(
+      /step "the pod that holds the room is killed"\nwait_no_rooms\nprobe_start KILL/,
+    );
     expect(read("tests/harness/check_stack.sh")).toContain("tetrizz_backplane_rooms_held 1");
   });
 
