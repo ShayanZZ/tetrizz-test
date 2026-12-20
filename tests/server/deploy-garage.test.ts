@@ -11,7 +11,7 @@ const read = (path: string): string => readFileSync(join(__dirname, "..", "..", 
 const compose = read("deploy/garage/compose.yaml");
 const toml = read("deploy/garage/garage.toml");
 const env = read("deploy/garage/env.example");
-const guide = read("docs/DEPLOYMENT.md");
+const guide = read("docs/KUBERNETES.md");
 
 describe("deploy/garage", () => {
   it("starts one node with a bucket and a key made from the environment", () => {

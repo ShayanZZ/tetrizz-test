@@ -16,7 +16,7 @@ Everything that runs or ships TetriZZ, apart from the two entry points that stay
 | `postgres/`                                                   | The script that makes the read-only role of the business dashboards.                              |
 | `cloudflare/`                                                 | The `_headers` file for Cloudflare Pages.                                                         |
 
-The guides: `docs/DOCKER.md` (the VPS stack), `docs/DEPLOYMENT.md` (the static hosts), `docs/SERVER.md` (the server's settings).
+The guides: `docs/DOCKER.md` (the VPS stack), `docs/KUBERNETES.md` (the Helm chart, Kustomize and GitOps), `docs/DEPLOYMENT.md` (the static hosts), `docs/SERVER.md` (the server's settings).
 
 A stack is chosen by `COMPOSE_FILE` in `.env`, run from the repository root. Paths inside an add-on file are relative to
 the folder of `compose.yaml`, not to the add-on file:

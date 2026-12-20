@@ -23,7 +23,7 @@ services:
       - garage:/var/lib/garage
     ports:
       # The S3 port carries the keys: put HTTPS in front of it (a reverse proxy on this machine, see
-      # docs/DEPLOYMENT.md) or reach it only over a private network. Loopback by default.
+      # docs/KUBERNETES.md) or reach it only over a private network. Loopback by default.
       - "127.0.0.1:3900:3900"
       # The admin API and its web page: loopback only; reach it by an SSH tunnel.
       - "127.0.0.1:3903:3903"

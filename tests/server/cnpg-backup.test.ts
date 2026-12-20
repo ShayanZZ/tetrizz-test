@@ -161,7 +161,7 @@ describe("the chart's restore reads the copies without meeting its own archive",
     const write1 = /backup:\n(?:.*\n)*? {6}serverName: (\S+)/.exec(example)![1];
     expect(read1).not.toBe(write1);
     expect(example).toContain("Restoring PostgreSQL");
-    expect(read("docs/DEPLOYMENT.md")).toMatch(/^#+ Restoring PostgreSQL/m);
+    expect(read("docs/KUBERNETES.md")).toMatch(/^#+ Restoring PostgreSQL/m);
   });
 
   it("renders every values file of ci/ that a test below the chart depends on", () => {

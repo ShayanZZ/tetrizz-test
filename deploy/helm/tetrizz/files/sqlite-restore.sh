@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts a backup of the TetriZZ SQLite database back in place. Run it in a one-off pod that mounts the
-# data volume and the backup volume, while the server is stopped (docs/DEPLOYMENT.md has the steps).
+# data volume and the backup volume, while the server is stopped (docs/KUBERNETES.md has the steps).
 #
 #   sh sqlite-restore.sh /backups/daily/tetrizz-sqlite-20261215-031700.db.gz
 #

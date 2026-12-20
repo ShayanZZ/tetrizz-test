@@ -26,14 +26,14 @@ Valkey is one pod ({{ include "tetrizz.valkey.fullname" . }}) with nothing on di
 
 The database is the SQLite file on the volume {{ include "tetrizz.sqlite.dataClaim" . }}: one pod, restarted (not rolled) by an update, so players reconnect when you upgrade. The claim is kept when the release is uninstalled.
 {{- if .Values.database.sqlite.backup.enabled }}
-The CronJob {{ include "tetrizz.sqlite.backup.fullname" . }} ({{ .Values.database.sqlite.backup.schedule }}) writes its copies to the volume {{ include "tetrizz.sqlite.backupClaim" . }}. That is the same cluster: copy the backup volume off-site too, and try a restore before you need one (docs/DEPLOYMENT.md).
+The CronJob {{ include "tetrizz.sqlite.backup.fullname" . }} ({{ .Values.database.sqlite.backup.schedule }}) writes its copies to the volume {{ include "tetrizz.sqlite.backupClaim" . }}. That is the same cluster: copy the backup volume off-site too, and try a restore before you need one (docs/KUBERNETES.md).
 {{- else }}
 There is no backup CronJob (database.sqlite.backup.enabled is false): the file on the volume is the only copy.
 {{- end }}
 {{- end }}
 {{- if and .Values.database.cnpg.enabled .Values.database.cnpg.backup.enabled }}
 
-PostgreSQL is backed up through the Barman Cloud plugin: WAL files and base backups ({{ .Values.database.cnpg.backup.schedule }}) go to {{ if .Values.database.cnpg.backup.existingObjectStore }}the ObjectStore {{ .Values.database.cnpg.backup.existingObjectStore }}{{ else }}{{ .Values.database.cnpg.backup.destinationPath }}{{ end }}, under the folder {{ include "tetrizz.postgres.archiveName" . }}. The operator, cert-manager and the plugin (in the operator's namespace) must already run: the chart installs none of them. Look at `kubectl get backup,scheduledbackup` after the install: the first backup is the proof that the bucket and the keys are right. Nothing has tested a restore here: try one on a scratch namespace (docs/DEPLOYMENT.md, "Restoring PostgreSQL").
+PostgreSQL is backed up through the Barman Cloud plugin: WAL files and base backups ({{ .Values.database.cnpg.backup.schedule }}) go to {{ if .Values.database.cnpg.backup.existingObjectStore }}the ObjectStore {{ .Values.database.cnpg.backup.existingObjectStore }}{{ else }}{{ .Values.database.cnpg.backup.destinationPath }}{{ end }}, under the folder {{ include "tetrizz.postgres.archiveName" . }}. The operator, cert-manager and the plugin (in the operator's namespace) must already run: the chart installs none of them. Look at `kubectl get backup,scheduledbackup` after the install: the first backup is the proof that the bucket and the keys are right. Nothing has tested a restore here: try one on a scratch namespace (docs/KUBERNETES.md, "Restoring PostgreSQL").
 {{- else if .Values.database.cnpg.enabled }}
 
 database.cnpg.backup.enabled is false: the PostgreSQL volumes are the only copy of the game's data.

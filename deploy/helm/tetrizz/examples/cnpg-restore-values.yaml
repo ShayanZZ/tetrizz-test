@@ -4,7 +4,7 @@
 # and the same `databaseName`; the two server names below are the whole point:
 #   recovery.serverName  the folder to READ: the Cluster name of the old installation (`<release>-postgres`).
 #   backup.serverName    the folder to WRITE: it must be new, or the operator stops with "Expected empty archive".
-# Steps and what to check afterwards: docs/DEPLOYMENT.md, "Restoring PostgreSQL".
+# Steps and what to check afterwards: docs/KUBERNETES.md, "Restoring PostgreSQL".
 backplane:
   existingSecret: tetrizz-valkey
 database:

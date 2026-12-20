@@ -5,7 +5,7 @@
 # Metrics: `up` (the ServiceMonitor), kube-state-metrics (kube_deployment_*, kube_pod_*,
 # kube_pod_init_container_*, kube_cronjob_*), the CloudNativePG exporter (cnpg_collector_*,
 # cnpg_pg_stat_archiver_*) and the Barman Cloud plugin (barman_cloud_cloudnative_pg_io_*).
-# A group is rendered only when its values are on; see the table in docs/DEPLOYMENT.md.
+# A group is rendered only when its values are on; see the table in docs/KUBERNETES.md.
 groups:
   - name: tetrizz-pods
     rules:

@@ -1,4 +1,4 @@
-# A one-off pod that puts a backup of the lite mode's SQLite database back in place (docs/DEPLOYMENT.md,
+# A one-off pod that puts a backup of the lite mode's SQLite database back in place (docs/KUBERNETES.md,
 # "Backup and restore"). The names are those of a release called `tetrizz`; for another release name,
 # replace `tetrizz-` in the three names below with `<release>-tetrizz-` (or `<fullnameOverride>-`).
 # Stop the server first (`kubectl scale deployment/tetrizz-server --replicas=0`): the script refuses to

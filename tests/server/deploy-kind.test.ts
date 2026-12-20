@@ -17,7 +17,7 @@ const restore = read("tests/kind/values-restore.yaml");
 const probe = read("tests/kind/rollout-probe.mjs");
 const ci = read(".github/workflows/ci.yml");
 const chart = read("deploy/helm/tetrizz/Chart.yaml");
-const guide = read("docs/DEPLOYMENT.md");
+const guide = read("docs/KUBERNETES.md");
 const garageCompose = read("deploy/garage/compose.yaml");
 
 const pin = (name: string): string => new RegExp(`^${name}=(\\S+)$`, "m").exec(versions)![1]!;

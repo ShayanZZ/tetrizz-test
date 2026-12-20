@@ -190,7 +190,7 @@ database:
     # Make a new Cluster from a backup in the object store of `backup` (disaster recovery, a copy for a
     # test, or a point in time). It replaces the empty database the chart makes on first start. The
     # operator reads `bootstrap` when it first makes the Cluster, so turning this on for a Cluster that
-    # already runs restores nothing into it. The steps are in `docs/DEPLOYMENT.md`.
+    # already runs restores nothing into it. The steps are in `docs/KUBERNETES.md`.
     recovery:
       # -- Bootstrap the Cluster from the backup. Needs `backup.enabled`, and `databaseName` must be the
       # name the backed-up database has (the application's database and role are copied, not renamed).
@@ -229,7 +229,7 @@ database:
     # runs the server image (the tool is in it) on the node where the server pod runs, because a
     # `ReadWriteOnce` volume is mounted on one node only. The copies go to a second volume. A copy in the
     # same cluster is no protection against losing the cluster: copy `/backups` off-site as well
-    # (a `VolumeSnapshot` of the backup volume, or your backup tool); see `docs/DEPLOYMENT.md`.
+    # (a `VolumeSnapshot` of the backup volume, or your backup tool); see `docs/KUBERNETES.md`.
     backup:
       # -- Make the CronJob and the backup volume.
       enabled: true

@@ -1,4 +1,4 @@
-# A snapshot of the lite mode's backup volume, taken by your storage and not by the chart (docs/DEPLOYMENT.md,
+# A snapshot of the lite mode's backup volume, taken by your storage and not by the chart (docs/KUBERNETES.md,
 # "Backup and restore"): the copies the CronJob writes live on a volume of the same cluster, and a snapshot
 # is the step that puts them somewhere the cluster's loss does not take with it, if your CSI driver keeps
 # snapshots outside the volume's own failure domain (most cloud drivers do; a local-disk driver does not).

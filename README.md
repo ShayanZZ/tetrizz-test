@@ -66,7 +66,7 @@ and `VALKEY_VERSION` in `ci.yml` are bumped by hand too.
 
 The repository holds no server address or key. Online play takes its settings from build
 environment variables; `docs/DEPLOYMENT.md` explains them and how to set up GitHub Pages, Vercel,
-Cloudflare Pages and a server of your own (`docs/DOCKER.md` is the VPS guide).
+Cloudflare Pages and a server of your own (`docs/DOCKER.md` is the VPS guide, `docs/KUBERNETES.md` the Kubernetes one).
 
 ## Layout
 
@@ -83,7 +83,7 @@ deploy/           everything that runs or ships the app (see deploy/README.md): 
 scripts/          backup, restore and health-check scripts of the VPS stack
 legacy/           the untouched v1.2.0 files, used as the reference
 tests/            unit tests, regression harness, recordings, fixtures, benchmarks
-docs/             PLAN.md (the refactor plan), PROGRESS.md (status log; finished phases in archive/), DEPLOYMENT.md, DOCKER.md, SERVER.md,
+docs/             PLAN.md (the refactor plan), PROGRESS.md (status log; finished phases in archive/), DEPLOYMENT.md, DOCKER.md, KUBERNETES.md, SERVER.md,
                   PRIVACY.md (for operators), TRANSLATING.md (adding a language)
 ```
 
