@@ -28,6 +28,7 @@ import { registerApi, type Api, type ApiStats } from "./api";
 import { createRedisBackplane, redactStoreError, type RedisBackplane } from "./backplane-redis";
 import type { DatabaseSettings, ServerConfig } from "./config";
 import { openRepository, type DatabaseOptions, type Repository } from "./db";
+import { openWithRetry } from "./db/connect-retry";
 import { DAY_MS } from "./db/days";
 import { createJanitor, type Janitor } from "./janitor";
 import { createLease, type Lease } from "./lease";
@@ -172,9 +173,18 @@ export async function createServerApp(
   let repository: Repository | null = deps.repository ?? null;
   const ownsRepository = repository === null && config.database.driver !== "off";
   if (repository === null && config.database.driver !== "off") {
-    repository = await openRepository(
-      databaseOptions(config.database, clock, (error) => onDbError("pool", error)),
-    );
+    const options = databaseOptions(config.database, clock, (error) => onDbError("pool", error));
+    // A PostgreSQL that is still starting is waited for; a SQLite file is there or it is not.
+    repository = await openWithRetry(() => openRepository(options), {
+      timeoutMs: config.database.driver === "postgres" ? config.database.connectTimeoutMs : 0,
+      clock,
+      ...(deps.sleep ? { sleep: deps.sleep } : {}),
+      onRetry: ({ attempt, waitedMs, nextDelayMs, reason }) =>
+        fastify.log.warn(
+          { attempt, waitedSeconds: Math.round(waitedMs / 1000), retryInMs: nextDelayMs, reason },
+          "the database does not answer yet; trying again",
+        ),
+    });
   }
   const api: Api | null = repository
     ? registerApi(fastify, { repository, config, now, clock, onDbError })

@@ -63,6 +63,7 @@ and the message names every one; nothing falls back silently.
 | `SQLITE_PATH`                                       | `./data/sqlite/tetrizz.db` | The SQLite file (its folder is created). `:memory:` keeps nothing across restarts.                                                                                                                                                                                             |
 | `DATABASE_URL`                                      | none                       | `postgres://user:pass@host:5432/db`; required for `postgres`. Never written to the log.                                                                                                                                                                                        |
 | `DB_SCHEMA`, `DB_POOL_MAX`                          | none, `5`                  | PostgreSQL schema (a plain name) and connections in the pool.                                                                                                                                                                                                                  |
+| `DB_CONNECT_TIMEOUT_SECONDS`                        | `120`                      | With `postgres`: how long the start waits for the database to answer before it gives up (0 to 600; 0 gives up at the first refusal). See [The database layer](#the-database-layer).                                                                                            |
 | `RETENTION_EVENTS_DAYS`                             | `30`                       | Raw events older than this are dropped (after their day was rolled up).                                                                                                                                                                                                        |
 | `RETENTION_GAMES_DAYS`                              | `180`                      | Finished games, same rule. Daily rollups are kept for ever.                                                                                                                                                                                                                    |
 | `RETENTION_SESSIONS_DAYS`                           | `180`                      | Sessions, same rule.                                                                                                                                                                                                                                                           |
@@ -404,7 +405,20 @@ same SQL, and `tests/server/db-contract.test.ts` runs the same tests against bot
   (each test works in its own schema and drops it). Without the variable they run on SQLite only.
 
 The server opens it at start from the settings above and closes it on a stop. A wrong address stops
-the start with the driver's message (the address itself is never printed). `node:sqlite` is loaded only
+the start with the driver's message (the address itself is never printed).
+
+**A PostgreSQL that is not up yet is waited for.** On a fresh install the database starts beside the
+server, and a server that exited at the first refused connection was restarted by the platform until
+the database was there (on Kubernetes: `RESTARTS 3` on every pod). Now the start keeps trying, with a
+wait that grows from half a second to five, and logs each try (`the database does not answer yet`,
+with the reason, never the address) until `DB_CONNECT_TIMEOUT_SECONDS` (120 by default) has passed; it
+then stops with `the database did not answer for N s`. Only "nobody answers yet" is waited for (a
+refused or reset connection, a name that does not resolve yet, PostgreSQL saying it is starting up or
+shutting down, too many connections). A wrong password, a database that does not exist or a failing
+migration stops at once, and SQLite is never waited for. The server does not listen while it waits, so
+whatever watches it has to allow for the wait: the chart's start-up probe does (180 s, and the chart
+refuses a window shorter than the wait plus 20 s); with Docker Compose use a health check with a
+`start_period` of at least that. `node:sqlite` is loaded only
 when SQLite is chosen, so a server with `DB_DRIVER=off` prints no experimental-feature warning.
 
 ## Not here yet

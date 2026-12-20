@@ -280,6 +280,7 @@ describe("database and retention settings", () => {
       url: "postgresql://u:p@db:5432/tz",
       schema: "tetrizz",
       poolMax: 9,
+      connectTimeoutMs: 120_000,
     });
   });
 

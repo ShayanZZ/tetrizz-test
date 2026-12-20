@@ -74,6 +74,16 @@ app.kubernetes.io/component: server
 {{- add (int .Values.server.preStopSeconds) $grace 5 }}
 {{- end }}
 
+{{/* Seconds a server may take to start: with PostgreSQL it waits for the database (DB_CONNECT_TIMEOUT_SECONDS, 120 unless set) before it listens, and then needs some room to open, migrate and listen. */}}
+{{- define "tetrizz.server.startSeconds" -}}
+{{- if eq .Values.database.driver "postgres" }}
+{{- /* `default` would turn a 0 (no wait) into 120, so the key is looked for. */}}
+{{- $wait := 120 }}
+{{- if hasKey .Values.server.config "DB_CONNECT_TIMEOUT_SECONDS" }}{{ $wait = int (get .Values.server.config "DB_CONNECT_TIMEOUT_SECONDS") }}{{ end }}
+{{- add $wait 20 }}
+{{- else }}0{{- end }}
+{{- end }}
+
 {{- define "tetrizz.secretEnv" -}}
 - name: {{ .name }}
   valueFrom:

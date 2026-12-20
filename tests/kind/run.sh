@@ -75,12 +75,15 @@ diagnose() {
   kubectl get pods -A -o wide || true
   kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
   kubectl get clusters.postgresql.cnpg.io,backups.postgresql.cnpg.io,scheduledbackups.postgresql.cnpg.io,objectstores.barmancloud.cnpg.io -A || true
-  local ns pod
+  local ns pod previous
   for ns in "$NS" "$RESTORE_NS"; do
     kubectl -n "$ns" describe pods 2>/dev/null | tail -150 || true
     for pod in $(kubectl -n "$ns" get pods -o name 2>/dev/null); do
       echo "---------- logs of $ns/$pod"
       kubectl -n "$ns" logs "$pod" --all-containers --tail=60 2>&1 || true
+      # A container that was restarted: why the earlier run ended is in these, not in the logs above.
+      previous=$(kubectl -n "$ns" logs "$pod" --previous --all-containers --tail=30 2>/dev/null || true)
+      [[ -z $previous ]] || printf -- '---------- logs of %s/%s before its last restart\n%s\n' "$ns" "$pod" "$previous"
     done
   done
   for pod in $(kubectl -n cnpg-system get pods -o name 2>/dev/null); do
@@ -229,6 +232,17 @@ prepare_namespace "$NS"
 retry 3 install "$TAG_A"
 kubectl -n "$NS" get pods -o wide
 kubectl -n "$NS" wait "clusters.postgresql.cnpg.io/$RELEASE-postgres" --for=condition=Ready --timeout=300s
+
+step "the server pods started without a restart"
+# PostgreSQL is not up when the server pods start. The server waits for it (DB_CONNECT_TIMEOUT_SECONDS) instead of
+# exiting, and the start-up probe allows for the wait, so no container may have been restarted. (Before Phase 8g-8c
+# every pod showed RESTARTS 3 here.)
+restarts=$(kubectl -n "$NS" get pods -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=server" \
+  -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[?(@.name=="server")].restartCount}{"\n"}{end}')
+printf '%s\n' "$restarts" | sed 's/^/  /'
+total=$(awk '{ n += $2 } END { print n + 0 }' <<<"$restarts")
+[[ -n $restarts ]] || fail "no server pod to count restarts of"
+((total == 0)) || fail "the server containers were restarted $total times while PostgreSQL started: the wait for the database did not cover it (the logs before the last restart are printed below)"
 
 step "the page and the server through the ingress"
 body=$(retry 6 site_curl -f "$SITE/healthz") || fail "/healthz does not answer through the ingress"

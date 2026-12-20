@@ -129,6 +129,8 @@ REFUSED = {
     "a root file system that can be written": (GOOD + ["securityContext.readOnlyRootFilesystem=false"], "readOnlyRootFilesystem"),
     "running as root allowed": (GOOD + ["podSecurityContext.runAsNonRoot=false"], "runAsNonRoot"),
     "a stop budget that is too short": (GOOD + ["terminationGracePeriodSeconds=10"], "terminationGracePeriodSeconds"),
+    "a start-up window shorter than the wait for PostgreSQL": (GOOD + ["probes.startup.failureThreshold=10"], "probes.startup"),
+    "a longer wait for PostgreSQL than the start-up window": (GOOD + ["server.config.DB_CONNECT_TIMEOUT_SECONDS=300"], "DB_CONNECT_TIMEOUT_SECONDS"),
     "a typo at the top level": (GOOD + ["replicaCont=3"], "replicaCont"),
 }
 REFUSED.update(
@@ -232,6 +234,9 @@ for label, (sets, needle) in REFUSED.items():
 ok_sets = {
     "one pod, memory backplane, no database": ["replicaCount=1", "backplane.type=memory", "database.driver=off"],
     "no database with several pods": ["backplane.existingSecret=b", "database.driver=off"],
+    "a short start-up window without PostgreSQL": ["replicaCount=1", "backplane.type=memory", "database.driver=off", "probes.startup.failureThreshold=10"],
+    "a longer wait for PostgreSQL with a start-up window to match": GOOD + ["server.config.DB_CONNECT_TIMEOUT_SECONDS=300", "probes.startup.failureThreshold=160"],
+    "no wait for PostgreSQL": GOOD + ["server.config.DB_CONNECT_TIMEOUT_SECONDS=0", "probes.startup.failureThreshold=15"],
     "no page in the cluster": GOOD + ["web.enabled=false"],
     "an Ingress with a host": GOOD + ["ingress.enabled=true", "ingress.hosts[0]=play.example.org"],
     "a CloudNativePG Cluster in place of the database Secret": CNPG,
@@ -413,6 +418,12 @@ for name, objs in rendered.items():
             if wait + shutdown + 5 > grace:
                 problems.append(f"stop budget: {wait} + {shutdown} + 5 does not fit in {grace} s")
             notes.append(f"stop budget {wait}+{shutdown}+5 within {grace} s")
+            if cm["data"].get("DB_DRIVER") == "postgres":
+                window = c["startupProbe"]["periodSeconds"] * c["startupProbe"]["failureThreshold"]
+                db_wait = int(cm["data"].get("DB_CONNECT_TIMEOUT_SECONDS", 120))
+                if db_wait + 20 > window:
+                    problems.append(f"start budget: {db_wait} + 20 does not fit in the {window} s the start-up probe allows")
+                notes.append(f"start budget {db_wait}+20 within {window} s")
         else:
             if wait + 15 > grace:
                 problems.append(f"web stop budget: {wait} + 15 does not fit in {grace} s")

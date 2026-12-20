@@ -9,6 +9,9 @@
 {{- fail "database.driver sqlite runs one pod only (replicaCount 1 and no autoscaling.server): two pods on one SQLite file would corrupt it. Several pods need database.driver postgres" }}
 {{- end }}
 {{- end }}
+{{- if lt (mul (int .Values.probes.startup.periodSeconds) (int .Values.probes.startup.failureThreshold)) (int (include "tetrizz.server.startSeconds" .)) }}
+{{- fail (printf "probes.startup allows %d s to start (periodSeconds x failureThreshold) but a server that waits for PostgreSQL needs %s (DB_CONNECT_TIMEOUT_SECONDS + 20); a container that is restarted before the wait is over shows restarts on a fresh install" (mul (int .Values.probes.startup.periodSeconds) (int .Values.probes.startup.failureThreshold)) (include "tetrizz.server.startSeconds" .)) }}
+{{- end }}
 {{- if lt (int .Values.terminationGracePeriodSeconds) (int (include "tetrizz.server.stopSeconds" .)) }}
 {{- fail (printf "terminationGracePeriodSeconds is %d but a stopping pod needs %s (server.preStopSeconds + SHUTDOWN_GRACE_SECONDS + 5)" (int .Values.terminationGracePeriodSeconds) (include "tetrizz.server.stopSeconds" .)) }}
 {{- end }}

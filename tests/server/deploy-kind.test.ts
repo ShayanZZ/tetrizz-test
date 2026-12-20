@@ -111,6 +111,17 @@ describe("the values", () => {
     expect(read("tests/harness/check_stack.sh")).toContain("tetrizz_backplane_rooms_held 1");
   });
 
+  it("asserts that a fresh install restarts no server container, right after the database is Ready", () => {
+    expect(run).toMatch(
+      /--for=condition=Ready --timeout=300s\n\nstep "the server pods started without a restart"\n/,
+    );
+    expect(run).toContain('containerStatuses[?(@.name=="server")].restartCount');
+    expect(run).toMatch(/\(\(total == 0\)\) \|\| fail/);
+    // The wait that makes this true is in the chart's defaults (the kind values do not shorten it).
+    expect(values).not.toContain("DB_CONNECT_TIMEOUT_SECONDS");
+    expect(values).not.toMatch(/startup:/);
+  });
+
   it("restore from the first installation into folders that differ", () => {
     expect(restore).toMatch(/serverName: restored/);
     expect(restore).toMatch(/recovery:\n {6}enabled: true/);

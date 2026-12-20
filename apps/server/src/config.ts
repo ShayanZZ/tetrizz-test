@@ -24,7 +24,14 @@ const LOG_LEVELS: readonly string[] = [
 export type DatabaseSettings =
   | { driver: "off" }
   | { driver: "sqlite"; path: string }
-  | { driver: "postgres"; url: string; schema?: string; poolMax: number };
+  | {
+      driver: "postgres";
+      url: string;
+      schema?: string;
+      poolMax: number;
+      /** How long the start waits for PostgreSQL to answer before it gives up; 0 gives up at once. */
+      connectTimeoutMs: number;
+    };
 
 /**
  * What several server processes share. `memory` is one process: the room directory lives in it.
@@ -268,6 +275,7 @@ export function loadConfig(env: Env): LoadedConfig {
       url: url ?? "",
       ...(schema !== undefined ? { schema } : {}),
       poolMax: int("DB_POOL_MAX", 5, 1, 50),
+      connectTimeoutMs: int("DB_CONNECT_TIMEOUT_SECONDS", 120, 0, 600) * 1000,
     };
   } else {
     problems.push(`DB_DRIVER must be off, sqlite or postgres (got "${dbRaw}")`);

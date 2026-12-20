@@ -651,8 +651,10 @@ probes:
   startup:
     # -- Seconds between start-up checks (`/healthz`).
     periodSeconds: 2
-    # -- Failed checks before the container is restarted: 2 s times this is the time to start.
-    failureThreshold: 30
+    # -- Failed checks before the container is restarted: `periodSeconds` times this is the time to start.
+    # With PostgreSQL the server waits for the database before it listens (`DB_CONNECT_TIMEOUT_SECONDS`,
+    # 120 unless set), so it must be at least that plus 20 s: 180 s by default. The chart refuses less.
+    failureThreshold: 90
     # -- Seconds a check may take.
     timeoutSeconds: 3
   liveness:
