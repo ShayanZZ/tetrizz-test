@@ -29,20 +29,19 @@ Finished phases, by era (the detail of each is in `docs/archive/`, see its READM
 | 11b-4a              | Comments of the practice folder                                                                   | `PROGRESS-phase-11b-4a.md`                           |
 | 11b-4b              | Comments of the versus folder                                                                     | `PROGRESS-phase-11b-4b.md`                           |
 | 11b-4c              | Comments of the ui folder                                                                         | `PROGRESS-phase-11b-4c.md`                           |
+| 11c, 11d            | CSS tokens; `!important` cleanup                                                                  | `PROGRESS-phase-11c.md`, `PROGRESS-phase-11d.md`     |
 
 The Status bullets of every phase, as they were, are in `PROGRESS-status-history.md`.
 
-- **Phase 11c (CSS tokens) and 11d (`!important` cleanup): done.** 11c is in the archive. **Next: Phase 12.** Still open for the owner: the licence (the plan mentions GPL-3.0; not chosen), turning on private vulnerability reporting (Settings, Advanced Security) so the link in `SECURITY.md` works, the first release tag (must equal the version in `package.json`, 1.2.0), and the two items of 8g left on purpose (the Prometheus Operator part of the kind job, the GitOps examples from the OCI chart). Plan: `docs/PLAN.md` 8 and 13.1.
+- **Phases 11c, 11d and 12 (final verification): done.** The plan is complete. Still open for the owner: the licence (the plan mentions GPL-3.0; not chosen), turning on private vulnerability reporting (Settings, Advanced Security) so the link in `SECURITY.md` works, the first release tag (must equal the version in `package.json`, 1.2.0), and the two items of 8g left on purpose (the Prometheus Operator part of the kind job, the GitOps examples from the OCI chart). Plan: `docs/PLAN.md` 8 and 13.1.
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
 
-## Phase 11d - `!important` cleanup (done)
+## Phase 12 - full verification and delivery (done, 23 Dec 2026)
 
-- 341 -> 256. Removed only where no other rule, keyframe or inline style that can reach the same element would start winning. Only the word was removed; no selector or value changed.
-- Verified: computed styles old vs new equal over 32 game states (desktop and phone at 6 sizes, Persian at 4); 76 screenshots equal (2 differed once, both run-to-run noise). The room list, line-clear text and perf overlay used stand-in markup. Not run: `verify.py` goldens, the server-room and lobby harness checks.
-- Kept by hand: `.cbl-item.dragging { transition }` (the drag handler writes an inline transition).
-- The 256 left are mostly the versus, online and replay layouts. Some are needed (they beat inline styles), others only could not be proven safe. Removing them means reworking selectors; not planned.
-- `tests/unit/css-important.test.ts` holds the per-file count. The analysis scripts were throwaway and are not in the repo.
-- Seen on the unchanged 11c build here, not investigated: `check_server_room.py` step G8 failed once; `check_online_lobby_text.py` and `check_dropdown.py` failed (run with an element recorder attached).
+- Passed: typecheck, lint (0 errors, 77 warnings), format, build, unit and server tests (1296 passed, 37 skipped, with `redis-server` installed), `verify.py` fixtures, solo and 4-player traces (multi-file and single file), every other `regression-*` harness check, the 14 string-table parts and the front door (with Caddy). `npm audit`: 0 vulnerabilities before the lockfile update; not rerun after it.
+- `package-lock.json` updated within the ranges; the built single file is byte-identical with the old and the new lockfile. `fa.ts` reformatted by the newer Prettier. Pinned client libraries and fonts were not changed.
+- Sizes: `TetriZZ.html` 1,467,280 bytes; `apps/web/dist` about 2.2 MB on disk.
+- Informational screenshot comparison: 30 of 76 differ here (same build as the uploaded zip). Options has new sections (seen). Gameplay shots show another piece order; the goldens come from the legacy page, which draws one more random number at load, but adding that draw back did not make them match, so the cause is **not established**. Re-record the goldens or find the cause before trusting that job.
 
 ## Repo contents
 
