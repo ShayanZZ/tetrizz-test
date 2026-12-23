@@ -26,7 +26,6 @@
 | [`PROGRESS-phase-11b-4b.md`](PROGRESS-phase-11b-4b.md)       | Phase 11b-4b: the comments of the page’s versus folder.                                                                                                                                                                                                                                                            |
 | [`PROGRESS-phase-11b-4c.md`](PROGRESS-phase-11b-4c.md)       | Phase 11b-4c: the comments of the page’s ui folder.                                                                                                                                                                                                                                                                |
 | [`PROGRESS-status-history.md`](PROGRESS-status-history.md)   | The old Status block of `docs/PROGRESS.md`: one bullet per phase, oldest first, with the CI runs read along the way.                                                                                                                                                                                               |
+| [`PROGRESS-phase-11c.md`](PROGRESS-phase-11c.md)             | Phase 11c: the CSS tokens.                                                                                                                                                                                                                                                                                         |
 
 Find a section by its heading: `grep -rn "^## Phase 8g-3c-3" docs/archive`, then `sed -n 'START,+60p' FILE`. Older notes in the plan (`docs/PLAN.md`) that say "see PROGRESS, Phase X" mean the live file or one of these.
-
-- `PROGRESS-phase-11c.md` - CSS tokens.
