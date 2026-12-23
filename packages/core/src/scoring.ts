@@ -1,3 +1,7 @@
+/**
+ * What a piece lock is worth, in points and in garbage: line clears, spins, combo, back-to-back and
+ * perfect clears.
+ */
 import { SPIN_BASE } from "./pieces";
 import type { SpinResult } from "./types";
 

@@ -1,5 +1,5 @@
 /**
- * The kind job (tests/kind, the `kubernetes` job of ci.yml, Phase 8g-8b). No cluster and no Docker here, so
+ * The kind job (tests/kind, the `kubernetes` job of ci.yml). No cluster and no Docker here, so
  * this holds what can be read: the files of the job agree with each other, with the chart and with the
  * guide, and every download the job makes is pinned. Whether the job passes is known only from CI.
  */

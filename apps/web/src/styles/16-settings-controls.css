@@ -4,9 +4,7 @@
   width: 100%;
 }
 .grp-title {
-  font:
-    700 min(2.9vh, 5vw, 18px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(2.9vh, 5vw, 18px)/1 var(--font-display);
   letter-spacing: 0.14em;
   color: var(--grp);
   text-shadow: 0 0 14px rgba(66, 87, 184, 0.45);
@@ -32,12 +30,12 @@
   box-shadow: 0 0 8px var(--grp);
 }
 .grp-title-cpu::before {
-  display: none !important;
+  display: none;
 }
 #botSettingsBlock > .grp-title {
   border-top: 1px solid var(--line-strong) !important;
   margin-top: min(2.4vh, 20px) !important;
-  padding-top: min(1.6vh, 14px) !important;
+  padding-top: min(1.6vh, 14px);
 }
 #botSettingsSteps .grp-title {
   margin: min(2vh, 18px) 0 min(1vh, 9px);
@@ -49,7 +47,7 @@
   padding-top: 0;
 }
 #botSettingsSteps .grp-title::before {
-  display: none !important;
+  display: none;
 }
 body:not(.vsplay) .bot-level {
   display: none !important;
@@ -61,9 +59,7 @@ body.vsplay .bot-level {
   justify-content: flex-end;
 }
 body.vsplay .bot-level .blv-v {
-  font:
-    700 min(calc(var(--u) * 1.35), 44px)/1 "chakra petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 1.35), 44px)/1 var(--font-display);
   text-align: center;
   color: var(--acchi);
 }
@@ -96,7 +92,7 @@ body.vsplay .bot-level .blv-v {
 .step button {
   width: min(4.4vh, 34px);
   height: min(4.4vh, 34px);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--txt);
@@ -106,9 +102,7 @@ body.vsplay .bot-level .blv-v {
   flex: 0 0 auto;
 }
 .step b {
-  font:
-    600 min(2.4vh, 4.2vw, 17px)/1 "Chakra Petch",
-    sans-serif;
+  font: 600 min(2.4vh, 4.2vw, 17px)/1 var(--font-display);
   /* Keeps its usual width for short values and grows only for long numbers (3600, 0.0001), so a value is never cut off. */
   min-width: clamp(46px, 13vw, 68px);
   width: auto;
@@ -168,16 +162,14 @@ body.vsplay .bot-level .blv-v {
   max-width: 100%;
   height: min(4.4vh, 34px);
   padding: 0 24px 0 0.7em;
-  font:
-    600 min(2.2vh, 3.6vw, 15px)/1 "IBM Plex Mono",
-    monospace;
+  font: 600 min(2.2vh, 3.6vw, 15px)/1 var(--font-mono);
   letter-spacing: 0.05em;
   text-align: start;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background-color: #1a2130;
   color: #dfe7f3;
   cursor: pointer;
@@ -223,7 +215,7 @@ body.vsplay .bot-level .blv-v {
   inset-inline-end: calc(var(--ddW) + 12px);
   aspect-ratio: 1;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--chip-bg);
 }
 .val.editable {
@@ -237,14 +229,12 @@ body.vsplay .bot-level .blv-v {
   min-width: 100%;
   max-width: 34vw;
   box-sizing: border-box;
-  font:
-    600 min(2.4vh, 4.2vw, 17px)/1 "Chakra Petch",
-    sans-serif;
+  font: 600 min(2.4vh, 4.2vw, 17px)/1 var(--font-display);
   text-align: center;
   background: var(--bg);
   color: var(--txt);
   border: 1px solid var(--acchi);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 2px 1px;
   outline: none;
 }
@@ -260,13 +250,11 @@ body.vsplay .bot-level .blv-v {
   max-width: min(86vw, 340px);
   padding: 7px 11px;
   border: 1px solid var(--acchi);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--txt);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  font:
-    600 12px/1.4 "IBM Plex Mono",
-    monospace;
+  font: 600 12px/1.4 var(--font-mono);
   text-align: center;
   pointer-events: none;
 }
@@ -293,7 +281,7 @@ body.vsplay .bot-level .blv-v {
 }
 .slider::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: linear-gradient(
     90deg,
     var(--acchi) 0%,
@@ -324,14 +312,14 @@ body.vsplay .bot-level .blv-v {
   color: var(--mut2);
   padding: min(1.5vh, 12px) min(2.2vw, 16px);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--chip-bg);
   cursor: pointer;
   transition: 0.12s;
 }
 .ctrl-tab.active {
   color: #e8edff;
-  background: linear-gradient(180deg, #4257b8, #28346e);
+  background: linear-gradient(180deg, var(--accent-blue), #28346e);
   border-color: transparent;
 }
 .ctrl-page {
@@ -361,12 +349,10 @@ body.vsplay .bot-level .blv-v {
   align-items: center;
   gap: 8px;
   padding: min(0.9vh, 8px) min(1vw, 10px);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .bindrow .bl {
-  font:
-    600 min(2.3vh, 4vw, 15px)/1.2 "Chakra Petch",
-    sans-serif;
+  font: 600 min(2.3vh, 4vw, 15px)/1.2 var(--font-display);
   color: var(--txt);
 }
 .bchips {
@@ -383,7 +369,7 @@ body.vsplay .bot-level .blv-v {
   padding-block: 2px;
   padding-inline: 9px 3px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--chip-bg);
   font: 600 min(2vh, 3.6vw, 14px)/1 "IBM Plex Mono";
   color: var(--txt);
@@ -405,7 +391,7 @@ body.vsplay .bot-level .blv-v {
   border: 1px dashed var(--line);
   background: transparent;
   color: var(--mut2);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .rstrow {
@@ -414,7 +400,7 @@ body.vsplay .bot-level .blv-v {
   min-width: 0;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--chip-bg);
   color: var(--mut);
   cursor: pointer;
@@ -425,7 +411,7 @@ body.vsplay .bot-level .blv-v {
   gap: 6px;
   padding: 3px 9px;
   border: 1px solid var(--acchi);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   color: var(--acchi);
   font: 600 min(1.8vh, 3.2vw, 12px)/1 "IBM Plex Mono";
   animation: lpulse 1s ease-in-out infinite;
@@ -471,7 +457,7 @@ body.vsplay .bot-level .blv-v {
   color: var(--mut2);
   padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--chip-bg);
   cursor: pointer;
 }

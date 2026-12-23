@@ -1,3 +1,5 @@
+/** The saved boards of practice mode: the list, its file import and export, how boards are drawn, and the board view editor. */
+
 // @ts-nocheck
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
@@ -26,6 +28,7 @@ import { isPresetBoard } from "./presets";
 import { versusLobbyState } from "../versus/lobby";
 import { ensureStream } from "../versus/garbage";
 
+/** State of the board view editor: the open board, paint tool, undo stacks and queue being edited. */
 export const boardLibraryState = {
   bvIdx: -1,
   bvCell: 16,
@@ -40,6 +43,7 @@ export const boardLibraryState = {
   bvDraft: null,
 };
 
+/** Sets the practice field size to that of a board, within the allowed range. */
 export function syncPracticeToBoard(b) {
   if (!b || !b.cols || !b.vis) return;
   const w = clamp(Math.round(b.cols), 4, 20),
@@ -70,6 +74,7 @@ function moveBoard(i, d) {
   renderBoardList();
 }
 
+/** Downloads all saved boards as one file. Presets are left out. */
 export function exportBoardsFile() {
   const list = (configState.practice.boards || []).filter((b) => b && b.grid && !isPresetBoard(b));
   if (!list.length) {
@@ -111,6 +116,7 @@ export function exportBoardsFile() {
   showEditNote(tPlain("library.exported", { n: list.length }), "list");
 }
 
+/** Adds the boards of an exported file to the list, showing a note if the text cannot be used. */
 export function importBoardsText(text) {
   let data;
   try {
@@ -195,6 +201,7 @@ export function importBoardsText(text) {
   );
 }
 
+/** Saves the board of the running practice game to the library. */
 export function saveCurrentPracticeBoard() {
   if (configState.mode !== "practice" || !game.board) return;
   const cols = configState.COLS,
@@ -238,6 +245,7 @@ export function saveCurrentPracticeBoard() {
   toast(tPlain(blocks ? "library.savedToast" : "library.savedEmptyToast"));
 }
 
+/** Draws a board grid in the chosen block shape. */
 export function drawStyledGrid(c, grid, cols, vis, cs, ox, oy) {
   ox = ox || 0;
   oy = oy || 0;
@@ -271,6 +279,7 @@ export function drawStyledGrid(c, grid, cols, vis, cs, ox, oy) {
   }
 }
 
+/** Draws the cells of one piece in the chosen block shape. */
 export function pieceAt(c, cells, t, ox, oy, cs, x0, y0) {
   if (configState.blockShape === "flat") {
     const comp = makeComponent(cells, t + 1);
@@ -283,6 +292,7 @@ export function pieceAt(c, cells, t, ox, oy, cs, x0, y0) {
     cells.forEach(([a, b]) => drawCell(c, ox + (a - x0) * cs, oy + (b - y0) * cs, cs, t, false));
 }
 
+/** Makes the small picture of a board shown in the list. */
 export function boardThumb(grid, cols, vis) {
   const stdCols = Math.max(10, cols),
     stdVis = Math.max(20, vis);
@@ -303,6 +313,7 @@ export function boardThumb(grid, cols, vis) {
   }
 }
 
+/** The board practice starts from: a saved one, the temporary one from a replay, or null. */
 export function selectedBoard() {
   if (configState.practice.boardSel === -2) return configState.practice.tempBoard || null;
   if (!Array.isArray(configState.practice.boards)) return null;
@@ -311,6 +322,7 @@ export function selectedBoard() {
   return configState.practice.boards[configState.practice.boardSel] || null;
 }
 
+/** Moves a start board stored by an older version into the saved list. */
 export function migrateBoards() {
   if (configState.practice.startBoard) {
     try {
@@ -339,6 +351,7 @@ export function migrateBoards() {
   if (typeof configState.practice.boardSel !== "number") configState.practice.boardSel = -1;
 }
 
+/** Appends a board to the saved list under a default name, selecting it if asked. */
 export function addBoardEntry(grid, cols, vis, select) {
   migrateBoards();
   const entry = {
@@ -366,6 +379,7 @@ let boardListDrawn = false;
 /** A tooltip written into a template string. */
 const tip = (key) => escapeHtml(tPlain(key));
 
+/** Redraws the list of saved boards. */
 export function renderBoardList() {
   const el = $("capBoardList");
   if (!el) return;
@@ -441,6 +455,7 @@ export function renderBoardList() {
     .join("");
 }
 
+/** Moves a board one place up or down with a swap animation. */
 export function animMove(i, d) {
   const l = $("capBoardList"),
     A = l && l.children[i],
@@ -457,6 +472,7 @@ export function animMove(i, d) {
   setTimeout(() => moveBoard(i, d), 210);
 }
 
+/** Moves a board to a dragged position, keeping the same board selected. */
 export function dragMoveBoard(from, to) {
   const b = configState.practice.boards.splice(from, 1)[0];
   configState.practice.boards.splice(to, 0, b);
@@ -470,6 +486,7 @@ export function dragMoveBoard(from, to) {
   renderBoardList();
 }
 
+/** Asks for a new name for a board. */
 export function renameBoard(i) {
   const b = configState.practice.boards && configState.practice.boards[i];
   if (!b) return;
@@ -493,6 +510,7 @@ export function renameBoard(i) {
   );
 }
 
+/** Deletes a board after a confirmation. */
 export function deleteBoard(i) {
   const b = configState.practice.boards && configState.practice.boards[i];
   if (!b) return;
@@ -528,6 +546,7 @@ function bvqChip(t, cls, attr) {
   );
 }
 
+/** Redraws the hold and next queue editor. */
 export function bvqRender() {
   const hold = $("bvqHold"),
     nx = $("bvqNext"),
@@ -577,6 +596,7 @@ function bvqLoad(b) {
   bvqRender();
 }
 
+/** Writes the edited hold and queue onto a board. */
 export function bvqCommit(b) {
   if (
     boardLibraryState.bvSeq.q.length ||
@@ -616,6 +636,7 @@ function bvPush() {
   bvUpdateBtns();
 }
 
+/** Undoes the last edit in the board view. */
 export function bvUndo() {
   if (!boardLibraryState.bvHist.length) return;
   const cur = bvSnap();
@@ -630,6 +651,7 @@ export function bvUndo() {
   bvUpdateBtns();
 }
 
+/** Redoes the last undone edit in the board view. */
 export function bvRedo() {
   if (!boardLibraryState.bvRedo2.length) return;
   const cur = bvSnap();
@@ -644,6 +666,7 @@ export function bvRedo() {
   bvUpdateBtns();
 }
 
+/** Mirrors the open board left to right. */
 export function bvMirror() {
   const b = configState.practice.boards && configState.practice.boards[boardLibraryState.bvIdx];
   if (!b || !b.grid) return;
@@ -653,11 +676,13 @@ export function bvMirror() {
   bvDraw();
 }
 
+/** Chooses paint or erase in the board view. */
 export function bvSetTool(t) {
   boardLibraryState.bvTool = t;
   bvUpdateBtns();
 }
 
+/** Opens a saved board in the board view. */
 export function bvOpen(i) {
   bvqMount("bv");
   const b = configState.practice.boards && configState.practice.boards[i];
@@ -682,6 +707,7 @@ export function bvOpen(i) {
   bvUpdateBtns();
 }
 
+/** Saves the edits of the open board. */
 export function bvSave() {
   if (boardLibraryState.bvDraft && boardLibraryState.bvDraft.i === boardLibraryState.bvIdx)
     boardLibraryState.bvDraft = null;
@@ -709,6 +735,7 @@ export function bvSave() {
   boardLibraryState.bvDirty = false;
 }
 
+/** Closes the board view. Unless forced, asks first when there are unsaved edits. */
 export function bvClose(force) {
   if (!force && boardLibraryState.bvDirty) {
     askConfirm(
@@ -817,6 +844,7 @@ function bvApplyCell(c, val) {
   }
 }
 
+/** Starts a paint or erase stroke in the board view. */
 export function bvPointerDown(e) {
   if (boardLibraryState.bvIdx < 0) return;
   const b = configState.practice.boards[boardLibraryState.bvIdx];
@@ -837,6 +865,7 @@ export function bvPointerDown(e) {
   }
 }
 
+/** Continues the stroke in the board view. */
 export function bvPointerMove(e) {
   if (!boardLibraryState.bvDown || boardLibraryState.bvIdx < 0) return;
   const b = configState.practice.boards[boardLibraryState.bvIdx];
@@ -850,6 +879,7 @@ export function bvPointerMove(e) {
   }
 }
 
+/** Ends the stroke and refreshes the board picture. */
 export function bvPointerUp() {
   boardLibraryState.bvDown = false;
   const b = configState.practice.boards && configState.practice.boards[boardLibraryState.bvIdx];

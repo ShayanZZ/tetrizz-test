@@ -134,7 +134,7 @@ Baseline performance (original, headless Chromium without GPU, CPU throttling ap
 | 8 | Server, database, retention, metrics, analytics, notifier, Docker, Grafana dashboards | Unit/integration tests, smoke-test checklist |
 | 9 | Offline PWA, self-hosted fonts, update flow, deploy configs and CI deploy, service worker precache fix (I5) | Offline test |
 | 10 | Handling presets and settings import/export, first-run onboarding, UX consistency (toasts, confirmations, per-section reset), keyboard and gamepad menu navigation, accessibility (I10), i18n string table (I11) | Visual diff review |
-| 11 | New comments, docs, guides, README, CONTRIBUTING, license placeholder, CSS tokens and `!important` cleanup (screenshot-gated, no visual change) | Visual identical |
+| 11 | New comments, docs, guides, README, CONTRIBUTING, license placeholder, CSS tokens and `!important` cleanup (screenshot-gated, no visual change). Split into 11a contributor documents (**done 21 Dec 2026**, see PROGRESS, "Phase 11a"), 11b comments (11b-1, the packages and the server, **done 21 Dec 2026**; 11b-2 to 11b-4, the page, **done 22 Dec 2026**), 11c CSS tokens (**done 22 Dec 2026**), 11d the `!important` cleanup | Visual identical |
 | 12 | Full verification, bundle sizes, delivery of repo zip and single file | Full run |
 | 8g | Kubernetes production deployment (added 3 Dec 2026, section 13.1): the server made to run as several pods, image publishing, Helm chart, Kustomize overlays, GitOps examples, validation in CI, guide. Scheduled after Phase 10 and before Phase 11, so the docs of 11 and the verification of 12 include it | Unit and integration tests with several server processes here; kind-cluster install, rolling update, rollback and pod-kill test in CI |
 

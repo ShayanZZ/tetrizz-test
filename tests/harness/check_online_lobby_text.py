@@ -1,4 +1,4 @@
-"""The words of `net/online-lobby.ts` (Phase 10e-3e-2), with two real pages and the fake server of
+"""The words of `net/online-lobby.ts`, with two real pages and the fake server of
 `check_server_room.py` (the own server's wire protocol, hosted by Playwright).
 
 Usage: python3 tests/harness/check_online_lobby_text.py <dist-dir> [en|pseudo]   (real time; multi-file build)

@@ -1,3 +1,7 @@
+/**
+ * The screens and the loops that drive them: wiring every menu to the game, the animation frame
+ * loop, and the timer that keeps a game going while the page is hidden.
+ */
 // @ts-nocheck
 import { applyStatic } from "../i18n";
 import {
@@ -197,6 +201,7 @@ import {
 import { runInstallFlow } from "./install";
 import { DIGITS, LIMITS } from "../core/limits";
 
+/** The counters and timers of the frame loops and the tooltip. */
 export const screensState = {
   rafCount: 0,
   hiddenTimer: null,
@@ -229,10 +234,15 @@ function handleDas(dt) {
   }
 }
 
+/** A random column for the hole of a garbage row, other than `exclude`. */
 export function rndHole(exclude) {
   return randomHole(configState.COLS, exclude, gameRandom);
 }
 
+/**
+ * Pushes `n` garbage rows in from the bottom. `mess` is the percent chance that the hole moves from
+ * one row to the next.
+ */
 export function addGarbage(n, mess) {
   if (n <= 0) return;
   let prevHole = -1;
@@ -259,6 +269,7 @@ function injectGarbage(n, mess) {
   }
 }
 
+/** Milliseconds until the next timed garbage in practice, drawn between the two set intervals. */
 export function randPracticeInterval() {
   const mn = configState.practice.autoIntervalMin,
     mx = configState.practice.autoIntervalMax;
@@ -345,6 +356,7 @@ function update(dt) {
   updateParticlesArr(game.particles, dt / 1000);
 }
 
+/** Draws one cell of the ghost piece at the set opacity. */
 export function drawGhostCellShape(c, px, py, s, gcol) {
   const gAlpha = bindingsState.ghostOpacity / 100;
   shapeRR(c, px, py, s, s, configState.blockShape);
@@ -362,6 +374,7 @@ export function drawGhostCellShape(c, px, py, s, gcol) {
   c.restore();
 }
 
+/** Draws the solo board; skipped while the page is hidden. */
 export function render() {
   if (document.hidden) return;
   drawFieldTo(
@@ -478,6 +491,10 @@ function adaptiveStep(now) {
   }
 }
 
+/**
+ * One turn of the animation frame loop: advances the game, records how long it took and lets the
+ * quality adapt. An error is logged and the loop goes on.
+ */
 export function frame(ts) {
   if (screensState.rafCount > 0) screensState.rafCount--;
   const _fNow = clock.now();
@@ -501,6 +518,7 @@ export function frame(ts) {
   }
 }
 
+/** Starts the frame loop again if it is not running and the page can be seen. */
 export function scheduleVisibleFrame() {
   if (document.hidden) return;
   if (screensState.rafCount === 0) {
@@ -509,6 +527,11 @@ export function scheduleVisibleFrame() {
   }
 }
 
+/**
+ * Keeps the game running while the page is hidden, where animation frames stop. A timer in a worker
+ * (on the page if no worker can start) advances the game, and once a second sends the state and
+ * heartbeat of an online room.
+ */
 export function startHiddenLoop() {
   if (screensState.hiddenTimer) return;
   try {
@@ -551,6 +574,7 @@ export function startHiddenLoop() {
   }
 }
 
+/** Ends the hidden-page timer. */
 export function stopHiddenLoop() {
   if (!screensState.hiddenTimer) return;
   if (typeof Worker !== "undefined" && screensState.hiddenTimer instanceof Worker) {
@@ -582,14 +606,17 @@ const MODES_INNER = `<div class="sticky-bar"><button class="back-btn" data-back 
 
 const MULTIPLAYER_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="multiplayer.title"></span><span class="bar-right"></span></div><div class="screen-body mode-body"><div class="mode-grid mp-grid"><button class="mode-card mc-local" data-mode="local" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5.2 5.5-5.2s5.1 2 5.5 5.2"/><circle cx="16.8" cy="9" r="2.6"/><path d="M16 14.1c2.6-.3 4.6 1.5 5 4.4"/></svg></span><span class="mc-name" data-i18n="multiplayer.sameDevice"></span><span class="mc-desc" data-i18n="multiplayer.sameDeviceDesc"></span></button><button class="mode-card mc-lan" data-mode="lan" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span class="mc-name" data-i18n="multiplayer.lan"></span><span class="mc-desc" data-i18n="multiplayer.lanDesc"></span></button><button class="mode-card mc-online" data-mode="online" type="button"><span class="mc-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 2.6 4.2 5.6 4.2 9S14.8 18.4 12 21c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z"/></svg></span><span class="mc-name" data-i18n="multiplayer.online"></span><span class="mc-desc" data-i18n="multiplayer.onlineDesc"></span></button></div></div>`;
 
+/** The markup of the cards that choose the kind of versus match. */
 export const VSM_GRID_HTML = `<div class="vsm-grid"><button class="vsm-card" data-vsm="battle" type="button"><span class="vsm-name" data-i18n="vsMode.battleNormal"></span><span class="vsm-desc" data-i18n="vsMode.battleNormalDesc"></span></button><button class="vsm-card" data-vsm="wide" type="button"><span class="vsm-name" data-i18n="vsMode.battle4Wide"></span><span class="vsm-desc" data-i18n="vsMode.battle4WideDesc"></span></button><button class="vsm-card" data-vsm="endless" type="button"><span class="vsm-name" data-i18n="vsMode.endless"></span><span class="vsm-desc" data-i18n="vsMode.endlessDesc"></span></button><button class="vsm-card" data-vsm="ultra" type="button"><span class="vsm-name" data-i18n="vsMode.ultra"></span><span class="vsm-desc" data-i18n="vsMode.ultraDesc"></span></button><button class="vsm-card" data-vsm="sprint" type="button"><span class="vsm-name" data-i18n="vsMode.sprint"></span><span class="vsm-desc" data-i18n="vsMode.sprintDesc"></span></button></div>`;
 
+/** The markup of the match rules steppers. */
 export const MP_RULES_HTML = `<div class="grp-title" data-i18n="rules.rulesTitle"></div><div class="step" data-v="rounds" data-min="${LIMITS.rounds.min}" data-max="${LIMITS.rounds.max}"><span class="lb" data-i18n="rules.roundsToWin" data-i18n-attr="title:rules.roundsToWinTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="target"><span class="lb" data-i18n="rules.targetStrategy" data-i18n-attr="title:rules.targetStrategyTip"></span><span class="ctl"><button class="tgl wide dd-trigger" aria-haspopup="listbox" data-vtgl="target">RANDOM</button></span></div><div class="mp-rules"><div class="mp-rules-in"><div class="step" data-v="grav" data-min="${LIMITS.grav.min}" data-max="${LIMITS.grav.max}" data-digits="${DIGITS.grav}" data-float><span class="lb" data-i18n="rules.gravity" data-i18n-attr="title:rules.gravityTip"></span><span class="ctl"><button data-d="-0.005">−</button><b class="val editable"></b><button data-d="0.005">+</button><span class="u">G</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gravInc" data-min="${LIMITS.gravInc.min}" data-max="${LIMITS.gravInc.max}" data-digits="${DIGITS.gravInc}" data-float><span class="lb" data-i18n="rules.gravityIncrease" data-i18n-attr="title:rules.gravityIncreaseTip"></span><span class="ctl"><button data-d="-0.0005">−</button><b class="val editable"></b><button data-d="0.0005">+</button><span class="u">G/S</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gravMargin" data-min="${LIMITS.gravMarginSec.min}" data-max="${LIMITS.gravMarginSec.max}" data-digits="${DIGITS.gravMargin}" data-unit="s"><span class="lb" data-i18n="rules.gravityMargin" data-i18n-attr="title:rules.gravityMarginTip"></span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u" data-i18n="rules.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gMult" data-min="${LIMITS.gMult.min}" data-max="${LIMITS.gMult.max}" data-digits="${DIGITS.gMult}" data-float><span class="lb" data-i18n="rules.garbageMult" data-i18n-attr="title:rules.garbageMultTip"></span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable"></b><button data-d="0.25">+</button><span class="u">×</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gMargin" data-min="${LIMITS.gMarginSec.min}" data-max="${LIMITS.gMarginSec.max}" data-digits="${DIGITS.gMargin}" data-unit="s"><span class="lb" data-i18n="rules.garbageMargin" data-i18n-attr="title:rules.garbageMarginTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="rules.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-v="gInc" data-min="${LIMITS.gInc.min}" data-max="${LIMITS.gInc.max}" data-digits="${DIGITS.gInc}" data-float><span class="lb" data-i18n="rules.garbageIncrease" data-i18n-attr="title:rules.garbageIncreaseTip"></span><span class="ctl"><button data-d="-0.001">−</button><b class="val editable"></b><button data-d="0.001">+</button><span class="u">/S</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div></div></div>`;
 
 const PRACTICE_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="practice.title"></span><span class="bar-right"><button class="resetbind practicereset" type="button" data-i18n="common.resetAll"></button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-nav="play" type="button" data-i18n="practice.start"></button></div><div class="start-wrap"><button class="menu-btn" id="capOpenBtn" type="button" data-i18n="practice.boardLibrary"></button></div><div class="grp-title" data-i18n="practice.gravityTitle"></div><div class="step" data-t="level" data-min="${LIMITS.level.min}" data-max="${LIMITS.level.max}"><span class="lb" data-i18n="practice.startLevel" data-i18n-attr="title:practice.startLevelTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="levelUp"><span class="lb" data-i18n="practice.levelUp" data-i18n-attr="title:practice.levelUpTip"></span><span class="ctl"><button class="tgl" data-tgl="levelUp">OFF</button></span></div><div class="grp-title" data-i18n="practice.boardSizeTitle"></div><div class="step" data-t="width" data-min="4" data-max="20"><span class="lb" data-i18n="practice.width" data-i18n-attr="title:practice.widthTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.cols"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="height" data-min="4" data-max="40"><span class="lb" data-i18n="practice.height" data-i18n-attr="title:practice.heightTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.rows"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.garbageTitle"></div><div class="step" data-t="garbage" data-min="0" data-max="40"><span class="lb" data-i18n="practice.garbageLines" data-i18n-attr="title:practice.garbageLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="mess" data-min="0" data-max="100"><span class="lb" data-i18n="practice.messiness" data-i18n-attr="title:practice.messinessTip"></span><span class="ctl"><button data-d="-5">−</button><b class="val editable"></b><button data-d="5">+</button><span class="u">%</span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.autoGarbageTitle"></div><div class="step" data-t="autoGarbage"><span class="lb" data-i18n="practice.autoGarbage" data-i18n-attr="title:practice.autoGarbageTip"></span><span class="ctl"><button class="tgl" data-tgl="autoGarbage">OFF</button></span></div><div class="step" data-t="autoIntervalMin" data-min="${LIMITS.autoInterval.min}" data-max="${LIMITS.autoInterval.max}"><span class="lb" data-i18n="practice.minInterval" data-i18n-attr="title:practice.minIntervalTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoIntervalMax" data-min="${LIMITS.autoInterval.min}" data-max="${LIMITS.autoInterval.max}"><span class="lb" data-i18n="practice.maxInterval" data-i18n-attr="title:practice.maxIntervalTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.sec"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoMin" data-min="${LIMITS.autoLines.min}" data-max="${LIMITS.autoLines.max}"><span class="lb" data-i18n="practice.minLines" data-i18n-attr="title:practice.minLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="step" data-t="autoMax" data-min="${LIMITS.autoLines.min}" data-max="${LIMITS.autoLines.max}"><span class="lb" data-i18n="practice.maxLines" data-i18n-attr="title:practice.maxLinesTip"></span><span class="ctl"><button data-d="-1">−</button><b class="val editable"></b><button data-d="1">+</button><span class="u" data-i18n="practice.lines"></span><button class="rst" data-rst data-i18n-attr="title:common.resetTip">↺</button></span></div><div class="grp-title" data-i18n="practice.rulesTitle"></div><div class="step" data-t="disableHold"><span class="lb" data-i18n="practice.disableHold" data-i18n-attr="title:practice.disableHoldTip"></span><span class="ctl"><button class="tgl" data-tgl="disableHold">OFF</button></span></div><div class="step" data-t="infiniteHold"><span class="lb" data-i18n="practice.infiniteHold" data-i18n-attr="title:practice.infiniteHoldTip"></span><span class="ctl"><button class="tgl" data-tgl="infiniteHold">OFF</button></span></div><div class="step" data-t="disableLock"><span class="lb" data-i18n="practice.unlimitedLockResets" data-i18n-attr="title:practice.unlimitedLockResetsTip"></span><span class="ctl"><button class="tgl" data-tgl="disableLock">OFF</button></span></div><div class="dev-note warn" data-editnote></div></div></div>`;
 
 const VS_INNER = `<div class="sticky-bar"><button class="back-btn" data-back type="button" data-i18n="common.back"></button><span class="bar-title" data-i18n="versus.title"></span><span class="bar-right"><button class="resetbind vsreset" type="button" data-i18n="common.resetAll"></button></span></div><div class="screen-body"><div class="settings"><div class="start-wrap"><button class="menu-btn primary" data-vnav="start" type="button" data-i18n="versus.startMatch"></button></div><div class="grp-title" data-i18n="versus.playersTitle"></div><div class="mp-lobby"></div><div class="grp-title" data-i18n="versus.gameModeTitle"></div>${VSM_GRID_HTML}<div class="grp-title mob-only" data-i18n="versus.layoutTitle"></div><div class="step mob-only" data-v="reverse"><span class="lb" data-i18n="versus.faceToFaceReverse" data-i18n-attr="title:versus.faceToFaceReverseTip"></span><span class="ctl"><button class="tgl" data-vtgl="reverse">OFF</button></span></div><div id="botSettingsBlock" style="display:none"><div class="grp-title" data-i18n="versus.botSettingsTitle"></div><div id="botSettingsSteps"></div></div>${MP_RULES_HTML}<div class="dev-note warn" data-editnote></div></div></div>`;
 
+/** Shows the `title` text of `el` in a bubble for a moment, since a touch screen cannot hover. */
 export function showTip(el) {
   const txt = el.getAttribute("title") || "";
   if (!txt) return;
@@ -605,6 +632,7 @@ export function showTip(el) {
   screensState.tipT = setTimeout(() => tip.classList.remove("on"), 2600);
 }
 
+/** Hides that bubble. */
 export function hideTip() {
   const tip = $("tip");
   if (tip) tip.classList.remove("on");
@@ -618,6 +646,10 @@ function blur(t) {
   }
 }
 
+/**
+ * Builds the menu screens that share markup and attaches the page's event listeners. Run once at
+ * start.
+ */
 export function wireUI() {
   document.querySelectorAll('[data-screen="options"]').forEach((el) => {
     el.innerHTML = OPTIONS_INNER;

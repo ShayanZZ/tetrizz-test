@@ -6,9 +6,7 @@ body.vsplay .score-panel .duo {
   overflow: hidden;
 }
 .mini .v {
-  font:
-    600 min(calc(var(--u) * 0.85), 30px)/1.1 "Chakra Petch",
-    sans-serif;
+  font: 600 min(calc(var(--u) * 0.85), 30px)/1.1 var(--font-display);
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
@@ -31,9 +29,7 @@ body.vsplay .score-panel .duo {
   overflow: hidden;
 }
 .trio .v {
-  font:
-    600 min(calc(var(--u) * 0.55), 18px)/1 "Chakra Petch",
-    sans-serif;
+  font: 600 min(calc(var(--u) * 0.55), 18px)/1 var(--font-display);
   white-space: nowrap;
   max-width: 100%;
   min-width: 0;

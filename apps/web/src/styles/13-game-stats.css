@@ -1,7 +1,5 @@
 .final-score {
-  font:
-    700 min(8vh, 13vw, 64px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(8vh, 13vw, 64px)/1 var(--font-display);
   text-shadow: 0 0 30px rgba(var(--acchi-rgb), 0.35);
   text-align: center;
 }
@@ -22,9 +20,7 @@
   background: var(--panel-g);
 }
 .gs .v {
-  font:
-    600 clamp(16px, min(3.2vh, 5.6vw), 26px)/1.15 "Chakra Petch",
-    sans-serif;
+  font: 600 clamp(16px, min(3.2vh, 5.6vw), 26px)/1.15 var(--font-display);
   text-align: center;
 }
 .gs .k {
@@ -44,29 +40,29 @@
   }
 }
 .gstats .gs:nth-child(1) .v {
-  color: #2f9468;
+  color: var(--accent-green);
 }
 .gstats .gs:nth-child(2) .v {
-  color: #4257b8;
+  color: var(--accent-blue);
 }
 .gstats .gs:nth-child(3) .v {
-  color: #e0862e;
+  color: var(--accent-orange);
 }
 .gstats .gs:nth-child(4) .v {
-  color: #7a52bd;
+  color: var(--accent-purple);
 }
 .gstats .gs:nth-child(5) .v {
-  color: #2a93a8;
+  color: var(--accent-teal);
 }
 .gstats .gs:nth-child(6) .v {
-  color: #c23a55;
+  color: var(--accent-red);
 }
 .gstats .gs:nth-child(7) .v {
-  color: #b89a2e;
+  color: var(--accent-gold);
 }
 .gstats .gs:nth-child(8) .v {
-  color: #2a93a8;
+  color: var(--accent-teal);
 }
 .gstats .gs:nth-child(9) .v {
-  color: #7a52bd;
+  color: var(--accent-purple);
 }

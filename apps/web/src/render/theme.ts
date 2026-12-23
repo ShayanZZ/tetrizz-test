@@ -1,8 +1,10 @@
 // @ts-nocheck
+/** Colour and canvas themes, and the colour helpers the drawing code uses. */
 import { PIECES } from "@tetrizz/core";
 import { configState } from "../core/config";
 import { invalidateCellCache } from "./render";
 
+/** The active block colours and canvas theme. */
 export const themeState = {
   COL: undefined,
   cvTheme: undefined,
@@ -12,6 +14,7 @@ function hx(h) {
   return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 }
 
+/** A hex colour mixed towards white (`t` above 0) or black (below 0). */
 export function shade(h, t) {
   const [r, g, b] = hx(h);
   const m = t > 0 ? 255 : 0,
@@ -19,6 +22,7 @@ export function shade(h, t) {
   return `rgb(${Math.round(r + (m - r) * k)},${Math.round(g + (m - g) * k)},${Math.round(b + (m - b) * k)})`;
 }
 
+/** A hex colour with an alpha, as CSS `rgba()`. */
 export function rgba(h, a) {
   const [r, g, b] = hx(h);
   return `rgba(${r},${g},${b},${a})`;
@@ -47,8 +51,10 @@ const COLOR_PALETTES = {
   },
 };
 
+/** Names of the colour themes. */
 export const COLOR_THEMES = Object.keys(COLOR_PALETTES);
 
+/** Switches the piece colours to a theme; unknown names fall back to `classic`. */
 export function applyColorTheme(name) {
   if (!COLOR_PALETTES[name]) name = "classic";
   configState.colorTheme = name;
@@ -67,6 +73,7 @@ export function applyColorTheme(name) {
   invalidateCellCache();
 }
 
+/** Well, grid, border and ghost colours for the dark and light page themes. */
 export const CANVAS_THEMES = {
   dark: {
     well: "#030508",

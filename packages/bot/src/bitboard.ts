@@ -1,13 +1,18 @@
 // @ts-nocheck
+/**
+ * Bitboard helpers shared by the 10-wide and 4-wide bot evaluators.
+ *
+ * A board is one bit mask per column with bit 0 as the bottom row, so in bot coordinates y points
+ * upwards, the opposite of the game's.
+ */
 import { KJ, PIECES } from "@tetrizz/core";
 import { botContext } from "./context";
-
-/** Shared bitboard helpers for the 10-wide and 4-wide bot evaluators. */
 
 /** `[type][rotation]` lists of the four cell offsets, split into x and y for the hot loops. */
 const CELL_DX: Int8Array[][] = [];
 const CELL_DY: Int8Array[][] = [];
 
+/** Each piece's cells per rotation, in bot coordinates. */
 export const bitboardState = {
   CC_CELLS: PIECES.map((p) => p.cells.map((rot) => rot.map((q) => [q[0], -q[1]]))),
 };
@@ -17,7 +22,7 @@ for (const rotations of bitboardState.CC_CELLS) {
   CELL_DY.push(rotations.map((cells) => Int8Array.from(cells, (q) => q[1])));
 }
 
-/** The two front corners of a T piece for each rotation, in bot coordinates (y points down). */
+/** The two front corners of a T piece for each rotation, in bot coordinates, so the lower corners have negative y. */
 export const T_FRONT = {
   0: [
     [0, 0],

@@ -1,8 +1,8 @@
 /**
  * Waits for a database that is not up yet. A server that starts beside a PostgreSQL that is still
  * starting (a fresh install on Kubernetes, a Compose stack brought up together, a node that
- * restarted) used to exit at the first refused connection and be started again by the platform,
- * which showed as restarts that look like a fault. Now it keeps trying for a while.
+ * restarted) would otherwise exit at the first refused connection and be started again by the
+ * platform, which looks like a fault. So it keeps trying for a while.
  *
  * Only errors that mean "nobody is answering yet" are tried again. A wrong password, a database
  * that does not exist or a migration that fails will not get better by waiting, so they stop at
@@ -72,6 +72,7 @@ export function reasonOf(error: unknown): string {
   return String(error);
 }
 
+/** How long and how often to try again. */
 export interface ConnectRetryOptions {
   /** How long to keep trying, in milliseconds. 0 tries once and gives up at the first error. */
   timeoutMs: number;

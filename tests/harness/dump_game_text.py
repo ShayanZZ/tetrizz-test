@@ -1,4 +1,4 @@
-"""Records the text a running game writes (Phase 10e-3a): the names of a lock (every row count, spins
+"""Records the text a running game writes: the names of a lock (every row count, spins
 and minis for every piece), the action line and the chips for a SINGLE with a perfect clear and for a
 TETRIS with back-to-back and a combo, the result screen of every solo mode (GAME OVER, CLEAR!, TIME'S UP!,
 BEST with and without a new record, no records in practice) and the two windows that ask before

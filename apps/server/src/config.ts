@@ -9,6 +9,7 @@ import { isIP } from "node:net";
 import { SERVER_SEAT_GRACE_MS } from "@tetrizz/protocol";
 import type { OriginPolicy } from "./origin";
 
+/** How much the server logs. */
 export type LogLevel = "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
 const LOG_LEVELS: readonly string[] = [
   "fatal",
@@ -48,6 +49,7 @@ export interface RetentionSettings {
   sessionsDays: number;
 }
 
+/** Limits of `/api/v1`. */
 export interface TelemetrySettings {
   /** Requests to `/api/v1` that change something, per address. */
   requestsPerMinute: number;
@@ -97,6 +99,7 @@ export interface NotifySettings {
   cooldownMs: number;
 }
 
+/** Every setting of the server. */
 export interface ServerConfig {
   host: string;
   port: number;
@@ -160,6 +163,7 @@ export interface ServerConfig {
   notify: NotifySettings;
 }
 
+/** The settings read, and everything that was wrong with them. */
 export interface LoadedConfig {
   config: ServerConfig;
   problems: string[];
@@ -176,6 +180,10 @@ function isProxyEntry(entry: string): boolean {
   return isIP(address) !== 0 && /^\d{1,3}$/.test(bits) && Number(bits) <= max;
 }
 
+/**
+ * Reads the settings from environment variables. Every value that is set but wrong is listed in
+ * `problems`, and the server does not start while that list has an entry.
+ */
 export function loadConfig(env: Env): LoadedConfig {
   const problems: string[] = [];
   const read = (name: string): string | undefined => {

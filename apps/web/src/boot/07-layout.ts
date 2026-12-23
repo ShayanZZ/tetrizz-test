@@ -4,6 +4,10 @@ import { SFX, voice } from "../engine/engine";
 import { $, applyGeometry, layout, layoutState } from "../ui/layout";
 import { layoutMp } from "../versus/rounds";
 
+/**
+ * Startup: adds the versus sound effects, looks up the elements the layout uses and follows resizes.
+ */
+
 SFX.send = () => {
   voice(200, 0.14, "sawtooth", 0.028, {
     slide: 620,

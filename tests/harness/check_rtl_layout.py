@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 10e-4b: the page in a right-to-left language.
+"""The page in a right-to-left language.
 
 Shows the page in a throw-away right-to-left language (the English table with every word replaced by
 Arabic letters of the same length, so lengths and joins are realistic) and checks, on every menu

@@ -18,6 +18,10 @@ import {
 import { serverSocket, transportKindFor, transportOfKind, type AdapterKind } from "./transport";
 import type { ChannelLike } from "./transports/lan-transport";
 
+/**
+ * One set of room actions for every kind of online play, and the choice of the one in use.
+ */
+
 let backends: Record<AdapterKind, RoomBackend> | null = null;
 
 /** Built on first use, for the same reason as the transports. */

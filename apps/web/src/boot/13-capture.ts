@@ -5,6 +5,8 @@ import { $, layoutState } from "../ui/layout";
 import { capPrevDraw, capPush, capRedo, capUndo, captureState } from "../practice/capture";
 import { boardLibraryState } from "../practice/board-library";
 
+/** Startup: painting and erasing on the preview of a captured board. */
+
 (function () {
   const arrow =
     '<path d="M3 2L3 20L7.6 15.8L10.6 22.6L13.4 21.4L10.4 14.8L16.6 14.4Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>';

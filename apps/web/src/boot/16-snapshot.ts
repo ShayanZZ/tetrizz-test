@@ -59,6 +59,8 @@ import {
 } from "../practice/snapshot";
 import { exitReplay } from "../replay/replay";
 
+/** Startup: wires the controls for saving, importing, capturing and creating boards. */
+
 window.addEventListener(
   "click",
   (e) => {

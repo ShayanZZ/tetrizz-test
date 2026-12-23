@@ -1,5 +1,13 @@
+/**
+ * The seven pieces, their kick tables and the points of a spin. Cell offsets have y growing
+ * downwards; kick offsets have y growing upwards, so a rotation subtracts the kick's y.
+ */
 import type { Cell, KickTable, PieceDef } from "./types";
 
+/**
+ * Name, colour and the cells of each of the four rotation states, in the order I, J, L, O, S, T, Z.
+ * The index is the piece type used everywhere; a filled board cell holds `type + 1`.
+ */
 export const PIECES: readonly PieceDef[] = [
   {
     n: "I",
@@ -213,6 +221,7 @@ export const PIECES: readonly PieceDef[] = [
   },
 ];
 
+/** Kick tests of the J, L, S, T and Z pieces (the SRS table), keyed `from>to` by rotation index. */
 export const KJ: KickTable = {
   "0>1": [
     [0, 0],
@@ -272,6 +281,7 @@ export const KJ: KickTable = {
   ],
 };
 
+/** Kick tests of the I piece (the SRS table), keyed `from>to` by rotation index. */
 export const KI: KickTable = {
   "0>1": [
     [0, 0],
@@ -331,6 +341,7 @@ export const KI: KickTable = {
   ],
 };
 
+/** Offsets meant for half turns. They are not applied: `kickTests` explains why. */
 export const K180: readonly Cell[] = [
   [0, 0],
   [0, 1],
@@ -341,4 +352,5 @@ export const K180: readonly Cell[] = [
   [-1, 1],
 ];
 
+/** Points of a full spin that clears 0 to 3 lines, before the level multiplier. */
 export const SPIN_BASE: readonly number[] = [400, 800, 1200, 1600];

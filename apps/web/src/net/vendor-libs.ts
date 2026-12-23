@@ -6,6 +6,7 @@ export interface VendorWindow {
   supabase?: unknown;
 }
 
+/** What is needed to load the MQTT and Supabase libraries. */
 export interface VendorDeps {
   /** True when the libraries are part of the build (multi-file site), false when a CDN script is used. */
   bundled: boolean;

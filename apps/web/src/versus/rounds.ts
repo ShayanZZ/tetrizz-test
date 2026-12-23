@@ -1,3 +1,6 @@
+/**
+ * The course of a match: rounds, winners, statistics and the HUD.
+ */
 // @ts-nocheck
 import { formatFixed, formatInt, formatNumber } from "../i18n";
 import { pingText } from "../ui/format-text";
@@ -101,6 +104,7 @@ import { onlineSessionState } from "../net/online-session";
 import { resetOnlineReady, spectatorStartWatching } from "../net/online-lobby";
 import { mulberry32 } from "@tetrizz/core";
 
+/** Sizes the cells and canvases of the stations. */
 export function layoutMp(slot) {
   if (!versusLobbyState.vsActive || !MP.stations.length) return;
   if (MP.stations[0]) {
@@ -152,6 +156,7 @@ export function layoutMp(slot) {
   }
 }
 
+/** The winner of a battle round: a survivor, else whoever lasted longest, then by score and slot. */
 export function mpBattleWinner() {
   const alive = MP.stations.filter((s) => s.alive);
   if (alive.length === 1) return alive[0];
@@ -162,6 +167,7 @@ export function mpBattleWinner() {
   return dead.length ? dead[0] : MP.stations[0];
 }
 
+/** Starts a match, with hooks before and after. */
 export function vsStartMatch() {
   emitBefore("vsStartMatch");
   vsStartMatchBody();
@@ -321,6 +327,7 @@ function resetStationRound(st) {
   stUpdateStats(st);
 }
 
+/** Begins a round, with hooks before and after. */
 export function vsBeginRound() {
   emitBefore("vsBeginRound");
   vsBeginRoundBody();
@@ -399,6 +406,7 @@ function vsBeginRoundBody() {
   trackHdr(450);
 }
 
+/** Ends the round for the given winner, with hooks before and after. */
 export function vsRoundEnd(winnerSlot) {
   emitBefore("vsRoundEnd", winnerSlot);
   vsRoundEndBody(winnerSlot);
@@ -453,6 +461,7 @@ function vsRoundEndBody(winnerSlot) {
   }, 2300);
 }
 
+/** Ends the match and announces the winner to the hooks. */
 export function vsMatchEnd(winnerGi) {
   vsMatchEndBody(winnerGi);
   emitEvent("vsMatchEnd", winnerGi);
@@ -664,6 +673,7 @@ function vsDetailStats(slot) {
   return { headline: headline, stats: stats };
 }
 
+/** Shows the detailed end statistics of the station in a slot. */
 export function showEndStatsFor(slot) {
   if (!MP.stations || !MP.stations.length) return;
   const st = MP.stations.find(function (s) {
@@ -702,10 +712,12 @@ export function showEndStatsFor(slot) {
   });
 }
 
+/** The style class for a ping, from good to very bad. */
 export function pingClass(ms) {
   return ms < 100 ? "ping-good" : ms < 200 ? "ping-mid" : ms < 300 ? "ping-bad" : "ping-bad2";
 }
 
+/** Shows each station’s ping. */
 export function updatePings() {
   if (!MP || !MP.stations) return;
   for (const st of MP.stations) {
@@ -744,6 +756,7 @@ export function updatePings() {
   }
 }
 
+/** Updates the round label and the stations’ figures in the match HUD. */
 export function vsUpdateHud() {
   const rl = $("vsRoundLbl"),
     rl2 = $("vsRoundLbl2");
@@ -868,6 +881,7 @@ function stRemoteStep(st, dt) {
   } else p.lockT = 0;
 }
 
+/** Rescales the desktop match HUD to the room under the header when either changes. */
 export function mpWatchHud(uNow) {
   if (MOBILE.matches || !versusLobbyState.vsActive) return;
   const el = $("vsHud");

@@ -1,3 +1,6 @@
+/**
+ * The versus lobby: its settings, their storage, and building the stations of a match.
+ */
 // @ts-nocheck
 import { storage } from "../core/storage";
 import { log } from "../core/logger";
@@ -27,6 +30,7 @@ import {
 } from "./lobby-labels";
 import { DIGITS, LIMITS } from "../core/limits";
 
+/** Shared state of versus mode: the settings, the match’s progress and the shared piece stream. */
 export const versusLobbyState = {
   vs: undefined,
   vsActive: false,
@@ -54,10 +58,12 @@ export const versusLobbyState = {
   playerPtr: 0,
 };
 
+/** The targeting choices, in the order the lobby offers them. */
 export const TARGET_OPTS = ["random", "attacker", "least", "most", "lowest"];
 
 const GARBAGE_TRAVEL = 500;
 
+/** The stations of a match, their garbage queues, piece pointers and wins. */
 export const MP = {
   n: 0,
   stations: [],
@@ -69,15 +75,18 @@ export const MP = {
   padPrev: {},
 };
 
+/** A station’s global index, which is its slot when it has none of its own. */
 export function giOf(st) {
   return st && st.gi !== undefined ? st.gi : st.slot;
 }
 
+/** The global index of the station in a slot. */
 export function giOfSlot(slot) {
   const st = MP.stations.find((s) => s.slot === slot);
   return st ? giOf(st) : slot;
 }
 
+/** `v` as a number, or `d` when it is not one. */
 export const vnum = (v, d) => {
   const n = parseFloat(v);
   return isNaN(n) ? d : n;
@@ -118,6 +127,7 @@ export function adjustBotStep(slot, key, delta) {
   setBotStepValue(slot, key, vnum(p[key], VS_DEFAULTS[key]) + delta);
 }
 
+/** Whether the chosen submode exchanges garbage. */
 export function vsGarbageMode() {
   return versusLobbyState.vs.submode === "battle" || versusLobbyState.vs.submode === "wide";
 }
@@ -143,6 +153,7 @@ function padList() {
   }
 }
 
+/** Repairs the four player entries of the settings. */
 export function sanitizePlayers() {
   if (!Array.isArray(versusLobbyState.vs.players)) versusLobbyState.vs.players = [];
   while (versusLobbyState.vs.players.length < 4)
@@ -214,6 +225,7 @@ export function copyRoomRules(rules) {
   }
 }
 
+/** Keeps every versus setting within its allowed range. */
 export function clampVs() {
   versusLobbyState.vs.diff = clamp(Math.round(vnum(versusLobbyState.vs.diff, 5)), 1, 10);
   versusLobbyState.vs.pps = clamp(
@@ -263,6 +275,7 @@ export function clampVs() {
   sanitizePlayers();
 }
 
+/** Stores the versus settings. */
 export function saveVs() {
   try {
     storage.set("tetris_vsbot", JSON.stringify(versusLobbyState.vs));
@@ -271,6 +284,7 @@ export function saveVs() {
   }
 }
 
+/** Reads the stored versus settings over the defaults. */
 export function loadVs() {
   try {
     const o = JSON.parse(storage.get("tetris_vsbot"));
@@ -282,6 +296,7 @@ export function loadVs() {
   clampVs();
 }
 
+/** Changes a numeric setting by one step `d`; margins step in seconds and are kept in milliseconds. */
 export function vsAdjust(k, d) {
   if (k === "gravMargin" || k === "gMargin") d *= 1000;
   // Margins are kept in milliseconds (whole numbers); every other value keeps its own decimals.
@@ -307,6 +322,7 @@ function mpFlashError(slot) {
   }, 2400);
 }
 
+/** Sets what occupies a slot (off, user or bot); the first two slots cannot be off. */
 export function mpSetType(slot, type) {
   const p = versusLobbyState.vs.players[slot];
   if (!p) return;
@@ -340,6 +356,7 @@ export function mpSetType(slot, type) {
   refreshVs();
 }
 
+/** Gives a human player an input device, resolving a clash with its current owner. */
 export function mpAssignDev(slot, dev) {
   const p = versusLobbyState.vs.players[slot];
   if (!p || p.type !== "user") return;
@@ -397,11 +414,13 @@ function renderLobby(container) {
   }
 }
 
+/** Redraws the lobby and announces it to the hooks. */
 export function refreshVs() {
   refreshVsBody();
   emitEvent("refreshVs");
 }
 
+/** Brings the lobby’s cards and steppers in line with the settings. */
 export function refreshVsBody() {
   document
     .querySelectorAll(".vsm-card")
@@ -466,6 +485,7 @@ export function refreshVsBody() {
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) buildMpChips();
 }
 
+/** Finds and keeps the elements of the bot’s board. */
 export function botInitDom() {
   versusLobbyState.botCv = $("botBoard");
   if (versusLobbyState.botCv) versusLobbyState.botCtx = versusLobbyState.botCv.getContext("2d");
@@ -598,6 +618,7 @@ function bindStationDom(st, i) {
   if (_lp) _lp.style.setProperty("--acchi", st.color);
 }
 
+/** Builds the stations and their arenas for a match. */
 export function mpBuildStations(act) {
   ["arena2", "arena3"].forEach((id) => {
     const e = $(id);
@@ -674,6 +695,7 @@ export function mpBuildStations(act) {
   }
 }
 
+/** Fills the chips that show the players of a match. */
 export function buildMpChips() {
   const el = $("mpChips"),
     el2 = $("mpChips2");
@@ -694,6 +716,7 @@ export function buildMpChips() {
   });
 }
 
+/** Releases all held directions of every station. */
 export function mpClearInputs() {
   for (const st of MP.stations) {
     st.in.left = st.in.right = st.in.down = false;
@@ -703,6 +726,7 @@ export function mpClearInputs() {
   }
 }
 
+/** Whether a phone screen is split between the players of this match. */
 export function mpSplitMob() {
   if (!MOBILE.matches || !versusLobbyState.vsActive || !MP.stations.length) return false;
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator)
@@ -715,6 +739,7 @@ export function mpSplitMob() {
   );
 }
 
+/** Recomputes the layout of a match, including the split phone view. */
 export function mpComputeU() {
   if (
     versusLobbyState.vsActive === undefined ||
@@ -1150,6 +1175,7 @@ export function mpComputeU() {
   }
 }
 
+/** Counts station `i`’s queued garbage lines that are in one of the given states. */
 export function qCountIdx(i, states) {
   let n = 0;
   const q = MP.qs[i] || [];
@@ -1157,6 +1183,7 @@ export function qCountIdx(i, states) {
   return n;
 }
 
+/** Turns travelling garbage into pending garbage once its travel time is over. */
 export function tickGarbage() {
   if (!versusLobbyState.vsActive) return;
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator) return;
@@ -1168,12 +1195,14 @@ export function tickGarbage() {
   }
 }
 
+/** Arms station `i`’s pending garbage when its next piece appears. */
 export function onSpawnIdx(i) {
   const q = MP.qs[i];
   if (!q) return;
   for (const p of q) if (p.state === "pending") p.state = "active";
 }
 
+/** Arms pending garbage for a side (station index, or "P" for the player). */
 export function onSpawn(s) {
   if (versusLobbyState.vsActive) onSpawnIdx(typeof s === "number" ? s : s === "P" ? 0 : 1);
 }

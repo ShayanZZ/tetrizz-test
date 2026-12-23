@@ -13,6 +13,7 @@ const ROOM_KIND: Record<BackendName, "server" | "supabase" | "relay"> = {
   mqtt: "relay",
 };
 
+/** Where an online room lives: the own server, Supabase or the MQTT relay. */
 export type RoomKind = "server" | "supabase" | "relay";
 
 /** The backends that can be used now, in the order they are tried for the player's pick. */

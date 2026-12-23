@@ -1,4 +1,4 @@
-"""The words of the LAN screens (Phase 10e-3e-3), with real pages. No server is needed: the LAN screens
+"""The words of the LAN screens, with real pages. No server is needed: the LAN screens
 never leave the page until a peer connection exists.
 
 Usage: python3 tests/harness/check_lan_text.py <dist-dir> [en|pseudo]   (real time; multi-file build)

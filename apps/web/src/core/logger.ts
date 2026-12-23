@@ -1,5 +1,9 @@
+/** Levelled logging that also keeps the latest entries in memory. */
+
+/** Severity of a log entry. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
+/** One entry kept in memory. */
 export interface LogEntry {
   readonly time: number;
   readonly level: LogLevel;
@@ -35,6 +39,7 @@ function write(level: LogLevel, scope: string, args: readonly unknown[]): void {
   }
 }
 
+/** The logger. Every call names the scope it comes from. */
 export const log = {
   debug: (scope: string, ...args: unknown[]): void => write("debug", scope, args),
   info: (scope: string, ...args: unknown[]): void => write("info", scope, args),
@@ -42,18 +47,22 @@ export const log = {
   error: (scope: string, ...args: unknown[]): void => write("error", scope, args),
 };
 
+/** Sets the lowest level that is recorded; an unknown or missing level changes nothing. */
 export function setLogLevel(level: string | null | undefined): void {
   if (level && level in RANK) threshold = RANK[level as LogLevel];
 }
 
+/** The lowest level that is recorded. */
 export function getLogLevel(): LogLevel {
   return (Object.keys(RANK) as LogLevel[]).find((l) => RANK[l] === threshold) ?? "warn";
 }
 
+/** A copy of the entries kept in memory, oldest first. */
 export function recentLogs(): readonly LogEntry[] {
   return ring.slice();
 }
 
+/** Forgets the entries kept in memory. */
 export function clearLogs(): void {
   ring.length = 0;
 }

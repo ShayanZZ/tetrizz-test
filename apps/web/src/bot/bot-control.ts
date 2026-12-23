@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** Drives the bot opponents in the page: skill by level, planning results and each bot's next step. */
 import { clock } from "../core/clock";
 import { tPlain } from "../i18n";
 import { actionSubText } from "../game/action-labels";
@@ -56,6 +57,7 @@ import {
 } from "@tetrizz/bot";
 import { botPlanningOffloaded, checkPlanHandle, startPlan } from "./planning";
 
+/** Frame timing shared by the bot loop. */
 export const botControlState = {
   _frameGap: undefined,
   _frameWork: undefined,
@@ -77,11 +79,13 @@ function syncBotContext() {
   setBotContext(currentPlanContext());
 }
 
+/** Level of the current bot: its own, else the match difficulty. */
 export function botDiff() {
   const p = versusLobbyState.vs.players[versusLobbyState.bot.slot];
   return p && p.type === "bot" && typeof p.diff === "number" ? p.diff : versusLobbyState.vs.diff;
 }
 
+/** Turns the bot level into planner settings: noise, mistakes, spins, perfect clears and so on. */
 export function botSkill() {
   const L = botDiff(),
     sk = clamp((L - 1) / 9, 0, 1);
@@ -154,6 +158,7 @@ function botDoHoldAction(act) {
   drawStNexts(versusLobbyState.bot);
 }
 
+/** Applies a planner answer to the current bot, dropping it if the piece no longer matches. */
 export function applyPlanResult(res) {
   botDoHoldAction(res.holdAction);
   if (!versusLobbyState.bot.piece || !versusLobbyState.bot.alive) return;
@@ -325,6 +330,7 @@ function specBudgetMs() {
   return clamp(botControlState._frameGap - botControlState._frameWork - 2.5, 4, 12);
 }
 
+/** FNV-style hash of a board, to notice that it changed. */
 export function boardHash(bd) {
   let h = 2166136261 >>> 0;
   for (let y = 0; y < configState.ROWS; y++) {
@@ -525,6 +531,7 @@ function tryApplySpec() {
   return true;
 }
 
+/** Advances the current bot by `dt`. */
 export function botStep(dt) {
   if (!versusLobbyState.bot || !versusLobbyState.bot.alive) return;
   syncBotContext();
@@ -787,6 +794,7 @@ function botEnter(t) {
   startBotThink();
 }
 
+/** Gives the current bot the next piece of the shared sequence. */
 export function botPull() {
   if (!versusLobbyState.bot.alive) return;
   const t = consumeIdx(versusLobbyState.bot.idx);

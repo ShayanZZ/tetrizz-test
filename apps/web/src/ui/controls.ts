@@ -1,3 +1,7 @@
+/**
+ * What the player's hands do: the steppers and their typed values, bound actions going down and up,
+ * mouse steering, the controls of each versus station, and swipe gestures on phones.
+ */
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { log } from "../core/logger";
@@ -54,6 +58,7 @@ const controlsState = {
   swPtrs: new Map(),
 };
 
+/** The press on a stepper button that is waiting to be told apart from a scroll. */
 export const stepPress = {
   btn: null,
   pid: null,
@@ -64,9 +69,13 @@ export const stepPress = {
   cancelled: false,
 };
 
+/**
+ * How long such a press waits before it counts, and how far in pixels it may drift and still count.
+ */
 export const STEP_CONFIRM_MS = 120,
   STEP_MOVE_TOL = 10;
 
+/** Forgets the waiting press. */
 export function stepPressReset() {
   if (stepPress.confirmT) {
     clearTimeout(stepPress.confirmT);
@@ -78,6 +87,7 @@ export function stepPressReset() {
   stepPress.cancelled = false;
 }
 
+/** Takes the step of a confirmed press and starts repeating it while held. */
 export function stepPressActivate(btn) {
   btn.dataset.ph = "1";
   activateStepButton(btn);
@@ -85,6 +95,10 @@ export function stepPressActivate(btn) {
   stepPress.activated = true;
 }
 
+/**
+ * Closes the value box that is open, if any: an acceptable value is applied, otherwise the old one
+ * stays.
+ */
 export function closeActiveValueEditor() {
   if (game.activeValueFinish) {
     const f = game.activeValueFinish;
@@ -92,6 +106,10 @@ export function closeActiveValueEditor() {
   }
 }
 
+/**
+ * Turns the value of a stepper into a text box. A value within the limits is applied on Enter or on
+ * leaving the box; Enter on any other keeps the box open, and Escape restores the old value.
+ */
 export function openValueEditor(val, step) {
   if (val.querySelector("input")) return;
   const isT = !!step.dataset.t;
@@ -109,7 +127,7 @@ export function openValueEditor(val, step) {
         ["pps", "grav", "gravInc", "gMult", "gInc"].indexOf(key) >= 0)) ||
     (isB && key === "pps");
   // Decimals the option keeps (0 = whole numbers). The markup names them; a float option without a
-  // name keeps four, as before.
+  // name keeps four.
   const digits = step.dataset.digits !== undefined ? +step.dataset.digits : useFloat ? 4 : 0;
   const get = () => {
     if (isT) return configState.practice[key];
@@ -212,8 +230,8 @@ export function openValueEditor(val, step) {
     hint.classList.remove("bad");
     placeHint();
   });
-  // Typed text as a number, or null when it is not one. Only digits and one decimal mark count:
-  // "12abc" used to be read as 12 and "10.5" in a whole-number box as 10.
+  // Typed text as a number, or null when it is not one. Only digits and one decimal mark count, so
+  // "12abc" is refused rather than read as 12.
   const parse = () => {
     const r = readNumberText(inp.value);
     return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(r) ? parseFloat(r) : null;
@@ -319,6 +337,10 @@ const HOLD_UP = {
   },
 };
 
+/**
+ * A bound action's key or button went down in a solo game: runs a press at once and starts a held
+ * action once.
+ */
 export function fireDown(id) {
   const a = ACTION_MAP[id];
   if (!a) return;
@@ -332,6 +354,7 @@ export function fireDown(id) {
   }
 }
 
+/** The key or button of a held action was let go. */
 export function fireUp(id) {
   const a = ACTION_MAP[id];
   if (!a) return;
@@ -342,6 +365,7 @@ export function fireUp(id) {
   }
 }
 
+/** Starts moving in direction `d` (-1 left, 1 right): one step now, then auto shift. */
 export function pressDir(d) {
   if (d < 0) input.left = true;
   else input.right = true;
@@ -351,6 +375,7 @@ export function pressDir(d) {
   if (game.state === "playing") movePiece(d);
 }
 
+/** Stops moving in direction `d`. If the other direction is still held, it takes over. */
 export function releaseDir(d) {
   if (d < 0) input.left = false;
   else input.right = false;
@@ -372,6 +397,10 @@ export function releaseDir(d) {
   }
 }
 
+/**
+ * Whether a press on `t` lands on open play area, not on a control, panel or window; never while
+ * spectating.
+ */
 export function playRegion(t) {
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator) return false;
   return (
@@ -382,14 +411,17 @@ export function playRegion(t) {
   );
 }
 
+/** Whether `t` is outside every window and the header. */
 export function gameRegion(t) {
   return t && !t.closest(".overlay, .cf-modal, #pieceModal, header");
 }
 
+/** Whether `t` is inside a window or overlay. */
 export function inOverlay(t) {
   return !!(t && t.closest && t.closest(".overlay, .cf-modal, #pieceModal"));
 }
 
+/** Moves the piece towards the column under the pointer, as far as it can get. */
 export function steerWithMouse(clientX) {
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator) return;
   if (game.state !== "playing" || !game.piece) return;
@@ -416,6 +448,7 @@ export function steerWithMouse(clientX) {
   }
 }
 
+/** The station of the first player on the keyboard, or null. */
 export function mpKeyStation() {
   if (!versusLobbyState.vsActive) return null;
   for (const st of MP.stations) {
@@ -425,6 +458,7 @@ export function mpKeyStation() {
   return null;
 }
 
+/** The station the mouse controls: the mouse player's, else the keyboard player's. */
 export function mpMouseStation() {
   if (!bindingsState.mouseEnabled || !versusLobbyState.vsActive) return null;
   for (const st of MP.stations) {
@@ -438,6 +472,7 @@ export function mpMouseStation() {
   return null;
 }
 
+/** The station of the player who uses the touch buttons, or null. */
 export function mpTouchOwner() {
   if (versusLobbyState.vsActive === undefined || !versusLobbyState.vsActive) return null;
   for (const st of MP.stations) {
@@ -447,6 +482,10 @@ export function mpTouchOwner() {
   return null;
 }
 
+/**
+ * An action's key or button went down in a versus match: pause, mute and restart act on the match,
+ * the rest on the station `st`.
+ */
 export function mpFireDown(st, id) {
   const a = ACTION_MAP[id];
   if (!a) return;
@@ -494,6 +533,7 @@ export function mpFireDown(st, id) {
   }
 }
 
+/** The key or button of an action was let go in a versus match. */
 export function mpFireUp(st, id) {
   if (id === "restart") {
     cancelRestartHold();
@@ -531,12 +571,14 @@ function mpSteerToClientX(clientX) {
   }
 }
 
+/** Steers the mouse player's piece after the pointer. */
 export function mpSteer(e) {
   mpSteerToClientX(e.clientX);
 }
 
 const mpWheelT = {};
 
+/** Treats one notch of the mouse wheel as a press of `act` that is let go shortly after. */
 export function mpWheelPulse(st, act) {
   mpFireDown(st, act);
   clearTimeout(mpWheelT[act]);
@@ -591,6 +633,10 @@ function swipeStationAt(x, y) {
   return st;
 }
 
+/**
+ * Ends the soft drop of the swipes on one station (or on the solo board) and keeps them from
+ * starting it again.
+ */
 export function swipeCancelSoft(st) {
   for (const r of controlsState.swPtrs.values()) {
     const match = st ? r.vsSt === st : r.vsSt === null;
@@ -606,6 +652,7 @@ export function swipeCancelSoft(st) {
   }
 }
 
+/** Starts following a finger as a swipe: one per station, on phones, away from controls. */
 export function swipeDown(e) {
   if (!MOBILE.matches || game.editMode) return;
   try {
@@ -661,6 +708,10 @@ export function swipeDown(e) {
   }
 }
 
+/**
+ * Turns the movement of a followed finger into sideways moves and, for a swipe up or down, the
+ * action set for that gesture.
+ */
 export function swipeMove(e) {
   const r = controlsState.swPtrs.get(e.pointerId);
   if (!r || r.done || game.editMode) return;
@@ -785,6 +836,7 @@ export function swipeMove(e) {
   }
 }
 
+/** Ends a swipe: a short touch is a tap, and a soft drop it started stops. */
 export function swipeUp(e) {
   const r = controlsState.swPtrs.get(e.pointerId);
   if (!r) return;

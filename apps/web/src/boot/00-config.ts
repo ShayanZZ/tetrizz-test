@@ -4,6 +4,10 @@ import { layoutSoon } from "../ui/layout";
 import { log, setLogLevel } from "../core/logger";
 import { runStorageMigrations, storage } from "../core/storage";
 
+/**
+ * Startup: migrates saved data, applies the log level and keeps the window height variable current.
+ */
+
 runStorageMigrations();
 try {
   setLogLevel(storage.get("tetris_loglevel"));

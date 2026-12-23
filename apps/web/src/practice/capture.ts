@@ -19,6 +19,7 @@ import { CAPTURE_NOTE, captureInfoText } from "./capture-labels";
 /** How long a shared screen is watched before its frame is frozen for selecting. */
 const LIVE_FREEZE_MS = 3000;
 
+/** State of the capture screen: the image source, the selected rectangle and the board detected in it. */
 export const captureState = {
   capStream: null,
   capSrc: null,
@@ -32,6 +33,7 @@ export const captureState = {
   capTool: "paint",
 };
 
+/** Opens the capture screen, switching to practice mode. Does nothing during a versus game. */
 export function capOpen() {
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) return;
   if (configState.mode !== "practice") selectMode("practice");
@@ -44,6 +46,7 @@ export function capOpen() {
   renderBoardList();
 }
 
+/** Closes the capture screen and releases the camera or screen stream. */
 export function capClose() {
   capStopStream();
   captureState.capSrc = null;
@@ -57,6 +60,7 @@ export function capClose() {
   }
 }
 
+/** Goes back to the choice of image source. */
 export function capShowSources() {
   captureState.capMode = "";
   captureState.capSrc = null;
@@ -66,6 +70,7 @@ export function capShowSources() {
   capStopStream();
 }
 
+/** Shows a message on the capture screen, red for an error. */
 export function capNote(msg, err) {
   const n = $("capNote");
   if (!n) return;
@@ -73,6 +78,7 @@ export function capNote(msg, err) {
   n.style.color = err ? "#f5546b" : "";
 }
 
+/** Loads an image file as the capture source. */
 export function capFromFile(file, kind) {
   capFromFile._kind = kind || "file";
   if (!file) return;
@@ -93,6 +99,7 @@ export function capFromFile(file, kind) {
   img.src = url;
 }
 
+/** Starts a screen capture, where the browser supports it. */
 export async function capFromScreen() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     capNote(tPlain("capture.screenUnsupported"), true);
@@ -111,6 +118,7 @@ export async function capFromScreen() {
   }
 }
 
+/** Opens the camera through the file input. */
 export function capFromCamera() {
   const ci = $("capCameraInput");
   if (ci) {
@@ -182,6 +190,7 @@ function capDrawLive() {
   c.drawImage(v, 0, 0, fit.w, fit.h);
 }
 
+/** Takes the current video frame as the still image to select from. */
 export function capFreeze() {
   const v = $("capVideo");
   if (!v || !v.videoWidth) return;
@@ -194,6 +203,7 @@ export function capFreeze() {
   capToSelect(c, kind);
 }
 
+/** Stops the live video stream and its drawing loop. */
 export function capStopStream() {
   if (capStartLive._t) {
     clearTimeout(capStartLive._t);
@@ -226,6 +236,7 @@ function capToSelect(srcCanvas, kind) {
   capDrawSelect();
 }
 
+/** Draws the source image with the selection rectangle. */
 export function capDrawSelect() {
   const cv = $("capCanvas");
   if (!cv || !captureState.capSrc) return;
@@ -270,6 +281,7 @@ function capPos(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
+/** Starts dragging the selection, freezing live video first. */
 export function capPointerDown(e) {
   if (captureState.capMode === "live") capFreeze();
   if (captureState.capMode !== "select" || !captureState.capSrc) return;
@@ -284,6 +296,7 @@ export function capPointerDown(e) {
   }
 }
 
+/** Resizes the selection while dragging. */
 export function capPointerMove(e) {
   if (!captureState.capDragging || captureState.capMode !== "select" || !captureState.capSrc)
     return;
@@ -305,6 +318,7 @@ export function capPointerMove(e) {
   capDrawSelect();
 }
 
+/** Ends the drag and drops a selection that is too small. */
 export function capPointerUp() {
   if (!captureState.capDragging) return;
   captureState.capDragging = false;
@@ -315,6 +329,7 @@ export function capPointerUp() {
   capDrawSelect();
 }
 
+/** Discards the selection and result and asks the same kind of source again. */
 export function capRetake() {
   captureState.capRect = null;
   captureState.capDet = null;
@@ -1117,6 +1132,7 @@ function capReadBoard(an, opt) {
   };
 }
 
+/** Moves the shared queue editor between the capture preview and the board view. */
 export function bvqMount(w) {
   const q = $("bvq");
   if (!q) return;
@@ -1129,6 +1145,7 @@ export function bvqMount(w) {
   }
 }
 
+/** Shows or hides the preview of the detected board. */
 export function capPrevShow(on) {
   const b = $("capPrevBox");
   if (b) b.style.display = on ? "" : "none";
@@ -1136,6 +1153,7 @@ export function capPrevShow(on) {
   else bvqMount("bv");
 }
 
+/** Draws the detected board in the preview. */
 export function capPrevDraw() {
   const o = captureState.capDet;
   if (!o || !o.res) return;
@@ -1210,6 +1228,7 @@ function capApplyOps(o) {
   r.blocks = r.grid.reduce((n, row) => n + row.filter(Boolean).length, 0);
 }
 
+/** Records an undo step of the preview. */
 export function capPush() {
   const o = captureState.capDet;
   if (!o || !o.res) return;
@@ -1229,6 +1248,7 @@ function capRestore(e) {
   capPrevDraw();
 }
 
+/** Undoes the last preview edit. */
 export function capUndo() {
   const o = captureState.capDet;
   if (!o || !o.res || !o.hist || !o.hist.length) return;
@@ -1236,6 +1256,7 @@ export function capUndo() {
   capRestore(o.hist.pop());
 }
 
+/** Redoes the last undone preview edit. */
 export function capRedo() {
   const o = captureState.capDet;
   if (!o || !o.res || !o.redo || !o.redo.length) return;
@@ -1243,6 +1264,7 @@ export function capRedo() {
   capRestore(o.redo.pop());
 }
 
+/** Reads the board again with the current size and shift, keeping the manual edits. */
 export function capPrevRun() {
   const o = captureState.capDet;
   if (!o) return;
@@ -1256,6 +1278,7 @@ export function capPrevRun() {
   capPrevDraw();
 }
 
+/** Reads a board from the selected part of the image. */
 export function capApply() {
   if (captureState.capMode !== "select" || !captureState.capSrc) {
     capNote(tPlain("capture.needImage"), true);
@@ -1295,6 +1318,7 @@ export function capApply() {
   bvqRender();
 }
 
+/** Saves the previewed board to the library. An empty board is not saved. */
 export function capPrevSave() {
   const o = captureState.capDet;
   if (!o || !o.res) return;

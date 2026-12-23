@@ -9,7 +9,7 @@ import {
 } from "../../apps/web/src/core/i18n";
 
 /**
- * The word gap of Persian and the other Arabic-script languages (Phase 10e-4g). The amount is
+ * The word gap of Persian and the other Arabic-script languages. The amount is
  * measured in the page (`ui/arabic-space.ts`); these tests pin the arithmetic, the list of
  * languages that the stylesheet and the code both name, and the rule that every stylesheet rule
  * which picks Chakra Petch is set back to no change (its space is already as wide as Vazirmatn's).
@@ -46,7 +46,11 @@ function chakraSelectors(): string[] {
     const css = stripComments(readFileSync(join(styles, name), "utf8"));
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const declarations = m[2] ?? "";
-      if (/(?:^|;|\s)font(?:-family)?\s*:[^;]*Chakra Petch/.test(declarations)) {
+      if (
+        /(?:^|;|\s)font(?:-family)?\s*:[^;]*(?:Chakra Petch|var\(--font-display\))/.test(
+          declarations,
+        )
+      ) {
         found.push(...splitSelectors(m[1] ?? ""));
       }
     }

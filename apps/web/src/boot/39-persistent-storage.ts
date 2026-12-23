@@ -4,6 +4,8 @@ import { log } from "../core/logger";
 import { requestPersistentStorage } from "../core/persistent-storage";
 import { storage } from "../core/storage";
 
+/** Startup: asks the browser to keep the saved data, unless the page was opened from a file. */
+
 const KEY = "tetris_persist_try";
 /** Long enough for the player to have started playing before a browser may show its own prompt. */
 const ASK_AFTER_MS = 10_000;

@@ -9,6 +9,7 @@
 
 export type DriverName = "sqlite" | "postgres";
 
+/** A stored player. */
 export interface PlayerRecord {
   id: string;
   firstSeen: number;
@@ -35,6 +36,7 @@ export interface DeviceInfo {
   model?: string;
 }
 
+/** A device a player has used. */
 export interface DeviceRecord {
   fingerprint: string;
   device: DeviceInfo;
@@ -42,6 +44,7 @@ export interface DeviceRecord {
   lastSeen: number;
 }
 
+/** A visit as it is written. */
 export interface SessionInput {
   id: string;
   playerId: string;
@@ -52,6 +55,7 @@ export interface SessionInput {
   offline?: boolean;
 }
 
+/** A stored visit. */
 export interface SessionRecord {
   id: string;
   playerId: string;
@@ -63,8 +67,10 @@ export interface SessionRecord {
   offline: boolean;
 }
 
+/** How a game ended for one player. */
 export type GameResult = "win" | "loss" | "draw" | "finished" | "quit";
 
+/** One player's figures in a game, as written. */
 export interface GamePlayerInput {
   playerId: string;
   seat?: number | null;
@@ -109,6 +115,7 @@ export interface GameJoinRules {
  */
 export type GameWrite = "created" | "joined" | "duplicate" | "refused";
 
+/** A stored game. */
 export interface GameRecord extends Omit<GameInput, "players"> {
   sessionId: string | null;
   bots: number;
@@ -119,6 +126,7 @@ export interface GameRecord extends Omit<GameInput, "players"> {
   players: Required<GamePlayerInput>[];
 }
 
+/** An event as it is written. */
 export interface EventInput {
   id: string;
   playerId: string;
@@ -130,6 +138,7 @@ export interface EventInput {
   payload?: unknown;
 }
 
+/** A stored event. */
 export interface EventRecord {
   id: string;
   playerId: string;
@@ -151,6 +160,7 @@ export interface HistoryInput {
   at: number;
 }
 
+/** A stored milestone of a player. */
 export interface HistoryRecord {
   id: string;
   playerId: string;
@@ -168,6 +178,7 @@ export interface DailyStat {
   value: number;
 }
 
+/** One player's totals for one day. */
 export interface PlayerDay {
   playerId: string;
   day: string;
@@ -177,6 +188,7 @@ export interface PlayerDay {
   bestScore: number;
 }
 
+/** What counts as old enough to delete. */
 export interface PurgeCutoffs {
   eventsBefore?: number;
   gamesBefore?: number;
@@ -185,12 +197,14 @@ export interface PurgeCutoffs {
   batch?: number;
 }
 
+/** Rows a purge deleted. */
 export interface PurgeResult {
   events: number;
   games: number;
   sessions: number;
 }
 
+/** What erasing a player removed. */
 export interface DeleteResult {
   player: boolean;
   games: number;
@@ -202,6 +216,7 @@ export interface DeleteResult {
   playerDays: number;
 }
 
+/** Rows per table. */
 export interface Counts {
   players: number;
   sessions: number;
@@ -209,6 +224,7 @@ export interface Counts {
   events: number;
 }
 
+/** Everything the server reads from and writes to its database. */
 export interface Repository {
   readonly driver: DriverName;
   /** The newest migration that has been applied. */

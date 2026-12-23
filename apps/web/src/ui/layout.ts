@@ -1,3 +1,8 @@
+/**
+ * The play screen's geometry: the elements it is made of, how large the board and panels are for
+ * the window and mode, and the outlines from which the blocks are painted. The limits of the
+ * practice setup are applied here too.
+ */
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { storage } from "../core/storage";
@@ -15,6 +20,9 @@ import { layoutMp } from "../versus/rounds";
 import { onlineSessionState } from "../net/online-session";
 import { LIMITS } from "../core/limits";
 
+/**
+ * The elements and canvases of the play screen, with the caches and pending timers of its layout.
+ */
 export const layoutState = {
   wrap: undefined,
   bcv: undefined,
@@ -50,8 +58,13 @@ export const layoutState = {
   _resizeRaf: null,
 };
 
+/** The element with this id. */
 export const $ = (id) => document.getElementById(id);
 
+/**
+ * Brings every value of the practice setup within its limits, keeping each minimum at or below its
+ * maximum.
+ */
 export function clampPractice() {
   configState.practice.level = clamp(
     Math.round(+configState.practice.level || 0),
@@ -114,6 +127,7 @@ export function clampPractice() {
     );
 }
 
+/** Stores the practice setup. */
 export function savePractice() {
   try {
     storage.set("tetris_practice", JSON.stringify(configState.practice));
@@ -122,6 +136,10 @@ export function savePractice() {
   }
 }
 
+/**
+ * Reads the stored practice setup over the defaults, converting the older single garbage interval,
+ * and clamps it.
+ */
 export function loadPractice() {
   try {
     const o = JSON.parse(storage.get("tetris_practice"));
@@ -138,6 +156,10 @@ export function loadPractice() {
   clampPractice();
 }
 
+/**
+ * Tells the stylesheet the board's columns, rows and side panel width for the current mode, through
+ * variables and classes on the page.
+ */
 export function applyGeometry() {
   let sideU;
   if (configState.mode === "wide") sideU = MOBILE.matches ? 4 : 5;
@@ -178,6 +200,7 @@ function hideRestartHold() {
   if (layoutState.restartHoldBar) layoutState.restartHoldBar.style.width = "0%";
 }
 
+/** Starts the hold-to-restart gauge. Not in the menu and not in an online game. */
 export function beginRestartHold() {
   if (game.state === "menu") return;
   if (onlineSessionState.isOnlineGame !== undefined && onlineSessionState.isOnlineGame) return;
@@ -188,6 +211,7 @@ export function beginRestartHold() {
   updateRestartHold();
 }
 
+/** Stops the hold-to-restart gauge when the key is let go. */
 export function cancelRestartHold() {
   if (!game.restartHoldState.active) return;
   game.restartHoldState.active = false;
@@ -225,6 +249,7 @@ function panelUnit() {
   return game.CELL;
 }
 
+/** Sizes the canvases of the piece picker to their buttons and draws the pieces. */
 export function layoutPieceModal() {
   document.querySelectorAll("#pieceGrid .piece-btn").forEach((b) => {
     const cv = b.querySelector("canvas");
@@ -239,6 +264,7 @@ export function layoutPieceModal() {
   });
 }
 
+/** Measures the window, sizes the board, hold and next canvases to it and draws them again. */
 export function layout() {
   menusState._fitEpoch++;
   layoutState._panelUnitCache = null;
@@ -292,6 +318,10 @@ export function layout() {
   layoutMp(slot);
 }
 
+/**
+ * Lays out again in `ms` milliseconds. All callers share one timer: a request due later than the
+ * waiting one replaces it, and one due sooner is dropped.
+ */
 export function layoutSoon(ms) {
   const at = clock.now() + (ms || 0);
   if (layoutState._layoutSoonT != null && at <= layoutState._layoutSoonAt) return;
@@ -308,6 +338,10 @@ export function layoutSoon(ms) {
   );
 }
 
+/**
+ * Lays out again after `ms` milliseconds (450 by default) if a game or match is on. A new call
+ * restarts the wait.
+ */
 export function trackHdr(ms) {
   clearTimeout(trackHdr._t);
   trackHdr._t = setTimeout(() => {
@@ -320,6 +354,10 @@ export function trackHdr(ms) {
   }, ms || 450);
 }
 
+/**
+ * Centres the board in the height below the header, for solo play on a desktop with the board at
+ * its standard size. Otherwise removes that padding; a split phone layout is left as it is.
+ */
 export function balanceVertical() {
   if (configState._balancePending) return;
   if (MOBILE.matches) {
@@ -368,6 +406,7 @@ export function balanceVertical() {
   layoutState.mainEl.style.alignContent = "start";
 }
 
+/** Starts a new path holding a rounded rectangle; an empty one if it has no area. */
 export function rr(c, x, y, w, h, r) {
   c.beginPath();
   if (!(w > 0) || !(h > 0)) return;
@@ -383,6 +422,7 @@ export function rr(c, x, y, w, h, r) {
   }
 }
 
+/** Starts the path of one cell drawn in the block shape `sh`. */
 export function shapeRR(c, x, y, w, h, sh) {
   let ins, r;
   if (sh === "flat") {
@@ -409,6 +449,10 @@ export function shapeRR(c, x, y, w, h, sh) {
   rr(c, px, py, pw, ph, rad);
 }
 
+/**
+ * A group of touching cells of one colour: its cells, the edges of its outline as segments and as a
+ * path, and its bounds, all in cell units.
+ */
 export function makeComponent(cells, v) {
   const set = new Set();
   for (const [x, y] of cells) set.add(x + "," + y);
@@ -484,6 +528,7 @@ function segsToPath(segs) {
   return path;
 }
 
+/** Paints one group of cells as a single joined block in the chosen finish. */
 export function paintFlatComponent(c, comp, col) {
   const { path, segs, x0, y0, x1, y1 } = comp;
   const w = x1 - x0,
@@ -555,6 +600,9 @@ export function paintFlatComponent(c, comp, col) {
   }
 }
 
+/**
+ * Splits a board (the current one by default) into groups of side-by-side cells of the same colour.
+ */
 export function computeFlatComponents(bd) {
   bd = bd || game.board;
   const comps = [];

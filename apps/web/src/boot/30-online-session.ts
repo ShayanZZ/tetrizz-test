@@ -14,6 +14,8 @@ import { forcedLeave, onlineLobbyState, renderOnlineLists } from "../net/online-
 import { forcedLeaveText } from "../net/online-labels";
 import { handleHostDeparture, sendOnlineState } from "../net/online-sync";
 
+/** Startup: the timer that drives online state sending and upkeep. */
+
 try {
   onlineSessionState.myPlayerId = startIdentity({
     tab: tabStorage,

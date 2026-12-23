@@ -22,6 +22,8 @@ import { matchGameId } from "../telemetry/address";
 import { createErrorReporter } from "../telemetry/errors";
 import { createGameTracker } from "../telemetry/tracker";
 
+/** Startup: reports finished games, errors and performance samples. */
+
 const SOLO_MODES = new Set(["endless", "sprint", "ultra", "practice"]);
 const MATCH_STAMP_MAX_AGE_MS = 120_000;
 const PERF_MIN_FRAMES = 120;

@@ -235,8 +235,7 @@ kubectl -n "$NS" wait "clusters.postgresql.cnpg.io/$RELEASE-postgres" --for=cond
 
 step "the server pods started without a restart"
 # PostgreSQL is not up when the server pods start. The server waits for it (DB_CONNECT_TIMEOUT_SECONDS) instead of
-# exiting, and the start-up probe allows for the wait, so no container may have been restarted. (Before Phase 8g-8c
-# every pod showed RESTARTS 3 here.)
+# exiting, and the start-up probe allows for the wait, so no container may have been restarted.
 restarts=$(kubectl -n "$NS" get pods -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=server" \
   -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[?(@.name=="server")].restartCount}{"\n"}{end}')
 printf '%s\n' "$restarts" | sed 's/^/  /'

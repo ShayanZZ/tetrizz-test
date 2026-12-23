@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** Touch button order, saved touch layouts and their editor. */
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
 import { log } from "../core/logger";
@@ -19,6 +20,7 @@ import {
 import { drawGhostCellShape } from "../ui/screens";
 import { btnDown, btnUp } from "./gamepad";
 
+/** Touch button order, the button selected in the editor and the saved layouts. */
 export const touchState = {
   touchOrder: undefined,
   touchSel: undefined,
@@ -27,6 +29,7 @@ export const touchState = {
 
 const TOUCH_ACTIONS = ["r180", "ccw", "cw", "hold", "soft", "left", "right", "hard"];
 
+/** The default left-to-right order of the touch buttons. */
 export const TOUCH_DEFAULT_ORDER = ["hold", "ccw", "cw", "r180", "soft", "left", "right", "hard"];
 
 const TOUCH_PRESET_MAX = 8;
@@ -45,6 +48,7 @@ function isValidTouchOrder(a) {
   return s.size === TOUCH_ACTIONS.length && TOUCH_ACTIONS.every((x) => s.has(x));
 }
 
+/** Reads the stored button order, falling back to the default. */
 export function loadTouchOrder() {
   try {
     const a = JSON.parse(storage.get("tetris_touch_order"));
@@ -54,6 +58,7 @@ export function loadTouchOrder() {
   }
 }
 
+/** Stores the button order. */
 export function saveTouchOrder() {
   try {
     storage.set("tetris_touch_order", JSON.stringify(touchState.touchOrder));
@@ -62,6 +67,7 @@ export function saveTouchOrder() {
   }
 }
 
+/** Reads the saved layouts, dropping invalid entries. */
 export function loadTouchPresets() {
   try {
     const a = JSON.parse(storage.get("tetris_touch_presets"));
@@ -93,6 +99,7 @@ function sanitizePresetName(raw) {
     .trim();
 }
 
+/** Makes a saved layout the current one. */
 export function applyTouchPreset(name) {
   const p = touchState.touchPresets.find((x) => x.name === name);
   if (!p || !isValidTouchOrder(p.order)) return;
@@ -104,12 +111,14 @@ export function applyTouchPreset(name) {
   renderTouchPresets();
 }
 
+/** Removes a saved layout. */
 export function deleteTouchPreset(name) {
   touchState.touchPresets = touchState.touchPresets.filter((x) => x.name !== name);
   saveTouchPresets();
   renderTouchPresets();
 }
 
+/** Saves the current order under the name typed beside `btn`. */
 export function saveTouchPreset(btn) {
   const row = btn.closest(".tp-saverow");
   const inp = row && row.querySelector(".tp-name");
@@ -128,6 +137,7 @@ export function saveTouchPreset(btn) {
   });
 }
 
+/** Redraws the list of saved layouts. */
 export function renderTouchPresets() {
   const cur = JSON.stringify(touchState.touchOrder);
   const html = touchState.touchPresets.length
@@ -211,11 +221,13 @@ function renderTouchBarEl(el) {
   });
 }
 
+/** Redraws both touch button bars. */
 export function renderTouchBars() {
   renderTouchBarEl($("touch"));
   renderTouchBarEl($("touch2"));
 }
 
+/** Redraws the button order editor. */
 export function renderTouchEditor() {
   document.querySelectorAll(".touch-edit-grid").forEach((grid) => {
     grid.innerHTML = touchState.touchOrder
@@ -227,6 +239,7 @@ export function renderTouchEditor() {
   });
 }
 
+/** Editor click: selects a button, or swaps it with the selected one. */
 export function handleTouchEditClick(idx) {
   if (touchState.touchSel === null) touchState.touchSel = idx;
   else if (touchState.touchSel === idx) touchState.touchSel = null;
@@ -243,6 +256,7 @@ export function handleTouchEditClick(idx) {
   renderTouchPresets();
 }
 
+/** Restores the default button order. */
 export function resetTouchLayout() {
   touchState.touchOrder = TOUCH_DEFAULT_ORDER.slice();
   touchState.touchSel = null;
@@ -252,6 +266,7 @@ export function resetTouchLayout() {
   renderTouchPresets();
 }
 
+/** Draws a whole playfield (board, falling piece, particles) into a canvas context. */
 export function drawFieldTo(c, bd, pObj, parts, cellPx, cssW, cssH, danger, cfFn) {
   if (cssW < 2 || cssH < 2 || !(cellPx > 0.5)) return;
   const PAD = 2 * cellPx;

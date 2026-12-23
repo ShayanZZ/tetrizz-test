@@ -23,6 +23,7 @@ const DIGEST_CHECK_MS = 60_000;
 const LAG_CHECKS_IN_A_ROW = 2;
 const MB = 1024 * 1024;
 
+/** What the alert rules work with. */
 export interface AlertsDeps {
   config: ServerConfig;
   notifier: Notifier;
@@ -39,6 +40,7 @@ export interface AlertsDeps {
   version: string;
 }
 
+/** The size of the database against its budget, as the janitor reports it. */
 export interface BudgetEvent {
   ratio: number;
   sizeBytes: number;
@@ -46,6 +48,10 @@ export interface BudgetEvent {
   level: number;
 }
 
+/**
+ * The running alert rules. The server reports what happens; the rules decide whether the owner
+ * hears of it.
+ */
 export interface Alerts {
   start(): void;
   stop(): void;
@@ -62,6 +68,7 @@ export interface Alerts {
   checkDigest(): Promise<void>;
 }
 
+/** A duration as a message shows it: minutes, then hours and minutes, then days and hours. */
 export function formatDuration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 60) return `${minutes} min`;
@@ -73,6 +80,7 @@ export function formatDuration(ms: number): string {
 const short = (error: unknown): string =>
   redact(error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 300);
 
+/** Creates the alert rules over a notifier. */
 export function createAlerts(deps: AlertsDeps): Alerts {
   const { config, notifier, clock, repository, janitor } = deps;
   const settings = config.notify;

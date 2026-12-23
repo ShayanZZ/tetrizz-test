@@ -22,6 +22,7 @@
 import { isReducedMotion } from "../core/config";
 import { gameState, setKbFocus } from "../game/game";
 
+/** One choice in a drop-down list. */
 export interface DropdownChoice {
   readonly id: string;
   readonly label: string;
@@ -33,6 +34,7 @@ export interface DropdownChoice {
   readonly dir?: "ltr" | "rtl";
 }
 
+/** What a drop-down needs to know about the setting it shows. */
 export interface DropdownSpec {
   /** The choices, asked for each time the list opens (labels follow the language). */
   readonly choices: () => readonly DropdownChoice[];

@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** The evaluator of the 4-wide board: weights, board score, move search and lookahead. */
 import { KI, KJ } from "@tetrizz/core";
 import { botContext } from "./context";
 import { clamp } from "./math";
@@ -13,6 +14,7 @@ const ops = createBotOps({
   heightMask: () => bot4wideState.W_MASK_VAL,
 });
 
+/** Encodes a game board for this evaluator; see `encodeBoard`. */
 export const wBoard = encodeBoard;
 const wH = ops.height;
 const wCells = pieceCells;
@@ -22,6 +24,10 @@ const wDropFrom = ops.dropFrom;
 const wSpin = ops.spin;
 const wTSlotScore = ops.tSlotScore;
 
+/**
+ * State of the 4-wide search: `W_MASK_VAL` selects the rows that count towards column heights,
+ * `wCtxIComing` says whether an I piece is held or among the next four.
+ */
 export const bot4wideState = {
   W_MASK_VAL: (1 << 23) - 1,
   wCtxIComing: false,
@@ -65,6 +71,10 @@ const WIDE_CONST = { cliff_weight: -2.4, break_b2b: -5.0 };
 
 const wideWeightCache = { key: "", W: null };
 
+/**
+ * The weights for a bot of difficulty `diff` (1 to 10): weaker bots weigh things less, and the
+ * versus sub-mode tilts the bot towards survival, attack or line clears. The last result is cached.
+ */
 export function wMakeWeights(diff) {
   const key = diff + "|" + botContext.submode;
   if (wideWeightCache.key === key) return wideWeightCache.W;
@@ -123,6 +133,7 @@ function wMaxH(c) {
   return m;
 }
 
+/** How close the stack is to the top, from 0 (safe) to 1. */
 export function wDanger(c) {
   return clamp((wMaxH(c) - (botContext.rows - 14)) / 9, 0, 1);
 }
@@ -239,6 +250,7 @@ function wPlace(c, type, mv) {
   return [rc, cnt];
 }
 
+/** Scores a board, plus the lock that produced it when `info` is given; higher is better. */
 export function wEval(c, W, info) {
   let ev = 0;
   const mask = wMask();
@@ -334,6 +346,11 @@ export function wEval(c, W, info) {
   return ev + clearRW * clearUrg + penaltyRW;
 }
 
+/**
+ * Picks a move for `type`, looking up to two pieces ahead at higher difficulties. Lower
+ * difficulties add noise and sometimes play a weaker move on purpose. A generator: it yields
+ * between slices of work and returns the move, or `null` when nothing fits.
+ */
 export function* wSearchGen(c, type, queue, b2b, combo, diff, holdVal) {
   const W = wMakeWeights(diff);
   const noise = Math.max(0, (8 - diff) * 0.15);
@@ -403,4 +420,5 @@ export function* wSearchGen(c, type, queue, b2b, combo, diff, holdVal) {
   return scored[0].mv;
 }
 
+/** Plays a move on an encoded 4-wide board; see `makeSim` in `bitboard.ts`. */
 export const wSim = ops.makeSim(wPlace);

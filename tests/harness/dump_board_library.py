@@ -1,4 +1,4 @@
-"""Records the text of the Board Library (Phase 10e-2b-2c): the saved list, its notes, the rename,
+"""Records the text of the Board Library: the saved list, its notes, the rename,
 delete and remove-all confirms, the board viewer with its queue editor, ADD PRESETS, the export,
 import and fumen notes, a board made empty, and a board saved from a running practice game. The seeded list holds a board the player named, a
 board of another size with a queue, and (after ADD PRESETS) the 18 presets.

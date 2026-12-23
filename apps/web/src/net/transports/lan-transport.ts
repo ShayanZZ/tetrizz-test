@@ -6,6 +6,7 @@ export interface ChannelLike {
   send(data: string): void;
 }
 
+/** The data channels the LAN transport sends on. */
 export interface LanDeps {
   /** The host's channels, one per guest. */
   peers(): Iterable<ChannelLike> | null | undefined;

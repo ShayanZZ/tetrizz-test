@@ -1,3 +1,7 @@
+/**
+ * The score panel and the keyboard focus of menus: writing the statistics, shrinking them until
+ * they fit, and moving between buttons without a pointer.
+ */
 // @ts-nocheck
 import { formatFixed, formatInt, formatNumber } from "../i18n";
 import { fmtTime } from "./format-text";
@@ -12,10 +16,12 @@ import { navigate } from "./focus-layers";
 import { MP, versusLobbyState, vsGarbageMode } from "../versus/lobby";
 import { hudLevelLabelText, hudLinesLabelText, hudScoreLabelText } from "../versus/lobby-labels";
 
+/** `_fitEpoch` goes up with every layout, which tells the statistics fitting to measure again. */
 export const menusState = {
   _fitEpoch: 0,
 };
 
+/** Moves the keyboard or gamepad focus one step in `dir` on the open menu screen. */
 export function kbNavDir(dir) {
   gameState._ptrInput = false;
   const ov = bindingsState.openOverlayEl;
@@ -24,6 +30,10 @@ export function kbNavDir(dir) {
   navigate(scr, dir);
 }
 
+/**
+ * Gives the keyboard focus of an overlay to its most likely button: the main action first, a back
+ * button last.
+ */
 export function kbDefault(ov) {
   const btns = visibleButtons(ov);
   const pick =
@@ -37,6 +47,10 @@ export function kbDefault(ov) {
   setKbFocus(pick);
 }
 
+/**
+ * Writes `s` into `el` only if it differs from what was written there before, to spare the page
+ * needless work.
+ */
 export function setText(el, s) {
   if (el && el.__t !== s) {
     el.__t = s;
@@ -125,6 +139,10 @@ function cachedMeasure(font, text) {
   return w;
 }
 
+/**
+ * Sets the font size of a score box so that `sample`, the widest number expected, fits in it. The
+ * size then stays put while the score grows.
+ */
 export function presetScoreFont(el, sample) {
   if (!el) return;
   const w = el.clientWidth;
@@ -202,6 +220,10 @@ function _fitSignature() {
   return h;
 }
 
+/**
+ * Shrinks the statistics of the solo panel or of every versus station until they fit. Does nothing
+ * in the menu, or when nothing that affects the fit has changed.
+ */
 export function fitAllStats() {
   if (game.state === "menu") return;
   const _fs = _fitSignature();
@@ -280,10 +302,12 @@ export function fitAllStats() {
   fitEl($("botScoreH3"));
 }
 
+/** Whether this is a versus game with garbage, where the score panel counts attack. */
 export function isBattle() {
   return configState.mode === "vsbot" && versusLobbyState.vs !== undefined && vsGarbageMode();
 }
 
+/** Writes the new score and flashes it. */
 export function bumpScore() {
   setText(layoutState.elScore, formatNumber(game.score));
   if (layoutState.elScore.animate) {
@@ -300,6 +324,10 @@ export function bumpScore() {
   presetScoreFont(layoutState.elScore, isBattle() ? "999" : "9,999,999");
 }
 
+/**
+ * Writes one set of statistics and their labels into the given elements; the solo panel and the
+ * versus stations share it.
+ */
 export function updateStatsCore(
   h3El,
   lvlKEl,
@@ -331,6 +359,7 @@ export function updateStatsCore(
   setText(ppsEl, ppsVal);
 }
 
+/** Brings the solo score panel up to date and refits it. */
 export function updateStats() {
   const battle = isBattle();
   updateStatsCore(

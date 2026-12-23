@@ -18,6 +18,10 @@ import { createRelayTransport } from "./transports/relay-transport";
 import { createServerTransport } from "./transports/server-transport";
 import { createSupabaseTransport, type SupabaseTransport } from "./transports/supabase-transport";
 
+/**
+ * The message transports, one per kind of online play, and the choice of the active one.
+ */
+
 type Adapters = {
   lan: TransportAdapter;
   relay: TransportAdapter;
@@ -89,6 +93,7 @@ function getAdapters(): Adapters {
 /** The value `netMode` holds for each backend; the relay's is still called "p2p" in saved rooms. */
 export type NetMode = "supabase" | "p2p" | "lan" | "server";
 
+/** The transport that a network mode uses. */
 export function transportKindFor(mode: NetMode | string): TransportKind {
   if (mode === "lan") return "lan";
   if (mode === "p2p") return "relay";
@@ -107,6 +112,7 @@ export function transportOfKind(kind: AdapterKind): TransportAdapter {
   return getAdapters()[kind];
 }
 
+/** The Supabase transport, for attaching it to a channel. */
 export function supabaseTransport(): SupabaseTransport {
   return getAdapters().supabase;
 }

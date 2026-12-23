@@ -123,6 +123,12 @@ import { leaveOnlineRoom, showOnlineLobbyUI } from "../net/online-lobby";
 import { RP, renderReplaysList, rpBeginRound } from "../replay/replay";
 import { syncMuteTitle } from "../ui/mute-title";
 
+/**
+ * The course of a game: moving and locking pieces, countdown, pause, saving a session and moving
+ * between menu screens.
+ */
+
+/** Menu focus, back handling and the GO text timer. */
 export const gameState = {
   goTextActive: false,
   goTextTimer: null,
@@ -133,6 +139,7 @@ export const gameState = {
   _ptrInput: true,
 };
 
+/** Spin made by the current piece, judged on the current board. */
 export function detectSpin() {
   return detectSpinOn(game.board, game.piece);
 }
@@ -159,6 +166,7 @@ function enterPiece(t) {
   }
 }
 
+/** Brings in the next piece from the queue; `allowHold` says whether hold is free for it. */
 export function pullNext(allowHold) {
   const t = consume("P");
   refreshQueues();
@@ -169,6 +177,7 @@ export function pullNext(allowHold) {
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) onSpawn("P");
 }
 
+/** Swaps the current piece with the held one, once per piece unless practice allows more. */
 export function doHold() {
   if (!game.piece || game.state !== "playing") return;
   if (configState.mode === "practice" && configState.practice.disableHold) return;
@@ -192,6 +201,7 @@ export function doHold() {
   drawNexts();
 }
 
+/** Moves the piece down one row for one point. */
 export function softStep() {
   if (!game.piece) return;
   if (!collide(curCells(), game.piece.x, game.piece.y + 1)) {
@@ -208,6 +218,7 @@ export function softStep() {
   }
 }
 
+/** Drops the piece to the floor without locking it, one point per row. */
 export function softInstant() {
   if (!game.piece) return;
   const gy = ghostY();
@@ -224,6 +235,7 @@ export function softInstant() {
   }
 }
 
+/** Drops and locks the piece, two points per row. */
 export function hardDrop() {
   if (!game.piece || game.state !== "playing") return;
   pushHistory();
@@ -237,6 +249,10 @@ export function hardDrop() {
   lockPiece(true);
 }
 
+/**
+ * Writes the piece into the board and resolves what follows. `fromHardDrop` says the undo step is
+ * already recorded.
+ */
 export function lockPiece(fromHardDrop) {
   swipeCancelSoft(null);
   if (!fromHardDrop) {
@@ -366,6 +382,7 @@ export function lockPiece(fromHardDrop) {
   checkDanger();
 }
 
+/** Removes the GO text before its time. */
 export function cancelGoText() {
   clearTimeout(gameState.goTextTimer);
   gameState.goTextActive = false;
@@ -373,12 +390,14 @@ export function cancelGoText() {
   if (gt) gt.classList.remove("show");
 }
 
+/** Hides the side panels in the menu and after a solo game. */
 export function syncPanels() {
   const vsOn = versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive;
   const hide = game.state === "menu" || (game.state === "over" && !vsOn);
   document.body.classList.toggle("panels-hidden", hide && !gameState.goTextActive);
 }
 
+/** Refreshes the versus layout state and tells its listeners. */
 export function syncVsPlay() {
   syncVsPlayBody();
   emitEvent("syncVsPlay");
@@ -409,6 +428,7 @@ function syncVsPlayBody() {
   );
 }
 
+/** Updates the page classes that follow the game state, such as touch controls and edit mode. */
 export function syncPad() {
   const _wp = document.body.classList.contains("playing");
   const _np =
@@ -456,6 +476,7 @@ export function syncPad() {
   }
 }
 
+/** Releases every held control. */
 export function clearInput() {
   heldSet.clear();
   input.left = input.right = input.down = false;
@@ -471,6 +492,7 @@ function cancelCountdown() {
   game.countdownPhase = "";
 }
 
+/** Length of one countdown number, of GO, and of the whole countdown, in ms. */
 export const CD_NUM = 1000,
   CD_GO = 650,
   CD_TOTAL = 3 * CD_NUM + CD_GO;
@@ -505,6 +527,7 @@ function showCountdownPhase(ph) {
   }
 }
 
+/** Shows the countdown step that matches the time left; null when it is over. */
 export function syncCountdownPhase() {
   const ph = phaseForRemaining(game.countdownRemaining);
   if (ph && ph !== game.countdownPhase) {
@@ -514,6 +537,7 @@ export function syncCountdownPhase() {
   return ph;
 }
 
+/** Advances the countdown by `dt` ms and starts play when it ends. */
 export function tickCountdown(dt) {
   if (
     versusLobbyState.vsActive !== undefined &&
@@ -607,6 +631,7 @@ function resetGameBody() {
   layoutState.wrap.classList.remove("danger", "lost");
 }
 
+/** Starts a new game with its countdown. */
 export function startCountdown() {
   emitBefore("startCountdown");
   startCountdownBody();
@@ -644,6 +669,7 @@ function startCountdownBody() {
   layoutSoon(320);
 }
 
+/** Ends the game and shows the results. */
 export function gameOver() {
   emitBefore("gameOver");
   gameOverBody();
@@ -773,6 +799,7 @@ function gameOverBody() {
   }, 1500);
 }
 
+/** Pauses or resumes, unless an interceptor handles it. */
 export function togglePause() {
   if (isIntercepted("togglePause")) return;
   togglePauseBody();
@@ -801,6 +828,7 @@ function togglePauseBody() {
   syncPad();
 }
 
+/** Leaves the game or match, restores the solo layout and opens the main menu. */
 export function quitToMenu() {
   emitBefore("quitToMenu");
   cancelCountdown();
@@ -865,6 +893,7 @@ function canSaveSession() {
   return true;
 }
 
+/** Stores the unfinished game so it can be continued later. */
 export function saveSession() {
   if (!canSaveSession()) return;
   try {
@@ -884,6 +913,7 @@ export function saveSession() {
   syncContinueBtn();
 }
 
+/** Forgets the stored game. */
 export function clearSession() {
   try {
     storage.remove("tetris_session");
@@ -902,11 +932,13 @@ function hasSession() {
   }
 }
 
+/** Shows CONTINUE only when a game is stored. */
 export function syncContinueBtn() {
   const b = $("continueBtn");
   if (b) b.style.display = hasSession() ? "" : "none";
 }
 
+/** Restores the stored game; false when there is none. */
 export function resumeSession() {
   let s;
   try {
@@ -958,6 +990,7 @@ export function resumeSession() {
   return true;
 }
 
+/** The back action: closes whatever is on top, else pauses or leaves. */
 export function handleBack() {
   const now = clock.now();
   if (now - gameState.lastBackEvt < 250) return;
@@ -1006,6 +1039,7 @@ export function handleBack() {
   }
 }
 
+/** Routes the browser's back button to `handleBack` and warns before closing during a game. */
 export function setupBack() {
   const lockHistory = () => {
     try {
@@ -1042,6 +1076,7 @@ export function setupBack() {
   });
 }
 
+/** Turns sound off or on and remembers the choice. */
 export function toggleMute() {
   game.muted = !game.muted;
   const b = $("sndBtn");
@@ -1054,6 +1089,7 @@ export function toggleMute() {
   }
 }
 
+/** The confirm action of keyboard and gamepad in menus. */
 export function confirmMenu() {
   if (gameState.kbFocusEl && gameState.kbFocusEl.isConnected && !gameState.kbFocusEl.disabled) {
     gameState.kbNavActive = true;
@@ -1072,6 +1108,7 @@ export function confirmMenu() {
   else if (game.state === "over") startCountdown();
 }
 
+/** Hides every overlay and stops a running camera capture. */
 export function hideAllOverlays() {
   [
     $("ovStart"),
@@ -1116,6 +1153,7 @@ function moveMainMenuRight(ov) {
   });
 }
 
+/** Shows one overlay on its main screen. */
 export function openOverlay(ov) {
   hideAllOverlays();
   ov.classList.remove("hidden");
@@ -1131,6 +1169,7 @@ export function openOverlay(ov) {
   syncPad();
 }
 
+/** Switches an overlay to the named menu screen and fills it. */
 export function showScreen(ov, name) {
   if (document.activeElement && document.activeElement.tagName === "INPUT") {
     try {
@@ -1203,6 +1242,7 @@ function doGoBack(ov) {
   showScreen(ov, to);
 }
 
+/** Goes from the current menu screen to the one above it. */
 export function goBack(ov) {
   if (
     bindingsState.menuView === "online-lobby" &&
@@ -1239,6 +1279,7 @@ function confirmLeaveOptions(ov) {
   );
 }
 
+/** Shows the controls page of one input device. */
 export function showCtrlPage(dev) {
   bindingsState.ctrlDev = dev;
   document
@@ -1253,16 +1294,19 @@ export function showCtrlPage(dev) {
   }
 }
 
+/** Whether a menu overlay is visible. */
 export function menuOpen() {
   return !!bindingsState.openOverlayEl && !bindingsState.openOverlayEl.classList.contains("hidden");
 }
 
+/** Enabled, visible buttons of the active menu screen. */
 export function visibleButtons(ov) {
   const scr = ov && ov.querySelector(".menu-screen.active");
   if (!scr) return [];
   return [...scr.querySelectorAll("button")].filter((b) => !b.disabled && b.offsetParent !== null);
 }
 
+/** Moves the keyboard and gamepad highlight to `el`, or removes it. */
 export function setKbFocus(el) {
   if (gameState.kbFocusEl) gameState.kbFocusEl.classList.remove("kb-focus");
   gameState.kbFocusEl = el || null;

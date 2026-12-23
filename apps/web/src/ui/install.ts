@@ -1,3 +1,7 @@
+/**
+ * The offer to install the game as an app: the window that asks, the browser's own prompt where
+ * there is one, and how long a dismissal is remembered.
+ */
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { DISMISS_INSTALLED_DAYS, dismissedUntilAfter } from "../core/install-prompt";
@@ -7,6 +11,7 @@ import { onLocaleChange, t, tPlain } from "../i18n";
 import { $ } from "./layout";
 import { isStandalone, replayState } from "../replay/replay";
 
+/** Keeps the install window from coming back for `days` days. */
 export function installDismiss(days) {
   try {
     storage.set("tetris_ipop", String(dismissedUntilAfter(clock.wall(), days)));
@@ -15,6 +20,7 @@ export function installDismiss(days) {
   }
 }
 
+/** Whether the install window is open. */
 export function installPopShown() {
   const el = $("installPop");
   return !!el && !el.classList.contains("hidden");
@@ -54,6 +60,7 @@ export function fillInstallPop() {
   steps.classList.add("show");
 }
 
+/** Opens the install window, unless the game already runs as an installed app. */
 export function openInstallPop() {
   const el = $("installPop");
   if (!el || isStandalone()) return;
@@ -62,6 +69,7 @@ export function openInstallPop() {
   el.classList.remove("hidden");
 }
 
+/** Closes the install window. */
 export function closeInstallPop() {
   const el = $("installPop");
   if (!el) return;
@@ -70,6 +78,10 @@ export function closeInstallPop() {
   el.setAttribute("inert", "");
 }
 
+/**
+ * Installs the game: through the browser's own prompt when it has offered one, otherwise by opening
+ * the install window.
+ */
 export function runInstallFlow() {
   if (isStandalone()) return;
   if (replayState._installEvt) {

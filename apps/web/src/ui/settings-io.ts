@@ -65,10 +65,12 @@ import { presetLabel } from "./option-labels";
 
 const PRESETS_KEY = "tetris_handling_presets";
 
+/** The handling presets the player saved; the built-in ones are not kept here. */
 export const handlingState = { user: [] };
 
 /* ---------- handling presets ---------- */
 
+/** Reads the saved handling presets, dropping entries that are not valid. */
 export function loadHandlingPresets() {
   let raw = null;
   try {
@@ -104,6 +106,10 @@ function describePreset(p) {
   });
 }
 
+/**
+ * Draws the preset chips, built-in and saved, into every preset list and marks the one that matches
+ * the current handling.
+ */
 export function renderHandlingPresets() {
   const lists = document.querySelectorAll(".hp-list");
   if (!lists.length) return;
@@ -134,6 +140,7 @@ export function renderHandlingPresets() {
   });
 }
 
+/** Sets DAS, ARR and soft drop speed from the preset called `name`. */
 export function applyHandlingPreset(name) {
   const p = [...BUILTIN_HANDLING_PRESETS, ...handlingState.user].find((x) => x.name === name);
   if (!p) return;
@@ -154,6 +161,10 @@ function nextFreeName() {
   return "SET";
 }
 
+/**
+ * Saves the current handling under the name typed beside `btn`, or under the next free name, and
+ * says why when it cannot.
+ */
 export function saveHandlingPreset(btn) {
   const row = btn.closest(".tp-saverow");
   const inp = row && row.querySelector(".hp-name");
@@ -176,6 +187,7 @@ export function saveHandlingPreset(btn) {
   showEditNote(tPlain(r.status === "updated" ? "handling.updated" : "handling.saved", { name }));
 }
 
+/** Removes a saved handling preset. */
 export function deleteHandlingPreset(name) {
   handlingState.user = removePreset(handlingState.user, name);
   saveHandlingPresets();
@@ -245,6 +257,7 @@ function refreshAll() {
   }
 }
 
+/** Puts one section of the options back to its defaults. */
 export function resetGroup(id) {
   const g = GROUP_RESET[id];
   if (!g) return;
@@ -278,6 +291,7 @@ function readSaved(key) {
   }
 }
 
+/** Downloads the saved settings as a dated JSON file. */
 export function exportSettings() {
   const file = buildSettingsFile(readSaved);
   const d = new Date();
@@ -360,6 +374,7 @@ function settingsFileInput() {
   return el;
 }
 
+/** Asks the player for a settings file to import. */
 export function importSettings() {
   settingsFileInput().click();
 }

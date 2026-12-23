@@ -15,6 +15,7 @@ export interface BotContext {
   random: () => number;
 }
 
+/** The context every evaluator reads. Change it with `setBotContext`. */
 export const botContext: BotContext = {
   cols: 10,
   rows: 23,

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import type { Executor } from "./executor";
 import type { DriverName } from "./types";
 
+/** One schema change, applied once and in order. */
 export interface Migration {
   version: number;
   name: string;
@@ -17,6 +18,7 @@ export interface Migration {
   checksum: string;
 }
 
+/** The migrations cannot be applied safely to this database. */
 export class MigrationError extends Error {
   override readonly name = "MigrationError";
 }
@@ -56,6 +58,7 @@ const postgresFiles = import.meta.glob("./migrations/postgres/*.sql", {
   eager: true,
 });
 
+/** The migrations that ship with the server for a driver. */
 export function bundledMigrations(driver: DriverName): Migration[] {
   return parseMigrations(driver === "sqlite" ? sqliteFiles : postgresFiles);
 }

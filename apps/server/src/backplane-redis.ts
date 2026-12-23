@@ -65,6 +65,7 @@ const LIST_CACHE_MS = 1_000;
 /** The most room codes one public-list read looks at. */
 const LIST_SCAN = 5_000;
 
+/** How to reach the store and how long its entries live. */
 export interface RedisBackplaneOptions {
   /** `redis://` or `rediss://` (TLS); may hold a password. */
   url: string;
@@ -85,6 +86,10 @@ export interface RedisBackplaneOptions {
   onProblem?: (what: string, message: string) => void;
 }
 
+/**
+ * The `Backplane` kept in a Redis-compatible store, with what only several processes need: the bus,
+ * failover and leases.
+ */
 export interface RedisBackplane extends Backplane {
   readonly bus: FrameBus;
   readonly failover: Failover;
@@ -409,6 +414,7 @@ export function redactStoreError(error: unknown, url: string): string {
   return text;
 }
 
+/** Creates the backplane of one process. */
 export function createRedisBackplane(options: RedisBackplaneOptions): RedisBackplane {
   const { url, podId } = options;
   const prefix = options.keyPrefix ?? "tetrizz";

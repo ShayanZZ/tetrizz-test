@@ -1,4 +1,4 @@
-"""Records the text of the replay screens (Phase 10e-3c): the empty list and a list of eight saved
+"""Records the text of the replay screens: the empty list and a list of eight saved
 replays (title, rounds, buttons and their tooltips), the rename and delete windows, the window asked
 when the list is full (SAVE / WATCH ONLY), the four messages about a replay file, the toast when the
 browser has no room, the ROUND n choices and banner of a replay with three rounds, and the result

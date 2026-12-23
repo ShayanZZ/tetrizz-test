@@ -22,6 +22,7 @@ const finished = (tx: IDBTransaction): Promise<void> =>
     tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
   });
 
+/** A queue store in IndexedDB, so that unsent items survive a reload. */
 export function createIndexedDbStore(factory: IDBFactory): TelemetryStore {
   let opened: Promise<IDBDatabase> | null = null;
 

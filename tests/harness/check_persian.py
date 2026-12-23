@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 10e-4c to 10e-4f: the real Persian table and the font that draws it.
+"""The real Persian table and the font that draws it.
 
 Opens the single-file build in Persian and in English at a desktop and a phone size and checks:
 

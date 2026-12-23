@@ -80,6 +80,7 @@ export function mergeDevice(
   return merged;
 }
 
+/** The context of one batch that the batch itself cannot be trusted for. */
 export interface IngestOptions {
   /** The server's clock when the request arrived (milliseconds since the epoch). */
   receivedAt: number;
@@ -93,12 +94,17 @@ export interface IngestOptions {
   admitNewPlayer?: () => boolean;
 }
 
+/** The answer for the page, or that too many new players came from its address. */
 export type IngestOutcome = { kind: "stored"; ack: TelemetryAck } | { kind: "new-player-limit" };
 
 const MAX_SESSION_AGE_FALLBACK = 400 * DAY_MS;
 /** How far apart two pages' start times for one match may be (their clocks are corrected, but not exactly). */
 const GAME_JOIN_WINDOW_MS = 2 * 60_000;
 
+/**
+ * Stores a parsed batch: corrects the page's clock, drops stale items and counts duplicates.
+ * Nothing is stored for a player who opted out.
+ */
 export async function ingestBatch(
   repo: Repository,
   batch: TelemetryBatch,

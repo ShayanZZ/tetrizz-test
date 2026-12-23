@@ -24,6 +24,7 @@ const ID_DOMAIN = "tetrizz-player-id-v1:";
 /** Length of a derived player id, in hex characters (128 bits). */
 export const PLAYER_ID_LENGTH = 32;
 
+/** Whether `value` has the form of a player key. */
 export function isPlayerKey(value: unknown): value is string {
   return typeof value === "string" && KEY_PATTERN.test(value);
 }

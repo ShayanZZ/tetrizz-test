@@ -1,7 +1,7 @@
 /**
- * The server's start with a PostgreSQL that is not there yet (Phase 8g-8c). Before, the first refused
- * connection ended the process and the platform started it again, which showed on a fresh Kubernetes
- * install as three restarts of every pod. Now `createServerApp` waits (DB_CONNECT_TIMEOUT_SECONDS).
+ * The server's start with a PostgreSQL that is not there yet. `createServerApp` waits for it
+ * (DB_CONNECT_TIMEOUT_SECONDS); ending the process at the first refused connection would show on a
+ * fresh Kubernetes install as restarts of every pod.
  *
  * The first tests need no database: they point at a port nobody listens on. The last one needs a
  * PostgreSQL (`TEST_POSTGRES_URL`, as the contract tests do): a small relay stands in front of it and only

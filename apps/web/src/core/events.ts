@@ -85,6 +85,7 @@ const events = new Registry<EventMap>();
 const beforeEvents = new Registry<BeforeEventMap>();
 const intercepts = new Registry<InterceptMap>();
 
+/** Listens for an event sent after something happened. Returns a function that stops listening. */
 export function onEvent<K extends keyof EventMap>(
   name: K,
   fn: (payload: EventMap[K]) => void,
@@ -92,10 +93,12 @@ export function onEvent<K extends keyof EventMap>(
   return events.add(name, fn as Handler);
 }
 
+/** Tells the `onEvent` listeners that something happened. */
 export function emitEvent<K extends keyof EventMap>(name: K, ...payload: Args<EventMap[K]>): void {
   events.run(name, payload, false);
 }
 
+/** Listens for an event sent before something happens. Returns a function that stops listening. */
 export function onBefore<K extends keyof BeforeEventMap>(
   name: K,
   fn: (...args: BeforeEventMap[K]) => void,
@@ -103,6 +106,7 @@ export function onBefore<K extends keyof BeforeEventMap>(
   return beforeEvents.add(name, fn as Handler);
 }
 
+/** Tells the `onBefore` listeners that something is about to happen. */
 export function emitBefore<K extends keyof BeforeEventMap>(
   name: K,
   ...args: BeforeEventMap[K]
@@ -110,6 +114,10 @@ export function emitBefore<K extends keyof BeforeEventMap>(
   beforeEvents.run(name, args, false);
 }
 
+/**
+ * Registers a handler that may take over an action by returning true. Returns a function that
+ * removes it.
+ */
 export function intercept<K extends keyof InterceptMap>(
   name: K,
   fn: (...args: InterceptMap[K]) => boolean | void,

@@ -124,9 +124,7 @@ canvas {
   box-shadow: 0 0 8px var(--acchi);
 }
 .ping-val {
-  font:
-    700 min(calc(var(--u) * 0.85), 26px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 0.85), 26px)/1 var(--font-display);
   letter-spacing: 0.05em;
   white-space: nowrap;
   text-align: center;
@@ -151,8 +149,8 @@ body.vsplay .arenaBot .ping-panel {
 @media (pointer: coarse) {
   body.vsplay .arenaBot .next-panel {
     height: auto !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
+    flex: 1 1 auto;
+    min-height: 0;
   }
   body.vsplay .arenaBot .ping-panel {
     padding: calc(var(--u) * 0.24) calc(var(--u) * 0.22);
@@ -192,7 +190,7 @@ body.vsplay .arenaBot .ping-panel {
   color: #ff9f43;
 }
 .mpc-ping.ping-bad2 {
-  color: #f5546b;
+  color: var(--danger-text);
 }
 body:not(.online-play) .ping-panel {
   display: none;

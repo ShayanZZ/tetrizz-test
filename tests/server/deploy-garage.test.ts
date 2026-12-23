@@ -1,5 +1,5 @@
 /**
- * The Garage stack of a TetriZZ install (deploy/garage, Phase 8g-8): the backup store the Kubernetes guide
+ * The Garage stack of a TetriZZ install (deploy/garage): the backup store the Kubernetes guide
  * recommends. No Docker here, so this holds what can be read: the compose file, Garage's settings, the
  * environment template and the guide have to agree with each other and with the chart's backup values.
  */

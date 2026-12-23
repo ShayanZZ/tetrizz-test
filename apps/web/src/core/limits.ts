@@ -33,8 +33,7 @@ export const LIMITS = {
 /**
  * How many decimals each decimal option keeps: what its buttons round to, how many its value box
  * shows and how many a typed value may have. A value typed with more is refused, and the hint
- * under the box says so, instead of being rounded behind the player's back (0.000001 used to
- * show as 0). Whole-number options have no entry. The two margins are in seconds on screen but
+ * under the box says so, instead of being rounded behind the player's back. Whole-number options have no entry. The two margins are in seconds on screen but
  * kept in milliseconds, so three decimals is the most they can hold.
  */
 export const DIGITS = {

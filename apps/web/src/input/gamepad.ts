@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** Gamepad polling and the handlers of the on-screen buttons. */
 import { softMs } from "../core/config";
 import { bindingsState } from "./bindings";
 import { game, recomputeSoft } from "../game/state";
@@ -260,6 +261,7 @@ function menuPollPad(gp, k, elapsed, layer, inUi) {
   }
 }
 
+/** Reads the gamepads; in menus only at a slower rate. Does nothing in edit mode. */
 export function pollGamepad(dt) {
   if (game.editMode) return;
   gamepadState._gpAcc += dt;
@@ -314,6 +316,7 @@ function ownerForBar(el) {
   return mpTouchOwner();
 }
 
+/** Press of an on-screen button, routed to the solo game or to the station that owns the bar. */
 export function btnDown(a, barEl) {
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator) return;
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) {
@@ -381,6 +384,7 @@ export function btnDown(a, barEl) {
   }
 }
 
+/** Release of an on-screen button. */
 export function btnUp(a, barEl) {
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) {
     const st = ownerForBar(barEl);

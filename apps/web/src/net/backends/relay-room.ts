@@ -28,6 +28,7 @@ export interface RelayRoomDeps {
 /** How long the goodbye gets to leave before the connection is torn down. */
 export const RELAY_LEAVE_DELAY_MS = 150;
 
+/** The room actions over the MQTT relay, where the host's page is the room. */
 export function createRelayRoom(deps: RelayRoomDeps): RoomBackend {
   return {
     kind: "relay",

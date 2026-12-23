@@ -11,6 +11,7 @@ export interface SupabaseChannelLike {
   ): SupabaseChannelLike;
 }
 
+/** What the Supabase transport needs from the page. */
 export interface SupabaseDeps {
   channel(): SupabaseChannelLike | null | undefined;
   debug(scope: string, error: unknown): void;
@@ -23,6 +24,7 @@ export interface SupabaseDeps {
 /** How long a closed channel stays subscribed, so that a goodbye still on its way gets out. */
 export const SUPABASE_CLOSE_DELAY_MS = 400;
 
+/** The Supabase transport, which also has to listen on the channel. */
 export interface SupabaseTransport extends TransportAdapter {
   /** Adds the broadcast listeners to a channel. Call it before the channel is subscribed. */
   attach<T extends SupabaseChannelLike>(channel: T): T;

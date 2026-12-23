@@ -19,6 +19,10 @@ export interface OriginPolicy {
   allowMissing: boolean;
 }
 
+/**
+ * Whether a request from a page at `origin` may be served. A browser sends the page's origin;
+ * `host` is the host the request was addressed to.
+ */
 export function isOriginAllowed(
   policy: OriginPolicy,
   origin: string | undefined,

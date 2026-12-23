@@ -12,6 +12,7 @@ export const PROTOCOL_MIN_VERSION = 1;
 /** What a peer that sends no version is taken to speak: every build before the field existed. */
 export const LEGACY_PROTOCOL_VERSION = 1;
 
+/** Whether a peer can be talked to, and if not, which side is behind. */
 export type PeerVersionStatus = "ok" | "peer-too-new" | "peer-too-old";
 
 /** The version a peer announced; a missing or malformed value counts as the legacy version. */

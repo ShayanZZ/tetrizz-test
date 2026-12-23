@@ -75,6 +75,8 @@ import {
 } from "../replay/replay";
 import { syncMuteTitle } from "../ui/mute-title";
 
+/** Startup: records replays from the game's events and wires the replay controls. */
+
 if (onlineSyncState._urlRoom) replayState._autoRoom = onlineSyncState._urlRoom;
 else if (onlineSyncState._lastRoom && onlineSyncState._lastRoom.room) {
   if (onlineSyncState._lastRoom.mode === "lan") {

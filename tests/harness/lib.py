@@ -47,8 +47,8 @@ def boot_draws(target):
     """How many numbers the harness takes from the seeded Math.random before the page starts.
 
     The goldens (tests/golden) were recorded from the v1.2.0 page, which drew one number at start to
-    make its random player id. Builds since Phase 8c-4b derive the id from a secret key made with
-    crypto.getRandomValues, so they no longer draw. One number is skipped for them, which keeps
+    make its random player id. The modular build derives the id from a secret key made with
+    crypto.getRandomValues, so it does not draw. One number is skipped for it, which keeps
     every later draw (the piece bags, the bots) the sequence the goldens were recorded with. The
     legacy page itself draws its own.
     """

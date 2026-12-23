@@ -27,6 +27,8 @@ import {
 import { onlineSessionState } from "../net/online-session";
 import { netSend } from "../net/transport";
 
+/** Startup: pointer input for swipes, the board editor, menus and tooltips. */
+
 window.addEventListener("pointerdown", swipeDown, { passive: false });
 
 window.addEventListener(

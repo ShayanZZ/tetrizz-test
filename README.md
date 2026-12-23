@@ -1,10 +1,13 @@
 # TetriZZ
 
-A Tetris game with solo modes (Endless, Ultra, Sprint, 4-Wide), Practice, bots, local and online
-versus, replays and a board library. It runs in the browser and is installable as an offline app.
+A Tetris game for the browser, in the style of the competitive online games: solo modes (Endless,
+Ultra, Sprint, 4-Wide), Practice with a library of saved boards, bots, local and online versus with
+rooms, replays, handling presets, keyboard, touch and game controller input, and English and Persian.
+It installs as an app and plays offline after the first load.
 
-The repository is private for now and is being restructured into a modular project; the game
-plays exactly as v1.2.0 and only adds a version label to the main menu.
+Online rooms run on Supabase or MQTT, or on the project's own room server (`apps/server`), which
+you can host on a small VPS with Docker Compose or on Kubernetes. `docs/DEPLOYMENT.md` lists every
+way to publish the page and the server.
 
 ## Requirements
 
@@ -131,3 +134,9 @@ bus, logger, storage, escape helper, version), `engine/`, `render/`, `game/`, `i
   created `window.__h`.
 - ES modules do not load from `file://`: open `dist/` through a web server. The harness serves it
   itself when given the directory. `dist-single/TetriZZ.html` still opens from disk.
+
+## Contributing and licence
+
+`.github/CONTRIBUTING.md` says how to set up, what a change has to pass and the code rules; security
+problems go through `.github/SECURITY.md`. The project has no open-source licence yet: `LICENSE` is a
+placeholder until one is chosen, so pull requests are merged once it is in place.

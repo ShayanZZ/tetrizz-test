@@ -38,6 +38,11 @@ import type { SupabaseChannelLike } from "./transports/supabase-transport";
 import { markOnlineLeft } from "./online-sync";
 import { AUTO_REJOIN_MS } from "../replay/replay";
 
+/**
+ * The state of the current online session, plus pings, heartbeats, lost connections and rejoining.
+ */
+
+/** Room, role, players and connection state of the current online session. */
 export const onlineSessionState = {
   sb: null as { removeChannel(channel: unknown): unknown } | null,
   onlineChannel: null as SupabaseChannelLike | null,
@@ -83,11 +88,13 @@ export const onlineSessionState = {
   isLanMode: false,
 };
 
+/** Answers another player's ping. */
 export function onNetPing(p) {
   if (!p || p.sender === onlineSessionState.myPlayerId) return;
   netSend("pong", { sender: onlineSessionState.myPlayerId, target: p.sender, ts: p.ts });
 }
 
+/** Turns an answered ping into a smoothed round-trip time. */
 export function onNetPong(p) {
   if (!p || p.target !== onlineSessionState.myPlayerId) return;
   const rtt = clock.wall() - p.ts;
@@ -97,6 +104,7 @@ export function onNetPong(p) {
   updatePings();
 }
 
+/** A heartbeat: the sender is alive, so any "connection lost" mark is cleared. */
 export function onNetHb(p) {
   if (!p || p.sender === onlineSessionState.myPlayerId) return;
   onlineSessionState.onlineSeen[p.sender] = clock.wall();
@@ -114,9 +122,11 @@ export function onNetHb(p) {
   }
 }
 
+/** How long a silent player takes to count as lost, and then as gone. */
 export const CONN_LOST_MS = 15000,
   GONE_MS = 90000;
 
+/** The periodic check for a dropped link of this page and for silent players. */
 export function graceSweep() {
   if (!onlineSessionState.onlineRoomId) return;
   for (const _pid in onlineSessionState.onlineSeen) {
@@ -236,6 +246,7 @@ export function graceSweep() {
   }
 }
 
+/** The host's answer to a returning player: rules, order and totals of the running match. */
 export function onNetRejoin(p) {
   if (!p || p.target !== onlineSessionState.myPlayerId) return;
   if (
@@ -654,6 +665,7 @@ function onlineRestoreSelf(r) {
   renderStation(st);
 }
 
+/** Remembers the current room, so that a reload can return to it. */
 export function saveLastRoom() {
   try {
     if (!onlineSessionState.onlineRoomId || onlineSessionState.leavingRoom) return;
@@ -678,6 +690,7 @@ export function saveLastRoom() {
   }
 }
 
+/** Forgets the remembered room. */
 export function clearLastRoom() {
   try {
     storage.remove("tetris_lastroom");

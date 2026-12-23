@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import type { StatementSync } from "node:sqlite";
 import type { Executor, Param, Row } from "./executor";
 
+/** Opens or creates the SQLite database at `path`; `:memory:` gives a throwaway one. */
 export function openSqlite(path: string): Executor {
   // Loaded on first use, so a server that keeps no database never loads `node:sqlite` (which
   // prints an experimental-feature warning on Node 22).

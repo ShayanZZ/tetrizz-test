@@ -22,6 +22,12 @@ import {
   updateOnlinePlayerList,
 } from "./online-lobby";
 
+/**
+ * Keeping an online match in step: state reports, players and hosts that leave, and the way back to
+ * the lobby.
+ */
+
+/** What was last sent, so that only changes go out, and the room to return to. */
 export const onlineSyncState = {
   _olSyncT: null,
   _osLastT: 0,
@@ -39,6 +45,7 @@ export const onlineSyncState = {
   _lastRoom: null,
 };
 
+/** Ends the match view and returns to the lobby of the same room. */
 export function backToOnlineLobby() {
   onlineSessionState.onlineGameActive = false;
   const wasSpec = !!onlineSessionState.isSpectator;
@@ -76,6 +83,7 @@ export function backToOnlineLobby() {
   }
 }
 
+/** Marks a player as gone from the match and puts a banner on their board. */
 export function markOnlineLeft(pid, bannerTxt) {
   delete onlineSessionState.onlineReadyFlags[pid];
   const st = onlineStationFor(pid);
@@ -88,6 +96,7 @@ export function markOnlineLeft(pid, bannerTxt) {
   updateOnlinePlayerList();
 }
 
+/** Picks the next host when the host leaves, and takes over if it is this page. */
 export function handleHostDeparture(msg) {
   try {
     const deadHost = (msg && msg.from) || onlineSessionState.onlineHostId;
@@ -160,6 +169,7 @@ export function handleHostDeparture(msg) {
   }
 }
 
+/** Host only: after a round, ends the match or goes on to the next round. */
 export function hostProgressDecision() {
   if (
     !onlineSessionState.isOnlineHost ||
@@ -180,6 +190,7 @@ export function hostProgressDecision() {
   }
 }
 
+/** Sends this player's state, at most every 100 ms; `force` skips that limit. */
 export function sendOnlineState(force) {
   if (!onlineSessionState.isOnlineGame || !versusLobbyState.vsActive) return;
   if (onlineSessionState._rjSuppress !== undefined && onlineSessionState._rjSuppress) return;

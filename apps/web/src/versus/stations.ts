@@ -1,3 +1,6 @@
+/**
+ * One player’s board in a match (a "station"): pieces, input, effects and drawing.
+ */
 // @ts-nocheck
 import { fxRandom } from "../core/random";
 import { formatFixed, formatInt, formatNumber, tPlain } from "../i18n";
@@ -57,10 +60,12 @@ import { perfState } from "../core/metrics";
 import { onlineSessionState } from "../net/online-session";
 import { onlineSyncState } from "../net/online-sync";
 
+/** Whether a piece’s cells would collide on a station’s board. */
 export function stCollide(st, cells, x, y) {
   return collideOn(st.board, cells, x, y);
 }
 
+/** Nudges a station’s board in response to a move, unless effects are reduced. */
 export function stFxKick(st, dx, dy, dr) {
   emitEvent("stFxKick", { i: st ? st.idx : -1, dx: dx, dy: dy, dr: dr });
   if (configState.fxStrength <= 0 || isReducedMotion() || perfState.tier >= 2) return;
@@ -80,6 +85,7 @@ export function stFxKick(st, dx, dy, dr) {
   if (kr) st.fx.vr = clamp(st.fx.vr + kr, -Math.abs(kr), Math.abs(kr));
 }
 
+/** Twists a station’s board in response to a rotation. */
 export function stFxSpin(st, dir) {
   emitEvent("stFxSpin", { i: st ? st.idx : -1, dir: dir });
   if (configState.fxStrength <= 0 || !dir) return;
@@ -88,6 +94,7 @@ export function stFxSpin(st, dir) {
   st.fx.vr += (target - st.fx.vr) * 0.6;
 }
 
+/** Marks a station whose stack is close to the top. */
 export function stCheckDanger(st) {
   if (!st) return;
   if (!st.alive) {
@@ -104,6 +111,7 @@ export function stCheckDanger(st) {
   if (st.wrapEl) st.wrapEl.classList.toggle("danger", top < HID + 5 && st.alive);
 }
 
+/** Shows an action text (such as a clear or a spin) on a station. */
 export function showStAction(st, title, sub, cls, color) {
   emitEvent("showStAction", {
     i: st ? st.idx : -1,
@@ -143,6 +151,7 @@ export function showStAction(st, title, sub, cls, color) {
   }, 2200);
 }
 
+/** Removes a station’s action text. */
 export function hideStAction(st) {
   const el = st.actionEl;
   if (!el) return;
@@ -152,6 +161,7 @@ export function hideStAction(st) {
   el.parentElement.classList.remove("has-action");
 }
 
+/** Shows a short banner over a station. */
 export function stBanner(st, txt, color, cls) {
   if (!st) return;
   emitEvent("stBanner", { i: st.idx, txt: txt, color: color || "", cls: cls || "" });
@@ -184,6 +194,7 @@ function fitBanner(el) {
   }
 }
 
+/** Shows a banner that stays over a station. */
 export function stBannerStay(st, txt, color, cls) {
   if (!st) return;
   if (st.idx === 0) {
@@ -193,12 +204,14 @@ export function stBannerStay(st, txt, color, cls) {
   bannerStay(st.bannerEl, txt, color, cls);
 }
 
+/** Shows the same banner on every station. */
 export function mpBannerAll(txt, color, cls) {
   if (versusLobbyState.vsActive === undefined || !versusLobbyState.vsActive || !MP.stations.length)
     return;
   for (const st of MP.stations) stBanner(st, txt, color, cls);
 }
 
+/** Updates a station’s combo and back-to-back chips. */
 export function stUpdateChips(st) {
   updateChipsFor(st.combo, st.b2b, st.comboEl, st.b2bEl);
 }
@@ -207,6 +220,7 @@ function apmFor(sent, t) {
   return t < 1500 ? formatFixed(0, 1) : formatFixed((sent * 60000) / t, 1);
 }
 
+/** Updates a station’s figures; battle modes show lines sent and attack per minute. */
 export function stUpdateStats(st) {
   if (!st || !st.scoreEl) return;
   const battle = vsGarbageMode();
@@ -240,12 +254,14 @@ export function stUpdateStats(st) {
   );
 }
 
+/** Draws a station’s held piece, dimmed when hold is used up. */
 export function drawStHold(st) {
   if (!st || !st.holdCv) return;
   drawMini(st.holdCv, st.hold, st.holdUsed ? 0.35 : 1, Math.max(6, st.cellPx * 0.8));
   st.holdCv.classList.toggle("used", st.holdUsed);
 }
 
+/** Draws a station’s NEXT previews. */
 export function drawStNexts(st) {
   if (!st || !st.nextCvs) return;
   st.nextCvs.forEach((cv, i) => {
@@ -253,6 +269,7 @@ export function drawStNexts(st) {
   });
 }
 
+/** Shows or hides the level panel, which only local bots have. */
 export function stLevelPanelShow(st) {
   if (!st || !st.lvlPanelEl) return;
   const show = st.isBot && !onlineSessionState.isOnlineGame && !onlineSessionState.isSpectator;
@@ -264,6 +281,7 @@ export function stLevelPanelShow(st) {
   if (st.lvlValEl) st.lvlValEl.textContent = st._lvlShown || "";
 }
 
+/** Fills a local bot’s level panel. */
 export function stUpdateLevelPanel(st) {
   if (!st || !st.lvlPanelEl) return;
   if (!st.isBot || onlineSessionState.isOnlineGame || onlineSessionState.isSpectator) {
@@ -279,6 +297,7 @@ export function stUpdateLevelPanel(st) {
   st.lvlPanelEl.style.display = "";
 }
 
+/** Draws one station’s board and pieces. */
 export function renderStation(st) {
   if (!st || !st.ctx || !st.cvEl) return;
   const w = st.cvEl.width / layoutState.dpr,
@@ -303,12 +322,14 @@ export function renderStation(st) {
   );
 }
 
+/** Draws every station while the page is visible. */
 export function mpRender() {
   if (document.hidden) return;
   if (!versusLobbyState.vsActive || !MP.stations.length) return;
   for (const st of MP.stations) renderStation(st);
 }
 
+/** Spawns a particle burst at a point of a station’s board. */
 export function stBurstAt(st, cx, cy, idx, n, up, power) {
   const s = clearScale();
   if (s <= 0 || n <= 0) return;
@@ -338,6 +359,7 @@ export function stBurstAt(st, cx, cy, idx, n, up, power) {
   }
 }
 
+/** Puts a piece of type `t` at the spawn position of a station. */
 export function stEnter(st, t) {
   st.piece = {
     type: t,
@@ -360,6 +382,7 @@ export function stEnter(st, t) {
   }
 }
 
+/** Brings in the next piece from the stream. */
 export function stPull(st, allowHold) {
   const t = consumeIdx(st.idx);
   refreshQueuesAll();
@@ -370,6 +393,7 @@ export function stPull(st, allowHold) {
   if (versusLobbyState.vsActive) onSpawnIdx(st.idx);
 }
 
+/** Swaps the falling piece with the held one, once per piece. */
 export function stHold(st) {
   if (!st.piece || game.state !== "playing") return;
   if (st.holdUsed) return;
@@ -399,6 +423,7 @@ function stAfterAction(st) {
   p.lockT = 0;
 }
 
+/** Moves a station’s piece one column; returns false when it cannot. */
 export function stMove(st, d) {
   if (!st.piece || game.state !== "playing") return false;
   const p = st.piece;
@@ -428,6 +453,7 @@ function stDetectSpin(st) {
   return detectSpinOn(st.board, st.piece);
 }
 
+/** Rotates a station’s piece with wall kicks; returns false when it cannot. */
 export function stRotate(st, kind) {
   const p = st.piece;
   if (!p || p.type === 3 || game.state !== "playing") return false;
@@ -449,6 +475,7 @@ export function stRotate(st, kind) {
   return true;
 }
 
+/** Drops a station’s piece to the floor, scoring 2 per row. */
 export function stHardDrop(st) {
   const p = st.piece;
   if (!p || game.state !== "playing") return;
@@ -474,6 +501,7 @@ export function stHardDrop(st) {
   stLock(st, true);
 }
 
+/** Soft drops one row, scoring 1. */
 export function stSoftStep(st) {
   const p = st.piece;
   if (!p) return;
@@ -490,6 +518,7 @@ export function stSoftStep(st) {
   }
 }
 
+/** Soft drops to the floor at once, without locking. */
 export function stSoftInstant(st) {
   const p = st.piece;
   if (!p) return;
@@ -506,6 +535,7 @@ export function stSoftInstant(st) {
   }
 }
 
+/** Starts holding left or right and moves once. */
 export function stPressDir(st, d) {
   if (d < 0) st.in.left = true;
   else st.in.right = true;
@@ -515,6 +545,7 @@ export function stPressDir(st, d) {
   if (game.state === "playing") stMove(st, d);
 }
 
+/** Stops holding a direction and falls back to the other if it is still held. */
 export function stReleaseDir(st, d) {
   if (d < 0) st.in.left = false;
   else st.in.right = false;
@@ -559,6 +590,7 @@ function stHandleDas(st, dt) {
   }
 }
 
+/** Advances a human station by `dt` milliseconds. */
 export function stHumanStep(st, dt) {
   if (!st || !st.alive) return;
   if (st.queue.length < 5 && MP.ptrs && typeof MP.ptrs[st.idx] === "number") {
@@ -746,12 +778,15 @@ function stLock(st, fromHardDrop) {
   stCheckDanger(st);
 }
 
+/** Whether cells would collide on the bot’s board. */
 export function botCollide(cells, x, y) {
   return collideOn(versusLobbyState.bot.board, cells, x, y);
 }
 
+/** How long, in milliseconds, a bot’s spin is shown. */
 export const SPIN_SHOW_MS = 140;
 
+/** The soft drop speed for a bot of skill `sk` (0 to 1); instant in the wide submode. */
 export function botSdfFor(sk) {
   if (versusLobbyState.vs.submode === "wide") return Infinity;
   const idx = Math.min(6, Math.round(sk * 6));

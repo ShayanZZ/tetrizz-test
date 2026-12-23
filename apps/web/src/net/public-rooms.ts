@@ -15,6 +15,7 @@ export const ROOM_LIST_RETRY_MS = 15_000;
 /** How often the watcher looks at whether the screen is open. */
 export const ROOM_LIST_WATCH_MS = 1000;
 
+/** What the public room list shows. */
 export type RoomListState =
   { kind: "loading" } | { kind: "ok"; rooms: PublicRoomInfo[]; total: number } | { kind: "failed" };
 
@@ -30,7 +31,7 @@ const MODE_KEYS: Readonly<Record<string, MessageKey>> = {
 /**
  * What a rule's mode reads as on a row: a mode the page knows by its id is named in the current
  * language; an id it does not know (a newer server's mode) is read as a label (`wide-4` becomes
- * `WIDE 4`), as it was before the names moved into the table.
+ * `WIDE 4`).
  */
 export function modeLabel(mode: string): string {
   const key = Object.hasOwn(MODE_KEYS, mode) ? MODE_KEYS[mode] : undefined;
@@ -94,6 +95,7 @@ export function renderRoomList(state: RoomListState): { count: string; html: str
   };
 }
 
+/** What the room list watcher needs from the page. */
 export interface RoomListWatcherDeps {
   /** Whether the list is on screen and worth keeping fresh right now. */
   active(): boolean;
@@ -105,6 +107,7 @@ export interface RoomListWatcherDeps {
   now(): number;
 }
 
+/** Keeps the public room list fresh while it is on screen. */
 export interface RoomListWatcher {
   /** Looks at the screen; asks for the list when it is due. Called on a timer. */
   tick(): Promise<void>;

@@ -13,7 +13,7 @@
 }
 .vs-final .vfr {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 8px 10px;
   background: var(--gs-g);
   display: flex;
@@ -22,9 +22,7 @@
   align-items: center;
 }
 .vs-final .vfr .lb2 {
-  font:
-    700 clamp(13px, min(2.4vh, 4vw), 17px)/1.1 "Chakra Petch",
-    sans-serif;
+  font: 700 clamp(13px, min(2.4vh, 4vw), 17px)/1.1 var(--font-display);
   letter-spacing: 0.1em;
 }
 .vs-final .vfr.win {
@@ -53,15 +51,13 @@
   gap: 2px;
   background: var(--chip-bg);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 4px;
   min-width: 0;
   overflow: hidden;
 }
 .vs-final .vfr .st2 .st2v {
-  font:
-    700 clamp(12px, min(2.4vh, 4vw), 16px)/1.1 "Chakra Petch",
-    sans-serif;
+  font: 700 clamp(12px, min(2.4vh, 4vw), 16px)/1.1 var(--font-display);
   color: var(--txt);
   white-space: nowrap;
 }
@@ -116,9 +112,7 @@
 }
 .bar-title {
   justify-self: center;
-  font:
-    700 min(3.2vh, 5.6vw, 22px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(3.2vh, 5.6vw, 22px)/1 var(--font-display);
   letter-spacing: 0.16em;
   text-align: center;
   text-transform: uppercase;

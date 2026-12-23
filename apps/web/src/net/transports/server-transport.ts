@@ -1,6 +1,11 @@
 import { createMessageBus, type TransportAdapter } from "@tetrizz/protocol";
 import type { ServerSocket } from "../server-socket";
 
+/**
+ * The transport of rooms on the own server.
+ */
+
+/** What the server transport needs from the socket and the page. */
 export interface ServerTransportDeps {
   socket: Pick<ServerSocket, "send" | "isOpen" | "onMessage" | "close">;
   /** This player's id, for the `kick` event a `kicked` message becomes. */

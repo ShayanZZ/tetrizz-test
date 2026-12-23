@@ -13,8 +13,10 @@
  */
 import type { GameReport, TelemetryClient } from "./client";
 
+/** Where the tracker writes what it noticed. */
 export type TrackerSink = Pick<TelemetryClient, "record" | "recordGame" | "recordHistory">;
 
+/** The figures of a solo game. */
 export interface SoloStats {
   /** `endless`, `sprint`, `ultra` or `practice`. */
   mode: string;
@@ -32,6 +34,7 @@ export interface BestEntry {
   t: number;
 }
 
+/** The figures of a versus match, for this player only. */
 export interface VersusStats {
   /** Local versus (with bots or friends on one device) or an online room. */
   kind: "vs" | "online";
@@ -93,8 +96,10 @@ export function isNewBest(stats: SoloStats, previous: BestEntry | null): boolean
   return stats.score > 0 && (previous === null || stats.score > previous.s);
 }
 
+/** The kind of game that has started and not yet ended. */
 export type OpenGame = "solo" | "versus" | null;
 
+/** Follows games from start to end or quit. */
 export interface GameTracker {
   soloStarted(mode: string): void;
   soloEnded(stats: SoloStats, previousBest: BestEntry | null): void;
@@ -106,6 +111,7 @@ export interface GameTracker {
   open(): OpenGame;
 }
 
+/** A tracker that reports each game once to `sink`. */
 export function createGameTracker(
   sink: TrackerSink,
   playerId: () => string | null,

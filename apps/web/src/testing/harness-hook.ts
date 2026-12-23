@@ -179,7 +179,7 @@ export function installHarnessHook() {
         return { ...englishMessages };
       },
     },
-    /** In-game text (Phase 10e-3a): set game fields, set board cells, name a lock. */
+    /** In-game text: set game fields, set board cells, name a lock. */
     text: {
       setGame(fields) {
         Object.assign(game, fields);
@@ -190,7 +190,7 @@ export function installHarnessHook() {
       lockLabel(nRows, spin, type) {
         return calcLockLabel(nRows, spin, type).label;
       },
-      /** The words of a versus match (Phase 10e-3b): end a round or the match on demand, set the numbers shown. */
+      /** The words of a versus match: end a round or the match on demand, set the numbers shown. */
       vs: {
         roundEnd(slot) {
           vsRoundEnd(slot);

@@ -1,3 +1,6 @@
+/** The version of this build. */
+
+/** Version from `package.json`, filled in by the build. */
 export const APP_VERSION: string = __APP_VERSION__;
 
 /** Writes the build's version into the main menu footer. */

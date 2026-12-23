@@ -202,7 +202,7 @@
     order: 2;
     flex: 0 0 auto;
     transform: none;
-    line-height: 1.25 !important;
+    line-height: 1.25;
     height: auto !important;
     font-size: max(6px, calc(var(--u) * 0.62)) !important;
   }
@@ -234,7 +234,7 @@
 
   body.vsplay.mobOnMulti .trio-panel .trio .v {
     transform: none;
-    line-height: 1.3 !important;
+    line-height: 1.3;
     height: auto !important;
   }
   body.vsplay.mobOnMulti .trio-panel .trio .k {
@@ -242,14 +242,14 @@
     line-height: 1.3;
   }
   body.vsplay.mobOnMulti .trio-panel .trio > div {
-    align-items: center !important;
+    align-items: center;
     gap: calc(var(--u) * 0.16);
   }
   body.vsplay.mobOnMulti .score-panel .mini .v {
-    line-height: 1.25 !important;
+    line-height: 1.25;
   }
   body.vsplay.mobOnMulti .score-panel .score {
-    line-height: 1.25 !important;
+    line-height: 1.25;
   }
 
   body.vsplay:not(.splitMob):not(.mobOnMulti) #botArena .vgauge {
@@ -599,7 +599,7 @@ body.vsplay.splitMob .bot-col-left > .trio-panel .trio .v {
   order: 2;
   flex: 0 0 auto;
   transform: none;
-  line-height: 1.3 !important;
+  line-height: 1.3;
   height: auto !important;
   font-size: max(8px, calc(var(--u) * 0.72));
 }
@@ -624,12 +624,12 @@ body.vsplay.splitMob .bot-col-left > .score-panel .mini .k {
 body.vsplay.splitMob .col-left > .score-panel .mini .v,
 body.vsplay.splitMob .bot-col-left > .score-panel .mini .v {
   font-size: max(10px, calc(var(--u) * 0.65));
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.vsplay.splitMob .col-left > .score-panel .score,
 body.vsplay.splitMob .bot-col-left > .score-panel .score {
   font-size: max(12px, calc(var(--u) * 1));
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 @media (pointer: fine) {
   body.vsplay.vsWide #vsHud {
@@ -761,13 +761,13 @@ body:not(.vsplay) .panel h3 {
 body.wide:not(.vsplay) .score-panel .score {
   font-size: max(9px, calc(var(--u) * 1.19)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.wide:not(.vsplay) .score-panel .mini .v,
 body.wide:not(.vsplay) .score-panel .duo .v {
   font-size: max(7px, calc(var(--u) * 0.73)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.wide:not(.vsplay) .score-panel .mini .k,
 body.wide:not(.vsplay) .score-panel .duo .k {
@@ -778,13 +778,13 @@ body.wide:not(.vsplay) .trio-panel {
 }
 body.wide:not(.vsplay) .trio-panel .trio {
   display: flex !important;
-  flex-direction: column-reverse !important;
+  flex-direction: column-reverse;
   gap: calc(var(--u) * 0.18);
   text-align: left !important;
 }
 body.wide:not(.vsplay) .trio-panel .trio > div {
   display: flex !important;
-  align-items: center !important;
+  align-items: center;
   justify-content: space-between !important;
   gap: calc(var(--u) * 0.16);
 }
@@ -792,7 +792,7 @@ body.wide:not(.vsplay) .trio-panel .trio .v {
   order: 2 !important;
   flex: 0 0 auto;
   transform: none;
-  line-height: 1.15 !important;
+  line-height: 1.15;
   height: auto !important;
   font-size: max(7px, calc(var(--u) * 0.87)) !important;
 }
@@ -854,7 +854,7 @@ body:has(.overlay:not(.hidden)) #vsHud2,
 body:not(.playing):not(.vsplay) #vsHud,
 body:not(.playing):not(.vsplay) #vsHud2 {
   display: none !important;
-  visibility: hidden !important;
+  visibility: hidden;
 }
 body.vsplay.splitMob:not(.revsplit) #vsHud2 {
   display: none !important;
@@ -871,9 +871,9 @@ body.vsplay.splitMob.revsplit #vsHud {
 }
 body.vsplay.splitMob.revsplit #vsHud2 {
   display: flex !important;
-  bottom: auto !important;
-  left: auto !important;
-  right: 6px !important;
+  bottom: auto;
+  left: auto;
+  right: 6px;
   max-width: 46vw;
   margin: 0 !important;
   top: calc(var(--dvh, 100vh) / 2 + var(--hdrH) / 4);
@@ -985,7 +985,7 @@ body.vsplay.vsWide .trio-panel .trio .k {
     gap: calc(var(--u) * 0.18);
   }
   body.vsplay.vsWide .trio-panel .trio .v {
-    line-height: 1.15 !important;
+    line-height: 1.15;
   }
   body.vsplay.vsWide .trio-panel .trio .k {
     line-height: 1.1 !important;
@@ -1117,8 +1117,8 @@ body.vsplay.splitMob.revsplit #vsHud {
 body.vsplay.splitMob.revsplit #vsHud2 {
   display: flex !important;
   top: calc(var(--dvh, 100vh) / 2 + var(--hdrH) / 4);
-  left: auto !important;
-  right: 6px !important;
+  left: auto;
+  right: 6px;
   transform: translateY(-50%) rotate(180deg);
   max-width: 46vw;
 }
@@ -1178,7 +1178,7 @@ body.practice.practice-default .stage {
 #vsHud2 .mpc b,
 #vsHud .mpc .mpc-v,
 #vsHud2 .mpc .mpc-v {
-  line-height: 1 !important;
+  line-height: 1;
 }
 #vsHud .mpc .mpc-v,
 #vsHud2 .mpc .mpc-v {
@@ -1193,7 +1193,7 @@ body.practice.practice-default .stage {
 body.vsplay .trio-panel .trio .v,
 body.vsplay.splitMob .col-left > .trio-panel .trio .v,
 body.vsplay.splitMob .bot-col-left > .trio-panel .trio .v {
-  line-height: 1 !important;
+  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1201,7 +1201,7 @@ body.vsplay.splitMob .bot-col-left > .trio-panel .trio .v {
 }
 .score-panel .mini .v,
 .score-panel .duo .v {
-  line-height: 1 !important;
+  line-height: 1;
 }
 body.vsplay.splitMob main,
 body.vsplay.splitMob #botArena,

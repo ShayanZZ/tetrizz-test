@@ -6,6 +6,7 @@
 import type { Pool, PoolClient } from "pg";
 import { numberPlaceholders, type Executor, type Param, type Row } from "./executor";
 
+/** How to reach PostgreSQL. */
 export interface PostgresOptions {
   url: string;
   poolMax?: number;
@@ -59,6 +60,7 @@ function executorOver(connection: Queryable, pool: Pool): Executor {
   };
 }
 
+/** Opens a connection pool to PostgreSQL. */
 export async function openPostgres(options: PostgresOptions): Promise<Executor> {
   const { schema } = options;
   if (schema !== undefined && !SCHEMA_NAME.test(schema)) {

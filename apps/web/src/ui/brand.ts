@@ -1,6 +1,14 @@
+/**
+ * The TetriZZ brand mark: the logo drawn on a canvas and as small SVG tiles, and the colours and
+ * match defaults that sit beside it.
+ */
 // @ts-nocheck
 import { isReducedMotion } from "../core/config";
 
+/**
+ * Whether the logo font is being waited for, and what came of it: `_bfState` is 0 while unknown, 1
+ * when usable and 2 when it failed to load.
+ */
 export const brandState = {
   _bfWait: false,
   _bfState: 0,
@@ -393,6 +401,10 @@ function brandFontWhenReady() {
     .catch(fail);
 }
 
+/**
+ * Draws the large logo into `cv`. Waits for its font first and draws nothing if the font cannot be
+ * loaded.
+ */
 export function drawLogoCanvas(cv) {
   const c = cv.getContext("2d"),
     W = cv.width,
@@ -440,6 +452,7 @@ export function drawLogoCanvas(cv) {
   }
 }
 
+/** Puts the brand mark into the header, the install window and the main menu. */
 export function mountBrand() {
   document.querySelectorAll("header .tiles").forEach((t, i) => {
     t.innerHTML = miniSVG("tzb" + i, false);
@@ -469,10 +482,12 @@ export function mountBrand() {
   }
 }
 
+/** The colour of each of the four versus players, by slot. */
 export const PLAYER_COLORS = ["#4257b8", "#c23a55", "#2f9468", "#b89a2e"];
 
 export { MODE_MOD } from "@tetrizz/bot";
 
+/** The versus match setup a new player starts with, and the one a reset returns to. */
 export const VS_DEFAULTS = {
   diff: 5,
   pps: 1,

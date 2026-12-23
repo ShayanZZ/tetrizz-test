@@ -16,6 +16,7 @@ import type { TelemetryDevice } from "@tetrizz/protocol";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
+/** The browser features the page's telemetry is built from. */
 export interface PageEnv {
   /** This page's id and secret key; null when the identity could not be made. */
   identity: { id: string; key: string } | null;
@@ -110,6 +111,7 @@ async function send(env: PageEnv, request: HttpRequest): Promise<HttpResponse> {
   }
 }
 
+/** Builds the telemetry client on the browser's own features. */
 export function createPageTelemetry(env: PageEnv): TelemetryClient {
   const sendBeacon = env.sendBeacon;
   return createTelemetryClient({
@@ -144,6 +146,7 @@ export function createPageTelemetry(env: PageEnv): TelemetryClient {
   });
 }
 
+/** Something that page lifecycle listeners can be added to. */
 export interface PageEvents {
   addEventListener(type: string, listener: () => void): void;
 }

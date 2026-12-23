@@ -15,6 +15,7 @@ import { createPageTelemetry, watchPage } from "./page";
 
 let client: TelemetryClient | null = null;
 
+/** The page's telemetry client, or null before it was set up. */
 export function pageTelemetry(): TelemetryClient | null {
   return client;
 }

@@ -51,6 +51,10 @@ import {
 } from "../net/online-sync";
 import { AUTO_REJOIN_MS } from "../replay/replay";
 
+/**
+ * Startup: connects the game's events to online play and wires the online lobby and pause controls.
+ */
+
 ["pointerdown", "keydown"].forEach(function (ev) {
   window.addEventListener(
     ev,

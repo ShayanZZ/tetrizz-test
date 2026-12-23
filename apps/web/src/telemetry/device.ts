@@ -12,6 +12,7 @@ import type {
   TelemetryDisplayMode,
 } from "@tetrizz/protocol";
 
+/** The part of `navigator.userAgentData` that is read. */
 export interface UserAgentDataLike {
   mobile?: boolean;
   platform?: string;
@@ -52,11 +53,13 @@ const plain = (value: unknown): string | undefined => {
   return PLAIN.test(trimmed) ? trimmed : undefined;
 };
 
+/** Whether the game runs from a single file, as an installed app or in a browser tab. */
 export function displayModeOf(env: DeviceEnv): TelemetryDisplayMode {
   if (env.protocol === "file:") return "single-file";
   return env.standalone === true ? "pwa" : "browser";
 }
 
+/** Sorts the device into mobile, tablet, desktop or unknown. */
 export function deviceClassOf(env: DeviceEnv): TelemetryDeviceClass {
   const short = Math.min(env.screenWidth ?? 0, env.screenHeight ?? 0);
   const touch = env.coarsePointer === true || (env.maxTouchPoints ?? 0) > 1;

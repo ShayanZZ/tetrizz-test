@@ -29,6 +29,7 @@ import type {
   SessionRecord,
 } from "./types";
 
+/** What the repository runs on. */
 export interface RepositoryOptions {
   driver: DriverName;
   db: Executor;
@@ -122,6 +123,7 @@ const UPSERT_PLAYER = `INSERT INTO players (id, first_seen, last_seen) VALUES (?
 const PURGEABLE_DAY = "(%c - %c % 86400000) IN (SELECT day_start FROM rollup_days)";
 const purgeable = (column: string): string => PURGEABLE_DAY.replaceAll("%c", column);
 
+/** Creates the `Repository` over a database that is already open. */
 export function createRepository(options: RepositoryOptions): Repository {
   const { db, now } = options;
   const vacuumPages = options.vacuumPages ?? 2000;

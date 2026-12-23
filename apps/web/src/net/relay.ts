@@ -37,6 +37,12 @@ import {
 import { handleHostDeparture, hostProgressDecision, markOnlineLeft } from "./online-sync";
 import { netConfig } from "./net-config";
 
+/**
+ * The MQTT relay: rooms run by the host's page over a public broker, and the handlers of most match
+ * events.
+ */
+
+/** Sends an event over the direct links: the host to every guest, a guest to the host. */
 export function relaySend(event, payload) {
   const msg = { event: event, payload: payload };
   if (onlineSessionState.isOnlineHost) {
@@ -56,12 +62,14 @@ export function relaySend(event, payload) {
   }
 }
 
+/** Sends the current player list to everyone. */
 export function relayPushRoster() {
   renderOnlineLists();
   netSend("roster", { players: onlineSessionState.onlinePlayersList });
   mqSend("roster", { players: onlineSessionState.onlinePlayersList });
 }
 
+/** Forgets the direct links and the join in progress. */
 export function relayTeardown() {
   if (RELAY.joinTimer) {
     clearTimeout(RELAY.joinTimer);
@@ -75,6 +83,7 @@ export function relayTeardown() {
   RELAY.conns.clear();
 }
 
+/** Drops the direct link of one player. */
 export function relayDestroyConnFor(pid) {
   RELAY.conns.delete(pid);
 }
@@ -84,6 +93,9 @@ function relayPlayerName(pid) {
   return r ? r.username : "PLAYER";
 }
 
+/**
+ * Garbage sent by a player: queued here when this player is the target, otherwise only counted.
+ */
 export function onNetAttack(p) {
   if (!p || p.sender === onlineSessionState.myPlayerId) return;
   if (p.target === onlineSessionState.myPlayerId) {
@@ -95,6 +107,7 @@ export function onNetAttack(p) {
   }
 }
 
+/** Another player's state report. */
 export function onNetState(p) {
   if (p && p.sender !== onlineSessionState.myPlayerId) {
     if (p.board) {
@@ -134,6 +147,7 @@ export function onNetState(p) {
   }
 }
 
+/** A player topped out in this round. */
 export function onNetGameOver(p) {
   p = p || {};
   if (typeof p.rnd === "number" && p.rnd !== versusLobbyState.vsRound) return;
@@ -141,12 +155,14 @@ export function onNetGameOver(p) {
   if (st && st.alive) stTopOut(st);
 }
 
+/** A player left the match. */
 export function onNetLeft(p) {
   p = p || {};
   if (p.sender === onlineSessionState.myPlayerId) return;
   markOnlineLeft(p.sender, leftBannerText(p.name || defaultPlayerName()));
 }
 
+/** The host removed a player, who may be this one. */
 export function onNetKick(p) {
   p = p || {};
   if (!p.target) return;
@@ -157,6 +173,7 @@ export function onNetKick(p) {
   markOnlineLeft(p.target, kickedBannerText());
 }
 
+/** The host started a match: takes the seed, the rules and the order. */
 export function onNetStart(p) {
   if (!p) return;
   const _rc2 = document.getElementById("onlineReconnecting");
@@ -192,6 +209,7 @@ export function onNetStart(p) {
   startOnlineMatch(p.order || []);
 }
 
+/** A round is over or the match has ended. */
 export function onNetProgress(p) {
   if (!p) return;
   if (
@@ -216,6 +234,7 @@ export function onNetProgress(p) {
   }
 }
 
+/** The player list, from the own server or from the host. */
 export function onNetRoster(p) {
   if (p && onlineSessionState.netMode === "server") {
     applyServerRoster(p);
@@ -245,6 +264,7 @@ export function onNetRoster(p) {
   }
 }
 
+/** The host changed the room's rules. */
 export function onNetSettings(p) {
   if (!p || onlineSessionState.isOnlineHost) return;
   if (p.hostId) onlineSessionState.onlineHostId = p.hostId;
@@ -300,6 +320,7 @@ function settleJoin(result: JoinRoomResult): void {
   if (waiter) waiter(result);
 }
 
+/** Reopens a relay room that this page hosted before a reload. */
 export function relayResumeRoom(lr) {
   if (!lr || !lr.room) return;
   onlineSessionState.netMode = "p2p";
@@ -331,6 +352,7 @@ export function relayResumeRoom(lr) {
   }, 1500);
 }
 
+/** State of the MQTT connection and of the room on it. */
 export const MQ = {
   client: null,
   connected: false,
@@ -348,10 +370,12 @@ export const MQ = {
   dead: new Set(),
 };
 
+/** The topic prefix of the current room. */
 export function mqTopicBase() {
   return "tzz/" + (MQ.room || onlineSessionState.onlineRoomId || "");
 }
 
+/** Publishes to everyone in the room. */
 export function mqPub(obj) {
   if (MQ.client && MQ.connected && MQ.room) {
     try {
@@ -362,6 +386,7 @@ export function mqPub(obj) {
   }
 }
 
+/** Publishes a game event: the host to everyone, a guest to the host. */
 export function mqSend(event, payload) {
   if (!MQ.client || !MQ.connected || !MQ.room) return;
   const topic = mqTopicBase() + (onlineSessionState.isOnlineHost ? "/all" : "/host");
@@ -380,6 +405,7 @@ export function mqSend(event, payload) {
   }
 }
 
+/** Leaves the room on the broker and closes the connection. */
 export function mqTeardown() {
   if (MQ.pingT) {
     clearInterval(MQ.pingT);
@@ -577,6 +603,7 @@ async function mqJoin(roomId, pwd) {
   mqTryBroker(false);
 }
 
+/** Host only: takes a player off the list; `announce` also tells the others that they left. */
 export function mqRemovePlayer(pid, announce) {
   if (!pid || !onlineSessionState.onlinePlayersList.some((p) => p.id === pid)) return;
   const nm = relayPlayerName(pid);
@@ -980,6 +1007,7 @@ function mqOnMessage(topic, buf) {
 
 const _scriptCache = {};
 
+/** Adds a script tag once per address and resolves when it has loaded. */
 export function loadScriptWithSri(src, integrity, crossOrigin) {
   if (_scriptCache[src]) return _scriptCache[src];
   _scriptCache[src] = new Promise((res, rej) => {

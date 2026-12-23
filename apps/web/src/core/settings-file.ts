@@ -9,11 +9,18 @@
 
 import type { MessageKey } from "../i18n/locales/en";
 
+/** Marks a file as written by this game. */
 export const SETTINGS_FILE_APP = "TetriZZ";
+
+/** Marks the file as a settings file. */
 export const SETTINGS_FILE_KIND = "settings";
 /** Bump when the file layout changes; an older game refuses a newer file instead of misreading it. */
 export const SETTINGS_FILE_VERSION = 1;
+
+/** Largest settings file that is read. */
 export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
+
+/** Longest single value accepted from a file. */
 export const SETTINGS_VALUE_MAX_CHARS = 64 * 1024;
 
 /**
@@ -68,8 +75,10 @@ export const SETTINGS_GROUPS = [
   },
 ] as const;
 
+/** The storage keys a settings file may carry. */
 export const SETTINGS_FILE_KEYS: readonly string[] = SETTINGS_GROUPS.flatMap((g) => g.keys);
 
+/** The contents of an exported settings file. */
 export interface SettingsFile {
   app: typeof SETTINGS_FILE_APP;
   kind: typeof SETTINGS_FILE_KIND;
@@ -78,9 +87,11 @@ export interface SettingsFile {
   settings: Record<string, string>;
 }
 
+/** Why a file could not be imported. */
 export type SettingsFileError =
   "too-large" | "not-json" | "wrong-file" | "newer-version" | "no-settings";
 
+/** The result of reading a settings file. */
 export type ParsedSettingsFile =
   | { ok: true; entries: Record<string, string>; skipped: number; groups: MessageKey[] }
   | { ok: false; error: SettingsFileError };

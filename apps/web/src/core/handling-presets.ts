@@ -8,6 +8,7 @@
 
 import { LIMITS } from "./limits";
 
+/** The three handling settings a preset stores. */
 export interface HandlingValues {
   /** Delayed Auto Shift in ms. */
   das: number;
@@ -17,16 +18,21 @@ export interface HandlingValues {
   sdf: number | null;
 }
 
+/** A named set of handling values. */
 export interface HandlingPreset extends HandlingValues {
   name: string;
 }
 
+/** Allowed ranges of DAS and ARR. */
 export const HANDLING_LIMITS = {
   das: LIMITS.das,
   arr: LIMITS.arr,
 } as const;
 
+/** Longest preset name, in characters. */
 export const HANDLING_PRESET_NAME_MAX = 14;
+
+/** Most presets a player can save. */
 export const HANDLING_PRESET_MAX = 12;
 
 /** Ships with the game. Cannot be deleted or overwritten; the names are reserved. */
@@ -37,6 +43,7 @@ export const BUILTIN_HANDLING_PRESETS: readonly HandlingPreset[] = [
   { name: "INSTANT", das: 90, arr: 0, sdf: null },
 ];
 
+/** What saving a preset did, or why it was refused. */
 export type SaveStatus = "added" | "updated" | "full" | "reserved";
 
 function clampInt(n: number, min: number, max: number): number {
@@ -54,6 +61,7 @@ export function sanitizePresetName(raw: unknown): string {
     .trim();
 }
 
+/** Whether a built-in preset already has this name. */
 export function isReservedName(name: string): boolean {
   return BUILTIN_HANDLING_PRESETS.some((p) => p.name === name);
 }
@@ -87,6 +95,7 @@ export function normalizeHandling(v: unknown, sdfOpts: readonly number[]): Handl
   };
 }
 
+/** Validates a stored or imported preset; null when its name or values are unusable. */
 export function normalizePreset(v: unknown, sdfOpts: readonly number[]): HandlingPreset | null {
   if (!v || typeof v !== "object") return null;
   const name = sanitizePresetName((v as Record<string, unknown>).name);
@@ -118,6 +127,7 @@ export function parseUserPresets(raw: string | null, sdfOpts: readonly number[])
   return out;
 }
 
+/** The player's presets as the JSON text that is stored. */
 export function serializeUserPresets(list: readonly HandlingPreset[]): string {
   return JSON.stringify(list.map((p) => ({ name: p.name, das: p.das, arr: p.arr, sdf: p.sdf })));
 }
@@ -138,6 +148,7 @@ export function upsertPreset(
   return { list: [...list, { ...preset }], status: "added" };
 }
 
+/** The list without the preset of that name. */
 export function removePreset(list: readonly HandlingPreset[], name: string): HandlingPreset[] {
   return list.filter((p) => p.name !== name);
 }

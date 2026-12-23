@@ -27,9 +27,7 @@
   color: var(--mdim);
 }
 .overlay .m-best {
-  font:
-    600 min(2.1vh, 3.6vw, 15px)/1.4 "IBM Plex Mono",
-    monospace;
+  font: 600 min(2.1vh, 3.6vw, 15px)/1.4 var(--font-mono);
   letter-spacing: 0.1em;
 }
 .overlay .m-best .nb {
@@ -59,7 +57,7 @@
 }
 .menu-scroll::-webkit-scrollbar-thumb {
   background: rgba(var(--acchi-rgb), 0.35);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .menu-screen {
   display: none;
@@ -98,9 +96,7 @@
   gap: min(1.2vh, 9px);
 }
 .m-title {
-  font:
-    700 min(10vh, 15vw, 96px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(10vh, 15vw, 96px)/1 var(--font-display);
   letter-spacing: 0.06em;
   text-align: center;
   color: var(--logo-blue);
@@ -150,13 +146,13 @@
 }
 #ovPause .mm-continue,
 #ovOnlinePause .mm-continue {
-  width: 100% !important;
+  width: 100%;
   max-width: min(94vw, 860px) !important;
   margin: 0 auto min(1.4vh, 12px) !important;
-  box-sizing: border-box !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 #ovPause .mm-grid,
 #ovOnlinePause .mm-grid,
@@ -166,22 +162,22 @@
   max-width: min(94vw, 860px) !important;
   margin-left: auto !important;
   margin-right: auto !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 #ovOnlinePause .op-row {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: min(1.5vh, 12px) !important;
-  width: 100% !important;
+  width: 100%;
   max-width: min(94vw, 860px) !important;
   margin: min(1.2vh, 10px) auto 0 !important;
-  align-items: stretch !important;
+  align-items: stretch;
 }
 #ovOnlinePause.with-lobby .op-row {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #ovOnlinePause .op-row .mm-card {
-  min-width: 0 !important;
+  min-width: 0;
 }
 #ovOnlinePause .op-row #onlinePauseLobbyBtn {
   display: none !important;
@@ -201,11 +197,11 @@
     gap: 8px !important;
   }
   #ovOnlinePause:not(.with-lobby) .op-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #ovOnlinePause.with-lobby .op-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    grid-template-areas: "options controls" "lobby leave" !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "options controls" "lobby leave";
   }
   #ovOnlinePause.with-lobby .op-row .mm-options,
   #ovOnlinePause.with-lobby .op-row [data-nav="options"] {
@@ -228,7 +224,7 @@
   }
   #ovOnlinePause .op-row .mm-label {
     font-size: max(9px, min(2.1vh, 3.2vw, 13px)) !important;
-    line-height: 1.05 !important;
+    line-height: 1.05;
   }
 }
 .m-hero .m-title {

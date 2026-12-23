@@ -8,13 +8,13 @@ body.vsplay.splitMob .panel h3 {
 body.vsplay.splitMob .score-panel .score {
   font-size: max(9px, calc(var(--u) * 1.19)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.vsplay.splitMob .score-panel .mini .v,
 body.vsplay.splitMob .score-panel .duo .v {
   font-size: max(7px, calc(var(--u) * 0.73)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.vsplay.splitMob .score-panel .mini .k,
 body.vsplay.splitMob .score-panel .duo .k {
@@ -22,13 +22,13 @@ body.vsplay.splitMob .score-panel .duo .k {
 }
 body.vsplay.splitMob .trio-panel .trio {
   display: flex !important;
-  flex-direction: column-reverse !important;
+  flex-direction: column-reverse;
   gap: calc(var(--u) * 0.24);
   text-align: left !important;
 }
 body.vsplay.splitMob .trio-panel .trio > div {
   display: flex !important;
-  align-items: center !important;
+  align-items: center;
   justify-content: space-between !important;
   gap: calc(var(--u) * 0.16);
 }
@@ -36,7 +36,7 @@ body.vsplay.splitMob .trio-panel .trio .v {
   order: 2 !important;
   flex: 0 0 auto;
   transform: none;
-  line-height: 1.3 !important;
+  line-height: 1.3;
   height: auto !important;
   font-size: max(7px, calc(var(--u) * 0.87)) !important;
 }
@@ -68,13 +68,13 @@ body.vsplay.mobOnMulti main .panel h3 {
 body.vsplay.mobOnMulti main .score-panel .score {
   font-size: max(9px, calc(var(--u) * 1.19)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.vsplay.mobOnMulti main .score-panel .mini .v,
 body.vsplay.mobOnMulti main .score-panel .duo .v {
   font-size: max(7px, calc(var(--u) * 0.73)) !important;
   height: auto !important;
-  line-height: 1.25 !important;
+  line-height: 1.25;
 }
 body.vsplay.mobOnMulti main .score-panel .mini .k,
 body.vsplay.mobOnMulti main .score-panel .duo .k {
@@ -82,21 +82,21 @@ body.vsplay.mobOnMulti main .score-panel .duo .k {
 }
 body.vsplay.mobOnMulti main .trio-panel .trio {
   display: flex !important;
-  flex-direction: column-reverse !important;
+  flex-direction: column-reverse;
   gap: calc(var(--u) * 0.24);
   text-align: left !important;
 }
 body.vsplay.mobOnMulti main .trio-panel .trio > div {
   display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
+  align-items: center;
+  justify-content: space-between;
   gap: calc(var(--u) * 0.16);
 }
 body.vsplay.mobOnMulti main .trio-panel .trio .v {
   order: 2 !important;
   flex: 0 0 auto;
   transform: none;
-  line-height: 1.3 !important;
+  line-height: 1.3;
   height: auto !important;
   font-size: max(7px, calc(var(--u) * 0.87)) !important;
 }
@@ -125,7 +125,7 @@ body.replayClean #replayControls {
   pointer-events: none;
 }
 #replayExitBtn {
-  color: #f5546b;
+  color: var(--danger-text);
   border-color: rgba(245, 84, 107, 0.45);
   letter-spacing: 0.12em;
 }
@@ -205,7 +205,7 @@ body.replayClean #replayControls {
   font: 600 11px/1 "IBM Plex Mono";
   padding: 7px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--chip-bg);
   color: var(--mut2);
   cursor: pointer;
@@ -221,7 +221,7 @@ body.replayClean #replayControls {
   letter-spacing: 0.06em;
   padding: 9px 22px 9px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: #1a2130;
   color: #dfe7f3;
   cursor: pointer;
@@ -294,7 +294,7 @@ body.replayClean #replayControls {
 }
 .replay-card {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-g);
   padding: 12px 14px;
   display: flex;
@@ -329,7 +329,7 @@ body.replayClean #replayControls {
   font: 700 12px/1 "Chakra Petch";
   letter-spacing: 0.08em;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--txt);
@@ -353,6 +353,6 @@ body.replayClean #replayControls {
   padding: 10px;
 }
 .rp-btn.danger {
-  color: #f5546b;
+  color: var(--danger-text);
   border-color: rgba(245, 84, 107, 0.35);
 }

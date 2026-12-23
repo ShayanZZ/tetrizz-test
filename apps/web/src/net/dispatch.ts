@@ -1,5 +1,10 @@
 import type { NetEventName } from "@tetrizz/protocol";
 
+/**
+ * Routing of incoming network events to their handlers, shared by every transport.
+ */
+
+/** Handles the payload of one kind of event. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each handler checks its own payload
 export type NetHandler = (payload: any) => void;
 

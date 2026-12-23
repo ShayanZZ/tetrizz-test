@@ -29,6 +29,7 @@ export const NET_EVENTS = [
   "closed",
 ] as const;
 
+/** The name of a message one player sends to the others in a room. */
 export type NetEventName = (typeof NET_EVENTS)[number];
 
 /** Why a host refuses a join request. */
@@ -69,6 +70,7 @@ export interface AckMessage {
   v?: number;
 }
 
+/** The host refuses a player who asks to enter. */
 export interface DenyMessage {
   t: "deny";
   to: string;
@@ -83,11 +85,13 @@ export interface EventMessage {
   payload: unknown;
 }
 
+/** Asks the others to answer, to measure the round trip. */
 export interface PingMessage {
   t: "ping";
   from: string;
 }
 
+/** Announces who is in the room and in which role. */
 export interface PresenceMessage {
   t: "presence";
   from: string;
@@ -95,24 +99,28 @@ export interface PresenceMessage {
   role: string;
 }
 
+/** The host is gone, so another player has to take over. */
 export interface HostLeftMessage {
   t: "host-left";
   from: string;
   gen?: number;
 }
 
+/** The host hands the role to `newHost`. */
 export interface HostTransferMessage {
   t: "host-transfer";
   newHost: string;
   from: string;
 }
 
+/** A host that was away is back and takes the role again. */
 export interface HostResumeMessage {
   t: "host-resume";
   from: string;
   gen: number;
 }
 
+/** A player leaves. */
 export interface ByeMessage {
   t: "bye";
   from: string;

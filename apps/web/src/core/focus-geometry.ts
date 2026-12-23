@@ -1,8 +1,8 @@
 /**
  * Which control the focus moves to when the player presses an arrow key or the d-pad.
  *
- * Pure: the page measures the controls and passes their boxes in. It grew out of the mode-card
- * movement of the start menu (v1.2.0) and now serves every screen and window.
+ * Pure: the page measures the controls and passes their boxes in, so one rule serves every screen
+ * and window.
  */
 
 export type NavDir = "up" | "down" | "left" | "right";

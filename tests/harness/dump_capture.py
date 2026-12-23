@@ -1,4 +1,4 @@
-"""Records the text of the capture window (Phase 10e-2b-2d): the notes for a missing or unreadable image,
+"""Records the text of the capture window: the notes for a missing or unreadable image,
 for a screen capture that is not supported, cancelled, waiting for a choice or running (and the note
 after its frame froze), for a camera that is not there, for a selection that is missing or too small,
 for an area with no blocks, the preview's info line for five generated screenshots (a full board, a

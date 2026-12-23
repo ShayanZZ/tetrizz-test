@@ -20,6 +20,7 @@ export interface RoomRef {
   myId: string;
 }
 
+/** What a backend needs to take this player out of a room. */
 export interface LeaveRequest extends RoomRef {
   myName: string;
   isHost: boolean;
@@ -29,10 +30,12 @@ export interface LeaveRequest extends RoomRef {
   players: readonly RoomPlayer[];
 }
 
+/** Makes another player the host. */
 export interface SetHostRequest extends RoomRef {
   newHost: string;
 }
 
+/** Changes the password of a room. */
 export interface SetPasswordRequest extends RoomRef {
   /** The new password; empty removes it. */
   password: string;
@@ -40,12 +43,14 @@ export interface SetPasswordRequest extends RoomRef {
   settings: Record<string, unknown>;
 }
 
+/** Stores this player's seat state where the backend keeps one. */
 export interface SaveStateRequest {
   myId: string;
   /** The seat's `state` object as the lobby holds it (role, joined, ready). */
   state: unknown;
 }
 
+/** Removes a player from the room. */
 export interface KickRequest extends RoomRef {
   targetId: string;
 }
@@ -56,6 +61,7 @@ export interface ListRoomsRequest {
   myName: string;
 }
 
+/** The public rooms of a backend, or why there is no list. */
 export type ListRoomsResult =
   | { ok: true; rooms: PublicRoomInfo[]; total: number }
   | {
@@ -67,6 +73,7 @@ export type ListRoomsResult =
       reason: "unavailable" | "unreachable" | "busy" | "failed";
     };
 
+/** What a backend needs to open a room. */
 export interface CreateRoomRequest extends RoomRef {
   /** The code the caller chose for the room. */
   roomId: string;
@@ -84,6 +91,7 @@ export interface CreateRoomRequest extends RoomRef {
   now: number;
 }
 
+/** The new room and its host, or why it was not opened. */
 export type CreateRoomResult =
   | { ok: true; roomId: string; hostId: string }
   | {
@@ -95,6 +103,7 @@ export type CreateRoomResult =
       reason: "unavailable" | "failed" | "manual";
     };
 
+/** What a backend needs to enter a room. */
 export interface JoinRoomRequest extends RoomRef {
   roomId: string;
   myName: string;
@@ -115,6 +124,7 @@ export interface JoinedRoom {
   settings: Record<string, unknown>;
 }
 
+/** The room entered, or why it was refused. */
 export type JoinRoomResult =
   | ({ ok: true } & JoinedRoom)
   | {
@@ -131,6 +141,10 @@ export type JoinRoomResult =
       pwdH?: string;
     };
 
+/**
+ * One way of having rooms (LAN, relay, Supabase, own server, memory), behind one interface the
+ * lobby uses.
+ */
 export interface RoomBackend {
   readonly kind: TransportKind;
   /** The message path of this backend; closing the room closes it. */
@@ -174,6 +188,7 @@ export function nextHostCandidate(
   return null;
 }
 
+/** One player of a room held in memory, with what that player currently sees. */
 export interface MemoryRoomPeer {
   readonly id: string;
   readonly backend: RoomBackend;
@@ -191,6 +206,7 @@ export interface MemoryRoomPeer {
   leave(announce?: boolean): void | Promise<void>;
 }
 
+/** A room held in memory, for tests. */
 export interface MemoryRoom {
   /** Opens the room with this peer as host; `settings` are what a joining peer is told. */
   create(peerId: string, name: string, settings?: Record<string, unknown>): MemoryRoomPeer;
@@ -200,6 +216,7 @@ export interface MemoryRoom {
   peer(peerId: string, name: string, role?: string): MemoryRoomPeer;
 }
 
+/** The room code of a room held in memory. */
 export const MEMORY_ROOM_ID = "MEMORY";
 
 interface Seat {

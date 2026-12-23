@@ -1,3 +1,5 @@
+/** HTML escaping for text that is put into markup. */
+
 const ENTITIES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",

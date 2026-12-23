@@ -10,12 +10,14 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { PasswordRules } from "@tetrizz/protocol";
 
+/** The work factors of scrypt. */
 export interface ScryptCost {
   N: number;
   r: number;
   p: number;
 }
 
+/** The work factors in production. */
 export const DEFAULT_SCRYPT_COST: ScryptCost = { N: 16384, r: 8, p: 1 };
 
 const KEY_BYTES = 32;
@@ -25,6 +27,7 @@ const MAX_MEMORY = 256 * 1024 * 1024;
 
 const isPowerOfTwo = (n: number): boolean => Number.isInteger(n) && n > 1 && (n & (n - 1)) === 0;
 
+/** Room passwords kept as salted scrypt hashes, never as text. */
 export function createScryptPasswords(cost: ScryptCost = DEFAULT_SCRYPT_COST): PasswordRules {
   return {
     hash(plain) {

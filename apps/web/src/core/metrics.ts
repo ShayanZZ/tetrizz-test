@@ -22,6 +22,7 @@ const meter = {
   pagePlans: 0,
 };
 
+/** Frame timing over the latest frames. */
 export interface FrameStats {
   frames: number;
   fps: number;
@@ -60,6 +61,7 @@ export function recordWorkerPlan(tripMs: number): void {
   meter.workerTripMs = meter.workerPlans === 1 ? tripMs : meter.workerTripMs * 0.9 + tripMs * 0.1;
 }
 
+/** How many bot plans ran on the page and in the worker, and the worker's round-trip time. */
 export function planCounts(): { page: number; worker: number; workerTripMs: number } {
   return { page: meter.pagePlans, worker: meter.workerPlans, workerTripMs: meter.workerTripMs };
 }
@@ -79,6 +81,7 @@ function percentile(values: Float32Array, n: number, share: number): number {
   return view[Math.min(n - 1, Math.floor(share * n))] ?? 0;
 }
 
+/** Summarises the recorded frame times. */
 export function frameStats(): FrameStats {
   const n = meter.filled;
   const medianMs = percentile(gaps, n, 0.5);
@@ -100,6 +103,7 @@ export function resetFrameStats(): void {
   meter.thinkAcc = 0;
 }
 
+/** Thresholds that decide when the quality tier changes. */
 export interface AdaptiveOptions {
   /** Frames slower than this (median, ms) count as slow. */
   slowMs: number;
@@ -112,6 +116,7 @@ export interface AdaptiveOptions {
   maxTier: number;
 }
 
+/** The thresholds the page uses. */
 export const ADAPTIVE_DEFAULTS: AdaptiveOptions = {
   slowMs: 26,
   fastMs: 20,
@@ -160,6 +165,7 @@ export function createAdaptiveController(options: AdaptiveOptions = ADAPTIVE_DEF
   };
 }
 
+/** The current quality tier and whether it may change. */
 export const perfState = {
   /** 0 = full quality, 1 = fewer particles and no floating background, 2 = no particles or bounce. */
   tier: 0,

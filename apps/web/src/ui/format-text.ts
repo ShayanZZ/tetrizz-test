@@ -1,8 +1,8 @@
 /**
  * The numbers the page writes for the player: clock times, dates, file sizes and ping. Digits, the
- * decimal mark and the units come from the language showing (`../i18n`); in English every one of
- * these is exactly what the page wrote before the string table. What is stored, sent or used in a
- * file name never goes through here.
+ * decimal mark and the units come from the language showing (`../i18n`), and
+ * `tests/unit/number-text.test.ts` pins the English forms. What is stored, sent or used in a file
+ * name never goes through here.
  */
 import { dateTexts, formatFixed, formatInt, tPlain } from "../i18n";
 

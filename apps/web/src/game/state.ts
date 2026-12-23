@@ -1,5 +1,8 @@
 // @ts-nocheck
 
+/** State of the running single board game and of its input. */
+
+/** The board, piece, queue, score and flags of the running game. */
 export const game = {
   board: undefined,
   queue: [],
@@ -54,18 +57,24 @@ export const game = {
   },
 };
 
+/** Number of particles that exist; they are reused. */
 export const PART_POOL_SIZE = 512;
 
+/** The reused particle objects. */
 export const partPool = [];
 
+/** How long the restart control must be held. */
 export const RESTART_HOLD_MS = 1000;
 
+/** Held directions and their DAS and ARR timers. */
 export const input = { left: false, right: false, down: false, dir: 0, dasT: 0, arrT: 0 };
 
+/** Soft drop is on while any of its three sources holds it. */
 export function recomputeSoft() {
   input.down = game.softHeld || game.btnSoft || game.swipeSoft;
 }
 
+/** Actions that can be assigned to each touch gesture. */
 export const GESTURE_ACTS = {
   tap: ["rotateCW", "rotateCCW", "rotate180", "hold", "hard", "none"],
   swipeUp: ["rotate180", "hold", "hard", "rotateCW", "rotateCCW", "none"],

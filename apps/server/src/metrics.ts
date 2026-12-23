@@ -19,6 +19,7 @@ import type { JanitorStatus, JobName } from "./janitor";
 import type { LeaseStats } from "./lease";
 import type { NotifierStats } from "./notifier";
 
+/** Where the figures of `/metrics` are read from at scrape time. */
 export interface MetricSources {
   server(): ServerStats;
   api(): ApiStats | null;
@@ -34,6 +35,7 @@ export interface MetricSources {
   database(): Promise<boolean | null>;
 }
 
+/** The Prometheus registry of the server. */
 export interface Metrics {
   readonly contentType: string;
   render(): Promise<string>;
@@ -41,6 +43,7 @@ export interface Metrics {
   observePing(ms: number): void;
 }
 
+/** Labels that do not change while the server runs. */
 export interface MetricsInfo {
   version: string;
   driver: string;
@@ -49,6 +52,7 @@ export interface MetricsInfo {
 const PING_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5];
 const JOB_BUCKETS = [0.01, 0.05, 0.25, 1, 5, 30, 120];
 
+/** Creates the metrics over their sources. */
 export function createMetrics(sources: MetricSources, info: MetricsInfo): Metrics {
   const registry = new Registry();
   collectDefaultMetrics({ register: registry });
@@ -453,6 +457,10 @@ export function mayReadMetrics(
   return headers.forwarded === undefined && headers.xForwardedFor === undefined;
 }
 
+/**
+ * Adds `GET /metrics` when it is enabled. A caller who may not read it gets 404, as if it did not
+ * exist.
+ */
 export function registerMetricsRoute(
   fastify: FastifyInstance,
   settings: MetricsSettings,

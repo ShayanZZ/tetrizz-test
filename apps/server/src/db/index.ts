@@ -1,10 +1,11 @@
-/** Opens the database: connects, applies migrations and returns the repository. */
+/** The way into the database: the driver is chosen here and nowhere else. */
 import { migrate, bundledMigrations } from "./migrate";
 import { createRepository } from "./repository";
 import { openSqlite } from "./sqlite";
 import { openPostgres } from "./postgres";
 import type { Repository } from "./types";
 
+/** Which database to open, and how. */
 export type DatabaseOptions = { now?: () => number } & (
   | { driver: "sqlite"; path: string }
   | {
@@ -16,6 +17,7 @@ export type DatabaseOptions = { now?: () => number } & (
     }
 );
 
+/** Opens the database: connects, applies migrations and returns the repository. */
 export async function openRepository(options: DatabaseOptions): Promise<Repository> {
   const now = options.now ?? Date.now;
   const db =

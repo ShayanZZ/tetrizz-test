@@ -1,4 +1,8 @@
 // @ts-nocheck
+/**
+ * Turns search results into what a bot does with one piece: whether to hold, which rotations to
+ * press when it appears and where it should end up.
+ */
 import { KI, KJ } from "@tetrizz/core";
 import { CC2W, cc2Eval, cc2H, cc2SearchGen, cc2Sim, cc2ToGame } from "./ten-wide";
 import { wDanger, wEval, wMakeWeights, wSearchGen, wSim } from "./four-wide";
@@ -6,6 +10,10 @@ import { botContext } from "./context";
 import { clamp } from "./math";
 import { MODE_MOD } from "./mode-mod";
 
+/**
+ * The rotation presses that turn rotation `from` into `to`. For a half turn, a bot with `sk` of 0.5
+ * or more presses 180° once and a weaker one presses clockwise twice.
+ */
 export function rotSteps(from, to, sk) {
   const d = (to - from + 4) % 4;
   if (d === 0) return [];
@@ -15,6 +23,11 @@ export function rotSteps(from, to, sk) {
   return ["ccw"];
 }
 
+/**
+ * Plans the current piece on a 10-wide board: decides about hold by comparing the best move of this
+ * piece with the best move of the held or next piece, then returns the move and the actions that
+ * reach it. A generator; see `createPlanGen`.
+ */
 export function* botPlanPureGen(cfg) {
   const c = cfg.c,
     cur = cfg.type;
@@ -148,6 +161,7 @@ export function* botPlanPureGen(cfg) {
   };
 }
 
+/** The 4-wide counterpart of `botPlanPureGen`. */
 export function* botPlanPureWideGen(cfg) {
   const c = cfg.c,
     cur = cfg.type;

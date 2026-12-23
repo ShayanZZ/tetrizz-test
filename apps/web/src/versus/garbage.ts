@@ -1,3 +1,6 @@
+/**
+ * Garbage in a match: attacks, cancelling, queues, gauges and the shared piece stream.
+ */
 // @ts-nocheck
 import { PIECES, fillBagStream } from "@tetrizz/core";
 import { clearWordText, spinLabelText } from "../game/action-labels";
@@ -13,6 +16,7 @@ import { onlineSessionState } from "../net/online-session";
 import { LIMITS } from "../core/limits";
 import { versusGravityG, versusGravityMs } from "@tetrizz/core";
 
+/** Takes station `i`’s next piece from the shared stream and moves its pointer on. */
 export function consumeIdx(i) {
   ensureStream(MP.ptrs[i] + 1);
   const t = versusLobbyState.sharedStream[MP.ptrs[i]];
@@ -20,6 +24,7 @@ export function consumeIdx(i) {
   return t;
 }
 
+/** Takes the next piece for a side (station index, or "P" for the player), in a match or solo. */
 export function consume(side) {
   if (versusLobbyState.vsActive)
     return consumeIdx(typeof side === "number" ? side : side === "P" ? 0 : 1);
@@ -44,6 +49,7 @@ function trimSharedStream() {
   }
 }
 
+/** Extends the shared stream as needed and refills every station’s NEXT queue from it. */
 export function refreshQueuesAll() {
   if (!versusLobbyState.vsActive) return;
   let m = 0;
@@ -57,6 +63,7 @@ export function refreshQueuesAll() {
   trimSharedStream();
 }
 
+/** Refills the NEXT queue, for all stations in a match or for the solo player. */
 export function refreshQueues() {
   if (versusLobbyState.vsActive) {
     refreshQueuesAll();
@@ -70,6 +77,7 @@ export function refreshQueues() {
   trimSharedStream();
 }
 
+/** Sends `A` lines of attack from station `from`, unless a hook intercepts it. */
 export function sendAttack(from, A) {
   if (isIntercepted("sendAttack", from, A)) return;
   sendAttackBody(from, A);
@@ -153,6 +161,7 @@ function sendAttackBody(from, A) {
   setMpGauges();
 }
 
+/** Marks a station as out and records when it died. */
 export function stTopOut(st) {
   if (!st || !st.alive) return;
   st.alive = false;
@@ -169,6 +178,7 @@ export function stTopOut(st) {
   }
 }
 
+/** Raises station `i`’s active garbage into its board, up to 8 lines at a time. */
 export function insertActiveIdx(i) {
   if (!versusLobbyState.vsActive) return false;
   const st = MP.stations[i];
@@ -215,6 +225,7 @@ export function insertActiveIdx(i) {
   return false;
 }
 
+/** The label, style class and colour that announce a lock (spin and lines cleared). */
 export function calcLockLabel(nRows, spin, type) {
   let label = "",
     cls = "",
@@ -243,6 +254,7 @@ export function vsGravMsAt(timeMs) {
   return versusGravityMs(versusLobbyState.vs, timeMs, LIMITS.grav.max);
 }
 
+/** The match’s gravity multiplier, which grows once the margin time has passed. */
 export function vsMult() {
   return (
     versusLobbyState.vs.gMult +
@@ -252,6 +264,7 @@ export function vsMult() {
   );
 }
 
+/** Grows the shared piece stream to at least `n` pieces, with the online generator in online games. */
 export function ensureStream(n) {
   const rng =
     onlineSessionState.onlineRng !== undefined &&
@@ -263,10 +276,12 @@ export function ensureStream(n) {
   fillBagStream(versusLobbyState.sharedStream, n, rng);
 }
 
+/** Forgets what the garbage gauges last showed. */
 export function resetGaugeCache() {
   configState.gaugeWeak = new WeakMap();
 }
 
+/** Updates one garbage gauge from its travelling and pending lines. */
 export function setGaugeEl(el, travel, pending) {
   if (!el) return;
   let gc = configState.gaugeWeak.get(el);
@@ -296,6 +311,7 @@ export function setGaugeEl(el, travel, pending) {
   }
 }
 
+/** Updates the garbage gauge of every station. */
 export function setMpGauges() {
   if (!versusLobbyState.vsActive) return;
   for (let i = 0; i < MP.n; i++) {

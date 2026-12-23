@@ -29,6 +29,7 @@ export interface UpdateContainer {
   addEventListener(type: "controllerchange", listener: () => void): void;
 }
 
+/** What the update flow needs from the page and the browser. */
 export interface UpdateDeps {
   registration: UpdateRegistration;
   container: UpdateContainer;
@@ -53,8 +54,10 @@ export interface UpdateDeps {
 /** Why a check for a new version was asked for. */
 export type UpdateCheckReason = "launch" | "foreground" | "online" | "refused";
 
+/** Where an update currently stands. */
 export type UpdatePhase = "idle" | "checking" | "downloading" | "ready" | "applying";
 
+/** Controls of the update flow. */
 export interface UpdateFlow {
   /** Starts watching the registration. Call once, as soon as the registration exists. */
   start(): void;
@@ -79,6 +82,7 @@ export const UPDATE_NOTICE_TEXT = "Updating TetriZZ…";
 /** The message the service worker listens for. */
 export const SKIP_WAITING_MESSAGE = { type: "SKIP_WAITING" } as const;
 
+/** Looks for a newer version and switches to it when a reload would lose nothing. */
 export function createUpdateFlow(deps: UpdateDeps): UpdateFlow {
   // A page that had no worker in control (the very first visit) is not running old code when the
   // first worker takes over, so that change of control is not an update. Every later change is.

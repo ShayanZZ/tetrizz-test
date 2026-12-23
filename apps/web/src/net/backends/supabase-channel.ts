@@ -54,6 +54,7 @@ export interface RoomChannelMatch {
   vs: Record<string, unknown>;
 }
 
+/** What the handlers of a Supabase room channel need from the page. */
 export interface RoomChannelDeps {
   roomId: string;
   session: RoomChannelSession;
@@ -81,6 +82,7 @@ export interface RoomChannelDeps {
   startMatch(order: string[]): void;
 }
 
+/** The callbacks to subscribe a Supabase room channel with. */
 export interface RoomChannelHandlers {
   onSeatChange(change: RowChange<SeatRowChange>): void;
   onRoomUpdate(change: RowChange<RoomRowChange>): void;
@@ -101,6 +103,7 @@ const READY_ECHO_MS = 2500;
 
 const IN_ROUND = new Set(["playing", "countdown", "vsround"]);
 
+/** Turns row changes of the seats and the room into page actions, such as a kick or a new host. */
 export function createRoomChannelHandlers(deps: RoomChannelDeps): RoomChannelHandlers {
   const { session, match } = deps;
   const inRound = () => IN_ROUND.has(deps.gameState());

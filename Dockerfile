@@ -9,7 +9,7 @@
 # compose.yaml builds server and edge; the release workflow publishes server and web.
 # Versions are looked up live when this file changes (docs/DOCKER.md).
 
-ARG NODE_VERSION=26.15.0
+ARG NODE_VERSION=26.15.1
 ARG CADDY_VERSION=2.11.9
 
 # Only the package manifests, so the dependency layers are reused until a dependency changes.

@@ -38,6 +38,8 @@ import { versusLobbyState } from "../versus/lobby";
 import { wheelPulse } from "../input/keyboard";
 import { onlineSessionState } from "../net/online-session";
 
+/** Startup: keyboard and mouse input, including binding new controls. */
+
 window.addEventListener("keydown", (e) => {
   const code = e.code;
   if (bindingsState.listening) {

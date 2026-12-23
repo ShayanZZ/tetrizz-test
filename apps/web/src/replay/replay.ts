@@ -62,6 +62,11 @@ import { showLanSetupScreen } from "../net/lan";
 import { relayResumeRoom } from "../net/relay";
 import { joinOnlineRoom, keepRejoiningServerRoom, onlineLobbyState } from "../net/online-lobby";
 
+/**
+ * Recording games as replays, playing them back, and storing, exporting and importing them.
+ */
+
+/** The replay being recorded or played, and the playback controls. */
 export const replayState = {
   _autoRoom: null,
   replayData: null,
@@ -86,8 +91,10 @@ export const replayState = {
   _installEvt: null,
 };
 
+/** How long after leaving the page a remembered room is still rejoined by itself. */
 export const AUTO_REJOIN_MS = 15 * 60 * 1000;
 
+/** Returns to a remembered room, in the way its kind of room needs. */
 export function attemptRejoin(lr) {
   if (onlineLobbyState._rejoinAbort) return;
   if (lr && lr.mode === "lan") {
@@ -105,6 +112,7 @@ export function attemptRejoin(lr) {
   joinOnlineRoom(lr ? lr.room : replayState._autoRoom);
 }
 
+/** The state of the recorder. */
 export const RP = {
   active: false,
   data: null,
@@ -114,6 +122,7 @@ export const RP = {
   prevFrame: null,
 };
 
+/** The clock of a replay: match time in versus, otherwise play time. */
 export function rpTime() {
   return Math.round(
     versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive
@@ -122,6 +131,7 @@ export function rpTime() {
   );
 }
 
+/** A board as one string of cell values, row by row. */
 export function rpEncodeBoard(bd) {
   let s = "";
   for (let r = 0; r < configState.ROWS; r++) {
@@ -156,6 +166,7 @@ function rpBuildPiece(p) {
   };
 }
 
+/** Whether the game being recorded has several stations. */
 export function rpIsMulti() {
   return (
     versusLobbyState.vsActive !== undefined &&
@@ -220,6 +231,7 @@ function rpRefreshMetaStations() {
   }
 }
 
+/** Starts recording a round. */
 export function rpBeginRound() {
   if (!RP.data) RP.data = { meta: rpMeta(), rounds: [] };
   RP.active = true;
@@ -421,6 +433,7 @@ function rpCaptureSingle(last) {
   return { f: f, last: last };
 }
 
+/** Records what changed since the last frame; `force` asks for a frame now. */
 export function rpCaptureFrame(force) {
   if (!RP.round) return;
   const multi = rpIsMulti();
@@ -450,10 +463,12 @@ export function rpCaptureFrame(force) {
   if (changed || force) RP.round.frames.push(frame);
 }
 
+/** Records the last state of a round. */
 export function rpFinalCapture() {
   rpCaptureFrame(true);
 }
 
+/** The end record of a solo game, with its closing banner. */
 export function rpSingleEnd() {
   const span = $("goText") ? $("goText").querySelector("span") : null;
   return {
@@ -466,6 +481,7 @@ export function rpSingleEnd() {
   };
 }
 
+/** The end record of a versus round: wins and banners. `stay` keeps the banners up. */
 export function rpMultiEnd(stay) {
   return {
     t: Math.round(versusLobbyState.vsTime),
@@ -478,12 +494,14 @@ export function rpMultiEnd(stay) {
   };
 }
 
+/** Closes the current round with its end record. */
 export function rpEndRound(end) {
   if (!RP.round) return;
   RP.round.end = end || null;
   rpRefreshMetaStations();
 }
 
+/** Stops recording, drops empty rounds and offers to save. */
 export function rpEndMatch() {
   if (!RP.data) return;
   RP.data.rounds = RP.data.rounds.filter((r) => r.frames.length > 0);
@@ -815,6 +833,7 @@ function rpShowRoundBanner() {
   for (const st of MP.stations) stBanner(st, txt, "#2a93a8", "round");
 }
 
+/** Advances playback by `dt` and applies what is due. */
 export function rpTick(dt) {
   if (!replayState.replayPlayback) return;
   versusLobbyState.vsRound = replayState.replayCurrentRound + 1;
@@ -915,6 +934,7 @@ function rpSetupStations(meta) {
   document.body.classList.toggle("vs3P", MP.n === 3);
 }
 
+/** Opens the playback view on a replay. */
 export function startReplay(data) {
   if (!data || !data.rounds || !data.rounds.length) return;
   replayState.replayPlayback = data;
@@ -1018,6 +1038,7 @@ export function startReplay(data) {
   replayShowControls();
 }
 
+/** Leaves playback and returns to the menu. */
 export function exitReplay() {
   replayState.replayPlayback = null;
   replayState.replayAppliedFrame = null;
@@ -1044,6 +1065,7 @@ export function exitReplay() {
   showScreen($("ovStart"), "replays");
 }
 
+/** Play or pause; at the end it starts the round again. */
 export function replayTogglePlay() {
   if (!replayState.replayPlayback) return;
   const round = replayState.replayPlayback.rounds[replayState.replayCurrentRound];
@@ -1063,6 +1085,7 @@ export function replayTogglePlay() {
   replayShowControls();
 }
 
+/** Puts the play or pause icon on its button. */
 export function rpSetPPIcon() {
   const b = $("replayPlayPause");
   if (!b) return;
@@ -1071,6 +1094,7 @@ export function rpSetPPIcon() {
     : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6z"/><path d="M14 5h4v14h-4z"/></svg>';
 }
 
+/** Shows the playback controls and hides them again after three seconds of play. */
 export function replayShowControls() {
   const c = $("replayControls");
   if (c) {
@@ -1087,6 +1111,7 @@ export function replayShowControls() {
   }, 3000);
 }
 
+/** Brings the controls in line with the playback position. */
 export function updateReplayUI() {
   if (!replayState.replayPlayback) return;
   const rounds = replayState.replayPlayback.rounds;
@@ -1152,6 +1177,7 @@ async function rpDecompress(b64) {
   }
 }
 
+/** The replay of a stored entry, unpacked when it was stored compressed. */
 export async function rpEntryData(r) {
   if (r && r.gz && typeof r.data === "string") {
     const d = await rpDecompress(r.data);
@@ -1200,6 +1226,7 @@ export function saveReplayAsking(data, { onDone, onSkip, skipLabel } = {}) {
   });
 }
 
+/** Adds a replay to the stored list. */
 export async function saveReplayToStorage(data) {
   let replays = [];
   try {
@@ -1236,6 +1263,7 @@ export async function saveReplayToStorage(data) {
   }
 }
 
+/** Compresses replays stored in the older form and records their length and size. */
 export async function rpMigrateReplays() {
   let replays = [];
   try {
@@ -1272,6 +1300,7 @@ export async function rpMigrateReplays() {
   }
 }
 
+/** Draws the list of stored replays. */
 export function renderReplaysList() {
   let replays = [];
   try {
@@ -1340,6 +1369,7 @@ export function renderReplaysList() {
   list.querySelectorAll("button").forEach((b) => b.setAttribute("tabindex", "-1"));
 }
 
+/** Saves a replay to a file, compressed when the browser can. */
 export async function downloadReplayFile(data) {
   try {
     const json = JSON.stringify(data);
@@ -1380,6 +1410,7 @@ export async function downloadReplayFile(data) {
   }
 }
 
+/** Reads a replay file, compressed or plain, and plays it. */
 export function loadReplayFromFile(file) {
   const reader = new FileReader();
   reader.onload = async (e) => {
@@ -1412,6 +1443,7 @@ export function loadReplayFromFile(file) {
   reader.readAsArrayBuffer(file);
 }
 
+/** Pointer or key activity during playback brings the controls back. */
 export function replayActivity(ev) {
   if (game.state !== "replay") return;
 
@@ -1423,6 +1455,7 @@ export function replayActivity(ev) {
   replayShowControls();
 }
 
+/** Whether the game runs as an installed app. */
 export const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
   window.matchMedia("(display-mode: minimal-ui)").matches ||

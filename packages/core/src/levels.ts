@@ -1,5 +1,9 @@
-/** Milliseconds per row at the fixed sprint and battle gravity. */
+/** The gravity and level rules of every mode. */
+
+/** Milliseconds per row at the fixed sprint gravity. */
 export const SPRINT_GRAV_MS = 833;
+
+/** Milliseconds per row at the fixed battle gravity. */
 export const BATTLE_GRAV_MS = 833;
 
 /** Milliseconds per row for the classic level curve; never faster than 8 ms. */

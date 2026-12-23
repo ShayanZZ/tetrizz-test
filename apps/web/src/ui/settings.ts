@@ -1,3 +1,7 @@
+/**
+ * The player's options and what hangs on them: loading, saving and cancelling options, the score
+ * list, the mode choice, the key bindings screen and the background pieces.
+ */
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { fxRandom } from "../core/random";
@@ -67,11 +71,16 @@ import {
 } from "./option-labels";
 import { LIMITS } from "../core/limits";
 
+/**
+ * The options as they were when the options screen opened, and the time gathered towards the next
+ * background piece.
+ */
 export const settingsState = {
   optsSnapshot: null,
   floaterAcc: 0,
 };
 
+/** Stores every option. */
 export function saveOpts() {
   try {
     storage.set("tetris_das", configState.DAS);
@@ -101,12 +110,14 @@ export function saveOpts() {
   }
 }
 
+/** Stores the options, the key bindings and the practice setup. */
 export function saveAll() {
   saveOpts();
   saveBindings();
   savePractice();
 }
 
+/** The current options as one string, for comparing and restoring. */
 export function snapOpts() {
   return JSON.stringify({
     DAS: configState.DAS,
@@ -130,10 +141,12 @@ export function snapOpts() {
   });
 }
 
+/** Whether an option has changed since the snapshot was taken. */
 export function optsDirty() {
   return !!settingsState.optsSnapshot && snapOpts() !== settingsState.optsSnapshot;
 }
 
+/** Puts the options back to the snapshot, for leaving the screen without saving. */
 export function restoreOpts() {
   if (!settingsState.optsSnapshot) return;
   try {
@@ -180,6 +193,10 @@ export function restoreOpts() {
   }
 }
 
+/**
+ * Reads the stored options at start, keeping each within its limits and converting values that
+ * older versions stored.
+ */
 export function loadSettings() {
   try {
     const d = parseInt(storage.get("tetris_das"));
@@ -249,6 +266,7 @@ export function loadSettings() {
   }
 }
 
+/** Writes the current values into the option steppers and their toggles. */
 export function refreshOpts() {
   document.querySelectorAll(".step[data-s]").forEach((st) => {
     const s = st.dataset.s;
@@ -289,6 +307,7 @@ export function syncOnlineBackendToggle() {
   });
 }
 
+/** Writes the current state into the toggle buttons of the options. */
 export function syncToggles() {
   document.querySelectorAll("[data-ghost]").forEach((b) => {
     b.textContent = ghostLabel(bindingsState.ghostMode);
@@ -346,6 +365,10 @@ function redrawBlocks() {
   render();
 }
 
+/**
+ * Picks the block shape and redraws the blocks. Ignores a shape that is unknown or that this
+ * browser cannot draw.
+ */
 export function setBlockShape(id: string) {
   if (!BLOCK_SHAPES.includes(id) || (id === "flat" && !HAS_PATH2D)) return;
   configState.blockShape = id;
@@ -353,6 +376,7 @@ export function setBlockShape(id: string) {
   redrawBlocks();
 }
 
+/** Picks the block finish and redraws the blocks. */
 export function setBlockStyle(id: string) {
   if (!BLOCK_FINISHES.includes(id)) return;
   configState.blockStyle = id;
@@ -360,12 +384,14 @@ export function setBlockStyle(id: string) {
   redrawBlocks();
 }
 
+/** Picks the colour theme and redraws the blocks. */
 export function setColorTheme(id: string) {
   if (!COLOR_THEMES.includes(id)) return;
   applyColorTheme(id);
   redrawBlocks();
 }
 
+/** Picks how the ghost piece is shown, and stores it. */
 export function setGhostMode(id: string) {
   if (id !== "off" && id !== "gray" && id !== "color") return;
   bindingsState.ghostMode = id;
@@ -374,6 +400,7 @@ export function setGhostMode(id: string) {
   render();
 }
 
+/** Picks how much the page moves. */
 export function setMotionMode(id: string) {
   if (!MOTION_MODES.includes(id)) return;
   configState.motion = id;
@@ -381,11 +408,13 @@ export function setMotionMode(id: string) {
   syncBg();
 }
 
+/** Picks the online backend, within what this site's configuration offers. */
 export function setOnlineBackend(id: string) {
   configState.onlineBackend = effectiveBackendChoice(netConfig.current, parseBackendChoice(id));
   syncToggles();
 }
 
+/** Shows the volume on every volume slider and label. */
 export function updateVolUI() {
   document.querySelectorAll(".vol-slider").forEach((s) => {
     s.value = game.volume;
@@ -396,11 +425,13 @@ export function updateVolUI() {
   });
 }
 
+/** Follows the volume slider while it is dragged. */
 export function onVolInput(e) {
   game.volume = clamp(+e.target.value, 0, 100);
   updateVolUI();
 }
 
+/** Plays a short tone when the slider is let go, so that the new volume can be heard. */
 export function onVolChange() {
   voice(660, 0.08, "sine", 0.05, { filter: 3000 });
 }
@@ -415,6 +446,7 @@ function loadScores() {
   }
 }
 
+/** Adds the finished game to the stored scores; practice and versus games are not kept. */
 export function saveScoreEntry() {
   if (configState.mode === "practice" || configState.mode === "vsbot") return;
   const a = loadScores();
@@ -434,6 +466,7 @@ export function saveScoreEntry() {
   }
 }
 
+/** The best stored score of a mode (in sprint, the fastest finished run), or null. */
 export function bestFor(m) {
   if (m === "practice" || m === "vsbot") return null;
   const a = loadScores().filter((e) => e.m === m);
@@ -448,6 +481,7 @@ export function bestFor(m) {
   return a[0];
 }
 
+/** Draws the stored scores of mode `m` into every score list; practice shows the endless ones. */
 export function renderScoreList(m) {
   if (m === "practice") m = "endless";
   document
@@ -483,6 +517,7 @@ export function renderScoreList(m) {
   });
 }
 
+/** Deletes all stored scores and redraws what showed them. */
 export function clearScores() {
   try {
     storage.remove("tetris_scores");
@@ -494,6 +529,7 @@ export function clearScores() {
   updateModeCards();
 }
 
+/** Switches between the light and dark theme and stores the choice. */
 export function setTheme(t) {
   try {
     storage.set("tetris_theme", t);
@@ -509,6 +545,7 @@ export function setTheme(t) {
   if (csMeta) csMeta.content = "dark light";
 }
 
+/** Shows the practice buttons of the pause and game over screens only in practice. */
 export function syncPracticeButtons() {
   const show = configState.mode === "practice";
   const p = $("pausePracticeBtn");
@@ -517,6 +554,9 @@ export function syncPracticeButtons() {
   if (o) o.style.display = show ? "" : "none";
 }
 
+/**
+ * Adapts the pause and game over screens to versus and online games, where their buttons differ.
+ */
 export function syncVsButtons() {
   const online = onlineSessionState.isOnlineGame !== undefined && onlineSessionState.isOnlineGame;
   const show = configState.mode === "vsbot" || online;
@@ -543,6 +583,7 @@ export function syncVsButtons() {
   }
 }
 
+/** Makes `m` the game mode: sets the board size, stores the choice and updates the screen. */
 export function selectMode(m) {
   if (!MODE_SET.has(m)) return;
   configState.mode = m;
@@ -562,6 +603,7 @@ export function selectMode(m) {
   window.dispatchEvent(new Event("resize"));
 }
 
+/** Writes the best result on each mode card. */
 export function updateModeCards() {
   document.querySelectorAll(".mode-card").forEach((c) => {
     const m = c.dataset.mode;
@@ -586,12 +628,14 @@ const PROMPT_KEY = {
   pad: "controls.pressPad",
 };
 
+/** Waits for the next key, button or click to bind it to the action `id` on the device `dev`. */
 export function startListen(id, dev) {
   bindingsState.listening = { id, dev };
   bindingsState.pending = null;
   renderBindLists();
 }
 
+/** Stops waiting for an input to bind. */
 export function cancelListen() {
   bindingsState.listening = null;
   renderBindLists();
@@ -604,6 +648,10 @@ function afterBind(desc) {
   syncToggles();
 }
 
+/**
+ * Takes the input the player pressed while a binding was waited for. An input already used by
+ * another action is held until the player confirms moving it.
+ */
 export function capture(desc) {
   if (!bindingsState.listening) return;
   const dev = devOf(desc);
@@ -632,6 +680,7 @@ export function capture(desc) {
   renderBindLists();
 }
 
+/** Moves the held input to the new action, taking it from the others. */
 export function confirmPending() {
   if (!bindingsState.pending) return;
   const { id, desc, from } = bindingsState.pending;
@@ -645,11 +694,13 @@ export function confirmPending() {
   renderBindLists();
 }
 
+/** Drops the held input and leaves the bindings as they were. */
 export function cancelPending() {
   bindingsState.pending = null;
   renderBindLists();
 }
 
+/** Removes one input from an action. */
 export function removeBinding(id, k) {
   bindingsState.bindings[id] = bindingsState.bindings[id].filter((d) => descKey(d) !== k);
   rebuildReverse();
@@ -657,6 +708,7 @@ export function removeBinding(id, k) {
   renderBindLists();
 }
 
+/** Puts the inputs of one action back to their defaults. */
 export function resetAction(id) {
   const fb = freshBindings();
   bindingsState.bindings[id] = fb[id];
@@ -665,6 +717,7 @@ export function resetAction(id) {
   renderBindLists();
 }
 
+/** Shows a message on the key bindings screen for a few seconds. */
 export function showNote(m) {
   document.querySelectorAll("[data-bindnote]").forEach((e) => {
     e.textContent = m;
@@ -678,6 +731,10 @@ export function showNote(m) {
   }, 3500);
 }
 
+/**
+ * Shows a message for a few seconds in the note lines named `where`, or in all of them except the
+ * board list's.
+ */
 export function showEditNote(m, where) {
   document
     .querySelectorAll(
@@ -694,6 +751,9 @@ export function showEditNote(m, where) {
   }, 2600);
 }
 
+/**
+ * Draws the key bindings screen; does nothing while it is not in view and no input is being bound.
+ */
 export function renderBindLists() {
   if (bindingsState.menuView !== "controls" && !bindingsState.listening && !bindingsState.pending)
     return;
@@ -855,6 +915,7 @@ function findFloaterSpot(fw, fh, zones, pad) {
   return best;
 }
 
+/** Adds drifting background pieces where the screen has free room, never two of one kind. */
 export function spawnFloater() {
   if (!bindingsState.bgEnabled || isReducedMotion()) return;
   if (activeTypes.size >= floaterMax()) return;
@@ -906,6 +967,10 @@ export function spawnFloater() {
   return;
 }
 
+/**
+ * Counts the game loop's time and adds a background piece at each interval, unless quality has been
+ * lowered.
+ */
 export function maybeSpawnFloater(dt) {
   if (!bindingsState.bgEnabled || perfState.tier >= 1) return;
   settingsState.floaterAcc += dt;
@@ -915,6 +980,7 @@ export function maybeSpawnFloater(dt) {
   }
 }
 
+/** Removes the background pieces when they are switched off or motion is reduced. */
 export function syncBg() {
   if (!bindingsState.bgEnabled || isReducedMotion()) {
     document.querySelectorAll(".fpiece").forEach((e) => e.remove());
@@ -923,6 +989,7 @@ export function syncBg() {
   }
 }
 
+/** A copy of the running solo game, used for undo and redo and for resuming after a reload. */
 export function snapState() {
   return {
     st: game.state === "editing" ? "playing" : game.state,

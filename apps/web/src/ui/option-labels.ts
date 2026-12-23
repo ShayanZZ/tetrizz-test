@@ -63,20 +63,26 @@ function label(map: KeyMap, id: string, fallback: string): string {
 /** ON or OFF. */
 export const onOff = (on: boolean): string => tPlain(on ? "common.on" : "common.off");
 
+/** The shown name of a block shape; an unknown id is shown in capitals. */
 export const shapeLabel = (id: string): string => label(SHAPE_KEYS, id, id.toUpperCase());
 
+/** The shown name of a block finish. */
 export const finishLabel = (id: string): string => label(FINISH_KEYS, id, id.toUpperCase());
 
+/** The shown name of a colour theme. */
 export const colorThemeLabel = (id: string): string =>
   label(COLOR_THEME_KEYS, id, id.toUpperCase());
 
 /** The name of a gesture's action; a dash for a gesture with nothing set. */
 export const gestureLabel = (id: string | undefined): string => label(GESTURE_KEYS, id ?? "", "—");
 
+/** The shown name of a ghost piece mode. */
 export const ghostLabel = (id: string): string => label(GHOST_KEYS, id, id.toUpperCase());
 
+/** The shown name of a motion setting. */
 export const motionLabel = (id: string): string => label(MOTION_KEYS, id, id.toUpperCase());
 
+/** The shown name of an online backend. */
 export const backendLabel = (id: string): string => label(BACKEND_KEYS, id, id.toUpperCase());
 
 /** What a handling preset's chip says: a built-in is translated, a saved one shows the name it was saved under. */

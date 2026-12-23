@@ -26,12 +26,14 @@ export function ipKey(ip: string): string {
   return `${first.map((n) => n.toString(16)).join(":")}::/64`;
 }
 
+/** A budget that refills at a steady rate up to its capacity. */
 export interface TokenBucket {
   /** Takes `cost` tokens if there are that many; false when there are not. */
   take(cost?: number): boolean;
   tokens(): number;
 }
 
+/** The size and refill rate of a bucket. */
 export interface BucketOptions {
   capacity: number;
   refillPerSecond: number;
@@ -39,6 +41,7 @@ export interface BucketOptions {
   now: () => number;
 }
 
+/** Creates a full bucket. */
 export function createTokenBucket({ capacity, refillPerSecond, now }: BucketOptions): TokenBucket {
   let tokens = capacity;
   let last = now();
@@ -61,6 +64,7 @@ export function createTokenBucket({ capacity, refillPerSecond, now }: BucketOpti
   };
 }
 
+/** One bucket per key. */
 export interface KeyedBuckets {
   take(key: string, cost?: number): boolean;
   /** Forgets keys whose bucket is full again: a new bucket would look the same. */
@@ -68,6 +72,7 @@ export interface KeyedBuckets {
   size(): number;
 }
 
+/** Creates buckets as keys appear. */
 export function createKeyedBuckets(options: BucketOptions): KeyedBuckets {
   const buckets = new Map<string, TokenBucket>();
   return {
@@ -87,8 +92,13 @@ export function createKeyedBuckets(options: BucketOptions): KeyedBuckets {
   };
 }
 
+/** `ok`, or why a connection is refused. */
 export type GateVerdict = "ok" | "total" | "per-ip" | "rate";
 
+/**
+ * Limits how many connections are open, in all and per address, and how fast one address opens
+ * them.
+ */
 export interface ConnectionGate {
   /** Counts a new connection from `key`, or says why it is refused. */
   admit(key: string): GateVerdict;
@@ -98,6 +108,7 @@ export interface ConnectionGate {
   open(): number;
 }
 
+/** The limits of a connection gate. */
 export interface ConnectionGateOptions {
   maxTotal: number;
   maxPerKey: number;
@@ -105,6 +116,7 @@ export interface ConnectionGateOptions {
   now: () => number;
 }
 
+/** Creates a connection gate. */
 export function createConnectionGate(options: ConnectionGateOptions): ConnectionGate {
   const open = new Map<string, number>();
   let total = 0;
@@ -134,8 +146,10 @@ export function createConnectionGate(options: ConnectionGateOptions): Connection
   };
 }
 
+/** What to do with one message. */
 export type FloodVerdict = "ok" | "drop" | "abuse";
 
+/** The limits of a flood guard. */
 export interface FloodGuardOptions {
   perSecond: number;
   burst: number;

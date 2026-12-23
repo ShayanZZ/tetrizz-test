@@ -30,6 +30,7 @@ import { createKeyedBuckets, ipKey } from "./limits";
 import { isOriginAllowed } from "./origin";
 import { ingestBatch } from "./telemetry";
 
+/** Counts of what `/api/v1` accepted and refused, for `/metrics`. */
 export interface ApiStats {
   requests: number;
   refusedOrigin: number;
@@ -56,6 +57,7 @@ export interface ApiStats {
   playersDeleted: number;
 }
 
+/** What the API needs from the server. */
 export interface ApiDeps {
   repository: Repository;
   config: ServerConfig;
@@ -67,6 +69,7 @@ export interface ApiDeps {
   onDbError?: (scope: string, error: unknown) => void;
 }
 
+/** The registered API. */
 export interface Api {
   stats(): ApiStats;
   /** Forgets limiter entries that have refilled; call now and then. */
@@ -106,6 +109,7 @@ const CORS_MAX_AGE_SECONDS = "600";
 /** The part of a path after the API prefix, which the plugin below is registered under. */
 const relative = (path: string): string => path.slice(API_PREFIX.length);
 
+/** Adds the `/api/v1` routes, with their origin check, body limits and rate limits. */
 export function registerApi(fastify: FastifyInstance, deps: ApiDeps): Api {
   const { repository, config } = deps;
   const stats = emptyStats();

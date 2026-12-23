@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the main menu
+        2. ...
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where it happens
+      options:
+        - Solo mode
+        - Practice
+        - Local versus or bots
+        - Online room
+        - Replays or board library
+        - Settings or menus
+        - Installed app or offline use
+        - The server or its deployment
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The label at the bottom of the main menu, or the server's version.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: For example "Galaxy S8+, Chrome 120" or "Windows 11, Firefox".
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, console messages or server logs help. Leave out passwords and private addresses.

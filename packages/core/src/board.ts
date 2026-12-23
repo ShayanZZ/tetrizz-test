@@ -1,3 +1,8 @@
+/**
+ * The board and the questions the rules ask of it: empty rows, collision, full rows, the
+ * perfect-clear test and row removal. Every function takes the `Board` and, where size matters, its
+ * `Dims`.
+ */
 import type { Board, Cell, Dims } from "./types";
 
 /** A new empty row for a board that is `cols` wide. */

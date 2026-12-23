@@ -20,9 +20,7 @@ body.practice .practice-panel {
   border: 1px solid var(--line);
   background: var(--tbtn-bg);
   color: var(--txt);
-  font:
-    700 clamp(7px, 2.3vw, 12px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 clamp(7px, 2.3vw, 12px)/1 var(--font-display);
   display: grid;
   place-items: center;
   cursor: pointer;

@@ -5,10 +5,13 @@
  */
 import type { NetEventName } from "./index";
 
+/** Which backend carries a room's messages. */
 export type TransportKind = "lan" | "relay" | "supabase" | "server" | "memory";
 
+/** Receives one message of a room. */
 export type NetMessageHandler = (event: string, payload: unknown) => void;
 
+/** The message path of one room: send to the others, hear from them, close. */
 export interface Transport {
   readonly kind: TransportKind;
   /** True while a message sent now has a chance to reach someone. */
@@ -84,6 +87,7 @@ export function eventsFor(kind: TransportKind): readonly NetEventName[] {
   return kind === "supabase" ? SUPABASE_EVENTS : RELAY_EVENTS;
 }
 
+/** Hands each received message to every subscriber. */
 export interface MessageBus {
   emit: NetMessageHandler;
   subscribe(handler: NetMessageHandler): () => void;
@@ -117,6 +121,7 @@ function copyPayload(payload: unknown): unknown {
   return payload === undefined ? undefined : JSON.parse(JSON.stringify(payload));
 }
 
+/** Connects peers inside one process, for tests. */
 export interface MemoryHub {
   /** Seats a peer. A peer id that is still open cannot be seated twice. */
   join(peerId: string): Transport;

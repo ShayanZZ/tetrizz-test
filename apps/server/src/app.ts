@@ -38,6 +38,7 @@ import { createNotifier, type Notifier } from "./notifier";
 import { isOriginAllowed } from "./origin";
 import { createScryptPasswords } from "./passwords";
 
+/** What the server is doing now and what it has counted since it started. */
 export interface ServerStats {
   /** Sockets open now. */
   connections: number;
@@ -57,6 +58,7 @@ export interface ServerStats {
   closed: { flood: number; binary: number; heartbeat: number; hello: number; slowReader: number };
 }
 
+/** What a test may replace. Every field has a production default. */
 export interface ServerDeps {
   /** Stores and checks room passwords; scrypt unless a test passes a cheaper one. */
   passwords?: PasswordRules;
@@ -80,6 +82,7 @@ export interface ServerDeps {
   backplane?: Backplane;
 }
 
+/** A built server with the parts that tests and the entry point reach into. */
 export interface ServerApp {
   fastify: FastifyInstance;
   /** The open database, or null when none is configured. */
@@ -143,6 +146,10 @@ function trustProxyOf(
   return (_address: string, hop: number) => hop < setting;
 }
 
+/**
+ * Builds the server from its settings: HTTP, the WebSocket rooms, the database and its jobs, alerts
+ * and metrics. It does not listen yet.
+ */
 export async function createServerApp(
   config: ServerConfig,
   deps: ServerDeps = {},

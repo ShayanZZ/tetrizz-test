@@ -34,6 +34,10 @@ import {
 import { netSend } from "./transport";
 import type { TransportKind } from "@tetrizz/protocol";
 
+/**
+ * The table that maps each network event name to the function that handles it.
+ */
+
 const REJOIN_REQUEST_GAP_MS = 1500;
 
 type PlayerPayload = { sender?: string; order?: unknown; round?: unknown } | null | undefined;

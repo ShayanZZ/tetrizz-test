@@ -1,4 +1,4 @@
-"""Records the text a versus match writes (Phase 10e-3b): the ROUND banner at the start, the HUD's
+"""Records the text a versus match writes: the ROUND banner at the start, the HUD's
 ROUND label, ROUND WON / ROUND LOST on every board, and at the end of a match VICTORY / DEFEAT,
 the result screen's title (`P1 WINS`), its row per player (name, ` · HUMAN`, `(LV n)`, the row's tooltip and
 the three short stats) and the nine stat boxes of the selected player, for all five versus modes

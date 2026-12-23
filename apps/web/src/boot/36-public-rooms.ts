@@ -15,6 +15,8 @@ import { serverSocket } from "../net/transport";
 import { onLocaleChange } from "../i18n";
 import { visibilityNoteText, visibilityText } from "../net/online-labels";
 
+/** Startup: the public or private choice and the list of public rooms. */
+
 const byId = (id) => document.getElementById(id);
 
 /** Writes the visibility toggle and its note from the toggle's state (the `off` class means private). */

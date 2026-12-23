@@ -1,4 +1,8 @@
 // @ts-nocheck
+/**
+ * The page's entry module. It only imports, and the order of the imports is the order in which the
+ * page starts up.
+ */
 import "./i18n/boot";
 import "./core/config";
 import "./core/events";

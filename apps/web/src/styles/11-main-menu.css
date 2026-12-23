@@ -4,9 +4,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  font:
-    700 min(2.6vh, 4.2vw, 18px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(2.6vh, 4.2vw, 18px)/1 var(--font-display);
   letter-spacing: 0.2em;
   padding: min(2.6vh, 22px) 22px;
   border-radius: min(1.9vh, 14px);
@@ -95,7 +93,7 @@
     border-color 0.16s,
     box-shadow 0.16s;
   color: var(--txt);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-mono);
   animation: mmIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 .mm-grid .mm-card:nth-child(1) {
@@ -151,9 +149,7 @@
   filter: drop-shadow(0 0 min(1.2vh, 10px) var(--mc));
 }
 .mm-label {
-  font:
-    700 min(3.6vh, 5.6vw, 26px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(3.6vh, 5.6vw, 26px)/1 var(--font-display);
   letter-spacing: 0.18em;
   text-align: center;
 }
@@ -198,34 +194,34 @@
   letter-spacing: 0.12em;
 }
 .mm-single {
-  --mc: #4257b8;
+  --mc: var(--accent-blue);
 }
 .mm-multi {
-  --mc: #c23a55;
+  --mc: var(--accent-red);
 }
 .mm-options {
-  --mc: #7a52bd;
+  --mc: var(--accent-purple);
 }
 .mm-controls {
-  --mc: #2a93a8;
+  --mc: var(--accent-teal);
 }
 .mm-scores {
-  --mc: #b89a2e;
+  --mc: var(--accent-gold);
 }
 .mm-replays {
-  --mc: #2f9468;
+  --mc: var(--accent-green);
 }
 .mm-restart {
-  --mc: #e0862e;
+  --mc: var(--accent-orange);
 }
 .mm-home {
-  --mc: #c23a55;
+  --mc: var(--accent-red);
 }
 .mm-practice {
-  --mc: #b89a2e;
+  --mc: var(--accent-gold);
 }
 .mm-vsset {
-  --mc: #4257b8;
+  --mc: var(--accent-blue);
 }
 .over-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -284,22 +280,22 @@ body.online-spec.matchover .over-grid .mm-label {
   animation-delay: 0.17s;
 }
 #ovOnlinePause {
-  background: rgba(5, 9, 16, 0.36) !important;
+  background: rgba(5, 9, 16, 0.36);
   -webkit-backdrop-filter: blur(2px) saturate(0.96);
   backdrop-filter: blur(2px) saturate(0.96);
 }
 #ovOnlinePause .menu-full {
-  background: rgba(10, 16, 26, 0.5) !important;
+  background: rgba(10, 16, 26, 0.5);
   border-color: rgba(255, 255, 255, 0.08) !important;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.26) !important;
 }
 #ovOnlinePause .menu-scroll,
 #ovOnlinePause .menu-screen,
 #ovOnlinePause .main-body {
-  background: transparent !important;
+  background: transparent;
 }
 #ovOnlinePause .op-row {
-  display: grid !important;
+  display: grid;
   gap: min(1.5vh, 12px);
   width: 100%;
   max-width: min(94vw, 860px);
@@ -370,9 +366,7 @@ body.online-spec.matchover .over-grid .mm-label {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font:
-    700 min(2vh, 3.2vw, 14px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(2vh, 3.2vw, 14px)/1 var(--font-display);
   letter-spacing: 0.18em;
   padding: min(1.9vh, 15px) 18px;
   border-radius: min(1.6vh, 12px);
@@ -413,18 +407,16 @@ body.online-spec.matchover .over-grid .mm-label {
   filter: drop-shadow(0 0 8px var(--mc));
 }
 .mm-bar-practice {
-  --mc: #2f9468;
+  --mc: var(--accent-green);
 }
 .mm-bar-lobby {
-  --mc: #4257b8;
+  --mc: var(--accent-blue);
 }
 .mm-install {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font:
-    600 min(1.6vh, 2.6vw, 11px)/1 "IBM Plex Mono",
-    monospace;
+  font: 600 min(1.6vh, 2.6vw, 11px)/1 var(--font-mono);
   letter-spacing: 0.18em;
   color: var(--mut2);
   background: transparent;
@@ -467,9 +459,7 @@ body.online-spec.matchover .over-grid .mm-label {
 
 .mm-version {
   padding: 0 0 6px;
-  font:
-    500 10px/1.2 "IBM Plex Mono",
-    monospace;
+  font: 500 10px/1.2 var(--font-mono);
   letter-spacing: 0.08em;
   text-align: center;
   color: var(--mut2);

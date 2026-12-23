@@ -124,6 +124,7 @@ function fumenParseQuiz(pages) {
   return null;
 }
 
+/** Writes the selected board into the fumen box as a fumen code. */
 export async function fumenExport() {
   const inp = $("fumenInput");
   const sb = selectedBoard();
@@ -193,6 +194,7 @@ export async function fumenExport() {
   );
 }
 
+/** Reads the fumen code in the box into the board library. */
 export async function fumenImport() {
   const inp = $("fumenInput");
   const raw = inp ? inp.value.trim() : "";

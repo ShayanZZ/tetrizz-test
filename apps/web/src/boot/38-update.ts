@@ -9,6 +9,8 @@ import { onlineSessionState } from "../net/online-session";
 import { toast } from "../ui/toast";
 import { replayState } from "../replay/replay";
 
+/** Startup: applies a new version when a reload would lose nothing. */
+
 const RELOAD_KEY = "tetris_update_at";
 /** A tab that reloaded for an update this recently does not apply another one. */
 const RELOAD_GAP_MS = 30_000;

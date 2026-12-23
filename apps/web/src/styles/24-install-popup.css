@@ -37,9 +37,7 @@
   display: block;
 }
 .ipop-title {
-  font:
-    700 clamp(18px, 4.5vw, 22px)/1.2 "Chakra Petch",
-    sans-serif;
+  font: 700 clamp(18px, 4.5vw, 22px)/1.2 var(--font-display);
   letter-spacing: 0.08em;
   margin-bottom: 8px;
 }
@@ -47,9 +45,7 @@
   color: var(--brand-red);
 }
 .ipop-sub {
-  font:
-    500 clamp(12px, 3vw, 13.5px)/1.6 "IBM Plex Mono",
-    monospace;
+  font: 500 clamp(12px, 3vw, 13.5px)/1.6 var(--font-mono);
   color: var(--mut2);
   margin-bottom: 16px;
 }
@@ -59,11 +55,9 @@
   margin: 0 0 16px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--chip-bg);
-  font:
-    500 clamp(12px, 3vw, 13px)/1.7 "IBM Plex Mono",
-    monospace;
+  font: 500 clamp(12px, 3vw, 13px)/1.7 var(--font-mono);
   color: var(--txt);
 }
 .ipop-steps.show {
@@ -79,12 +73,10 @@
   flex-wrap: wrap;
 }
 .ipop-btn {
-  font:
-    700 clamp(12px, 3vw, 14px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 clamp(12px, 3vw, 14px)/1 var(--font-display);
   letter-spacing: 0.12em;
   padding: 13px 22px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   cursor: pointer;
   transition: 0.15s;
 }

@@ -1,10 +1,12 @@
 // @ts-nocheck
+/** Actions, their key, mouse and pad bindings, and how those are stored. */
 import { log } from "../core/logger";
 import { storage } from "../core/storage";
 import { deepCopy } from "../core/config";
 import { renderBindLists } from "../ui/settings";
 import { keyName, mouseButtonName, padButtonName, stickName, wheelName } from "./binding-names";
 
+/** Current bindings, their reverse lookup, the input and display options, and a pending dialog. */
 export const bindingsState = {
   bindings: {},
   reverse: {},
@@ -27,6 +29,7 @@ export const bindingsState = {
   openOverlayEl: undefined,
 };
 
+/** Every bindable action with its label key and whether it is held or pressed. */
 export const ACTIONS = [
   { id: "moveLeft", labelKey: "action.moveLeft", mode: "hold" },
   { id: "moveRight", labelKey: "action.moveRight", mode: "hold" },
@@ -42,8 +45,10 @@ export const ACTIONS = [
   { id: "editBoard", labelKey: "action.editBoard", mode: "press" },
 ];
 
+/** The actions of {@link ACTIONS} by id. */
 export const ACTION_MAP = {};
 
+/** Actions that only mean something while a piece is in play. */
 export const PLAY_ONLY = new Set([
   "moveLeft",
   "moveRight",
@@ -121,6 +126,7 @@ const PAD_DEFAULTS = {
   pause: [{ t: "pad", b: 9 }],
 };
 
+/** Actions currently held down. */
 export const heldSet = new Set();
 
 /** The name the binding lists show for a binding; the words come from the string table (`input/binding-names.ts`). */
@@ -134,12 +140,14 @@ export function prettyDesc(d) {
   return padButtonName(d.b);
 }
 
+/** The device family of a binding: key, pad or mouse. */
 export function devOf(d) {
   if (d.t === "key") return "key";
   if (d.t === "pad") return "pad";
   return "mouse";
 }
 
+/** A binding as a string, used as a lookup key. */
 export function descKey(d) {
   if (d.t === "key") return "k:" + d.code;
   if (d.t === "mouse") return typeof d.w === "number" ? "m:w" + d.w : "m:b" + d.b;
@@ -155,6 +163,7 @@ function isValidDesc(d) {
   return false;
 }
 
+/** Rebuilds the lookup from binding to action. */
 export function rebuildReverse() {
   bindingsState.reverse = {};
   for (const a of ACTIONS) {
@@ -164,6 +173,7 @@ export function rebuildReverse() {
   }
 }
 
+/** Stores the bindings. */
 export function saveBindings() {
   try {
     storage.set("tetris_bindings", JSON.stringify(bindingsState.bindings));
@@ -172,6 +182,7 @@ export function saveBindings() {
   }
 }
 
+/** Adds default mouse (when enabled) and pad bindings to actions that have none. */
 export function fillMissing(b) {
   for (const a of ACTIONS) {
     const hasMouse = b[a.id].some((d) => d.t === "mouse");
@@ -182,6 +193,7 @@ export function fillMissing(b) {
   }
 }
 
+/** A new set of bindings made from the defaults. */
 export function freshBindings() {
   const b = {};
   for (const a of ACTIONS) b[a.id] = deepCopy(KEY_DEFAULTS[a.id] || []);
@@ -189,6 +201,7 @@ export function freshBindings() {
   return b;
 }
 
+/** Reads the stored bindings, falling back to the defaults. */
 export function loadBindings() {
   let stored = null,
     ver = 0;
@@ -219,6 +232,7 @@ export function loadBindings() {
   return freshBindings();
 }
 
+/** Restores the default bindings of one device and keeps those of the others. */
 export function resetBindingsForDev(dev) {
   const src = dev === "key" ? KEY_DEFAULTS : dev === "mouse" ? MOUSE_DEFAULTS : PAD_DEFAULTS;
   for (const a of ACTIONS) {

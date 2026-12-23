@@ -108,9 +108,7 @@
 }
 .menu-btn {
   width: min(340px, 86vw);
-  font:
-    700 min(2.4vh, 3.6vw, 17px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(2.4vh, 3.6vw, 17px)/1 var(--font-display);
   letter-spacing: 0.2em;
   padding: min(2.7vh, 21px) 14px;
   border-radius: min(1.8vh, 13px);

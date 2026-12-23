@@ -9,8 +9,10 @@
  */
 import type { TelemetryEvent } from "@tetrizz/protocol";
 
+/** What a queued item is. */
 export type QueueKind = "event" | "game" | "history";
 
+/** One item waiting to be sent. */
 export interface QueueItem {
   /** Position in the queue; grows for ever, never reused. */
   seq: number;
@@ -22,6 +24,7 @@ export interface QueueItem {
   value: unknown;
 }
 
+/** Where the queue is kept between page loads. */
 export interface TelemetryStore {
   load(): Promise<QueueItem[]>;
   put(item: QueueItem): Promise<void>;
@@ -29,6 +32,7 @@ export interface TelemetryStore {
   clear(): Promise<void>;
 }
 
+/** The most the queue may hold. */
 export interface QueueLimits {
   maxItems: number;
   maxBytes: number;
@@ -36,12 +40,14 @@ export interface QueueLimits {
   maxItemBytes: number;
 }
 
+/** The limits the page uses. */
 export const DEFAULT_QUEUE_LIMITS: QueueLimits = {
   maxItems: 1000,
   maxBytes: 1_000_000,
   maxItemBytes: 8192,
 };
 
+/** The most one batch may carry. */
 export interface TakeLimits {
   events: number;
   games: number;
@@ -50,6 +56,7 @@ export interface TakeLimits {
   bytes: number;
 }
 
+/** The items waiting to be sent, oldest first. */
 export interface TelemetryQueue {
   /** Loads what an earlier page left in the store. Call once, before anything else. */
   load(): Promise<void>;
@@ -91,6 +98,7 @@ function dropRank(item: QueueItem): number {
   return item.kind === "history" ? 2 : 3;
 }
 
+/** A queue over a store; it carries on in memory when the store fails. */
 export function createQueue(
   store: TelemetryStore,
   limits: QueueLimits,

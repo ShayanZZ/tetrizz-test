@@ -9,6 +9,7 @@ export interface LanRoomDeps {
   debug(scope: string, error: unknown): void;
 }
 
+/** The room actions of a LAN game, whose links are set up by hand. */
 export function createLanRoom(deps: LanRoomDeps): RoomBackend {
   return {
     kind: "lan",

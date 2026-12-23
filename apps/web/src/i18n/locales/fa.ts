@@ -6,6 +6,7 @@ import type { LocaleMeta } from "../../core/i18n";
  */
 export const meta: LocaleMeta = { id: "fa", name: "فارسی", dir: "rtl" };
 
+/** The Persian texts, under the keys of the English table. */
 export const messages = {
   "a11y.boardEditor": "ویرایشگر زمین",
   "a11y.boardHeight": "ارتفاع زمین",

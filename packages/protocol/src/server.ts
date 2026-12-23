@@ -29,9 +29,11 @@ export const SERVER_SEAT_GRACE_MS = 30_000;
 /** The ceiling for one frame; a larger one is dropped by the server and the connection is closed. */
 export const SERVER_MAX_FRAME_BYTES = 64 * 1024;
 
-/** Longest accepted player name and room code, after trimming. */
+/** Longest accepted player name, after trimming. */
 export const SERVER_MAX_NAME = 16;
+/** Longest accepted room code, after trimming. */
 export const SERVER_MAX_ROOM_CODE = 12;
+/** Longest accepted room password. */
 export const SERVER_MAX_PASSWORD = 16;
 
 /** Longest list the server answers with; `total` in the answer says how many public rooms exist. */

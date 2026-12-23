@@ -1,4 +1,8 @@
 // @ts-nocheck
+/**
+ * The evaluator of the 10-wide board: move generation (spins included), board score and the search
+ * with lookahead.
+ */
 import { KI, KJ } from "@tetrizz/core";
 import { botContext } from "./context";
 import { clamp } from "./math";
@@ -13,7 +17,9 @@ const ops = createBotOps({
   heightMask: () => undefined,
 });
 
+/** Encodes a game board for this evaluator; see `encodeBoard`. */
 export const cc2Board = encodeBoard;
+/** Height of column `x` of an encoded board. */
 export const cc2H = ops.height;
 const cc2Cells = pieceCells;
 const cc2Valid = isValid;
@@ -140,6 +146,7 @@ function cc2Place(c, type, mv) {
   return [rc, cnt];
 }
 
+/** The evaluator's weights at full strength. A search scales them down for weaker bots. */
 export const CC2W = {
   cell_coveredness: -0.2,
   max_cell_covered_height: 6,
@@ -162,6 +169,7 @@ export const CC2W = {
   perfect_clear_override: true,
 };
 
+/** Scores a board, plus the lock that produced it when `info` is given; higher is better. */
 export function cc2Eval(c, W, info) {
   let ev = 0,
     rw = 0;
@@ -258,6 +266,11 @@ export function cc2Eval(c, W, info) {
   return ev + rw;
 }
 
+/**
+ * Picks a move for `type`, looking ahead into the queue at higher difficulties. Lower difficulties
+ * add noise and sometimes play a weaker move on purpose. A generator: it yields between slices of
+ * work and returns the move, or `null` when nothing fits.
+ */
 export function* cc2SearchGen(c, type, queue, b2b, combo, diff) {
   const sk = clamp((diff - 1) / 9, 0, 1);
   const scale = 0.3 + 0.7 * sk;
@@ -363,8 +376,13 @@ export function* cc2SearchGen(c, type, queue, b2b, combo, diff) {
   return scored[0].mv;
 }
 
+/**
+ * Converts a move from bot coordinates (y upwards from the floor) to game coordinates (y downwards
+ * from the top).
+ */
 export function cc2ToGame(mv) {
   return { rot: mv.rot, x: mv.x, y: botContext.rows - 1 - mv.y };
 }
 
+/** Plays a move on an encoded 10-wide board; see `makeSim` in `bitboard.ts`. */
 export const cc2Sim = ops.makeSim(cc2Place);

@@ -5,8 +5,10 @@
  */
 
 export type Param = string | number | null;
+/** One row of a result, keyed by column name. */
 export type Row = Record<string, unknown>;
 
+/** The few database operations the repository needs, which each driver provides. */
 export interface Executor {
   all(sql: string, params?: readonly Param[]): Promise<Row[]>;
   /** Runs a write and returns how many rows it changed. */

@@ -17,6 +17,7 @@ const RELEASE_WAIT_MS = 3_000;
 /** The shortest pause between two attempts. */
 const MIN_EVERY_MS = 250;
 
+/** Which lease to hold and in what store. */
 export interface LeaseOptions {
   name: string;
   store: LeaseStore;
@@ -35,6 +36,7 @@ export interface LeaseOptions {
   onProblem?: (error: unknown) => void;
 }
 
+/** How a lease has fared. */
 export interface LeaseStats {
   name: string;
   held: boolean;
@@ -43,6 +45,7 @@ export interface LeaseStats {
   failed: number;
 }
 
+/** One lease this process tries to hold. */
 export interface Lease {
   readonly name: string;
   /** Tries at once and then every `everyMs`. */
@@ -56,6 +59,7 @@ export interface Lease {
   stats(): LeaseStats;
 }
 
+/** Creates the lease; `start` begins trying. */
 export function createLease(options: LeaseOptions): Lease {
   const { name, store, holder, ttlMs } = options;
   const clock = options.clock ?? ((): number => Date.now());

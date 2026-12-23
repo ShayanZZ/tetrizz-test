@@ -16,6 +16,7 @@ export const PLAYER_KEY_STORAGE = "tetris_pkey";
 /** Storage key of the random id earlier builds used; removed once the identity is made. */
 const OLD_PLAYER_ID_STORAGE = "tetris_pid";
 
+/** Who this page is in online play and telemetry. */
 export interface PlayerIdentity {
   /** The public player id. */
   id: string;
@@ -28,6 +29,7 @@ interface Store {
   set(key: string, value: string): void;
 }
 
+/** What is needed to read or make an identity. */
 export interface IdentityDeps {
   /** Storage of this tab only. */
   tab: Store;

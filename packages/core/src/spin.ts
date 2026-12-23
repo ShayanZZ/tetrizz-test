@@ -1,3 +1,4 @@
+/** Spin detection: the corner rule of the T piece and the immobility rule of the other pieces. */
 import { collideOn } from "./board";
 import { PIECES } from "./pieces";
 import type { Board, Dims, PieceState, SpinResult } from "./types";

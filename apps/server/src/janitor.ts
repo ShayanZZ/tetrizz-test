@@ -25,6 +25,7 @@ import type { JanitorSettings, RetentionSettings } from "./config";
 import { DAY_MS, dayOf } from "./db/days";
 import type { Counts, DailyStat, PurgeResult, Repository } from "./db/types";
 
+/** One of the two passes. */
 export type JobName = "live" | "settle";
 
 const MB = 1024 * 1024;
@@ -35,6 +36,7 @@ const RELAX_RATIO = 0.7;
 /** The modes shown on their own in `/metrics`; any others are summed as `other`. */
 const MODE_SERIES_LIMIT = 12;
 
+/** Today's totals, as `/metrics` and the daily digest show them. */
 export interface TodayFigures {
   day: string;
   games: number;
@@ -46,6 +48,7 @@ export interface TodayFigures {
   gamesByMode: Record<string, number>;
 }
 
+/** How one pass has gone so far. */
 export interface JobStats {
   ok: number;
   failed: number;
@@ -55,6 +58,7 @@ export interface JobStats {
   totalSeconds: number;
 }
 
+/** The database size against its budget. */
 export interface BudgetState {
   maxBytes: number;
   sizeBytes: number;
@@ -62,6 +66,7 @@ export interface BudgetState {
   level: number;
 }
 
+/** What the janitor knows, for `/metrics` and the alerts. */
 export interface JanitorStatus {
   jobs: Record<JobName, JobStats>;
   today: TodayFigures | null;
@@ -72,6 +77,7 @@ export interface JanitorStatus {
   purged: PurgeResult;
 }
 
+/** What the janitor works with. */
 export interface JanitorDeps {
   repository: Repository;
   settings: JanitorSettings;
@@ -88,6 +94,7 @@ export interface JanitorDeps {
   onBudget?: (event: { ratio: number; sizeBytes: number; maxBytes: number; level: number }) => void;
 }
 
+/** The running janitor. */
 export interface Janitor {
   /** Starts the timers (after the configured delay). A no-op when the janitor is switched off. */
   start(): void;
@@ -117,6 +124,7 @@ const emptyJob = (): JobStats => ({
 });
 const emptyPurge = (): PurgeResult => ({ events: 0, games: 0, sessions: 0 });
 
+/** Picks a day's totals out of its rolled-up statistics. */
 export function figuresOf(day: string, stats: readonly DailyStat[]): TodayFigures {
   const all = (metric: string): number =>
     stats.find((s) => s.metric === metric && s.dim === "all")?.value ?? 0;
@@ -143,6 +151,7 @@ export function figuresOf(day: string, stats: readonly DailyStat[]): TodayFigure
   };
 }
 
+/** Creates the janitor; `start` begins the timers. */
 export function createJanitor(deps: JanitorDeps): Janitor {
   const { repository, settings, clock } = deps;
   const maxBytes = deps.dbMaxMb * MB;

@@ -91,27 +91,12 @@
 @property --cf-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ffd2d8;
+  initial-value: #cfd9f2;
 }
 @property --slider-track {
   syntax: "<color>";
   inherits: true;
   initial-value: rgba(255, 255, 255, 0.14);
-}
-@property --glowA {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(26, 31, 48, 0.5);
-}
-@property --glowB {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(192, 108, 245, 0.07);
-}
-@property --vig {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(3, 6, 11, 0.72);
 }
 @property --acchi {
   syntax: "<color>";

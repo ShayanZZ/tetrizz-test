@@ -7,6 +7,7 @@ export interface SeatRow {
   last_active?: string | null;
 }
 
+/** What a Supabase query resolves with. */
 export interface SbResult<T = unknown> {
   data?: T | null;
   error?: unknown;
@@ -25,6 +26,7 @@ export interface RoomRow {
   settings?: Record<string, unknown> | null;
 }
 
+/** The part of a Supabase table builder this backend uses. */
 export interface SbTable {
   select<T = SeatRow[]>(columns: string): SbQuery<T>;
   insert(values: Record<string, unknown>): PromiseLike<SbResult>;
@@ -39,6 +41,7 @@ export interface SupabaseClientLike {
   removeChannel(channel: unknown): unknown;
 }
 
+/** What the Supabase room backend needs from the page. */
 export interface SupabaseRoomDeps {
   transport: Transport;
   client(): SupabaseClientLike | null | undefined;
@@ -67,6 +70,7 @@ export function rowIsFresh(
 
 const joinedOf = (row: SeatRow): number => (row.state && row.state.joined) || 0;
 
+/** The room actions on Supabase tables, one row per room and one per seat. */
 export function createSupabaseRoom(deps: SupabaseRoomDeps): RoomBackend {
   return {
     kind: "supabase",

@@ -7,6 +7,7 @@ import type { LocaleMeta } from "../../core/i18n";
  */
 export const meta: LocaleMeta = { id: "en", name: "English", dir: "ltr" };
 
+/** The English texts by key; every other language is checked against this table. */
 export const messages = {
   // Names read by screen readers
   "a11y.boardEditor": "Board editor",

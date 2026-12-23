@@ -25,6 +25,8 @@ import {
   runInstallFlow,
 } from "../ui/install";
 
+/** Startup: the install button and the offer to install after a finished game. */
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   replayState._installEvt = e;

@@ -35,7 +35,7 @@ describe("the handoff file between chats", () => {
     for (const f of files)
       for (const m of read(f).matchAll(heading)) {
         const title = m[1]!;
-        // "Phase 9a - plan and survey" and "Phase 9a - offline-complete..." are two sections of one phase, with different titles
+        // One phase can have two sections (a plan, then the work), so the whole title counts, not its number.
         if (where.has(title)) dupes.push(`${title}: ${where.get(title)} and ${f}`);
         where.set(title, f);
       }

@@ -4,7 +4,7 @@
   align-items: center;
   background: #000;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   padding: 6px;
   min-height: 80px;
 }
@@ -30,7 +30,7 @@
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--chip-bg);
   cursor: pointer;
   transition:
@@ -60,9 +60,7 @@
   gap: 2px;
 }
 .cbl-name {
-  font:
-    700 13px/1.2 "Chakra Petch",
-    sans-serif;
+  font: 700 13px/1.2 var(--font-display);
   letter-spacing: 0.08em;
   color: var(--txt);
   white-space: nowrap;
@@ -70,9 +68,7 @@
   text-overflow: ellipsis;
 }
 .cbl-meta {
-  font:
-    500 10px/1.3 "IBM Plex Mono",
-    monospace;
+  font: 500 10px/1.3 var(--font-mono);
   color: var(--mut2);
   letter-spacing: 0.06em;
 }
@@ -86,13 +82,11 @@
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--chip-bg);
 }
 .bvq-t {
-  font:
-    700 11px/1.2 "Chakra Petch",
-    sans-serif;
+  font: 700 11px/1.2 var(--font-display);
   letter-spacing: 0.14em;
   color: var(--mut2);
 }
@@ -103,9 +97,7 @@
   flex-wrap: wrap;
 }
 .bvq-lb {
-  font:
-    600 10px/1 "IBM Plex Mono",
-    monospace;
+  font: 600 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   color: var(--mut2);
   width: 64px;
@@ -122,12 +114,10 @@
 .bvq-chip {
   width: 30px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #fff;
-  font:
-    700 13px/1 "Chakra Petch",
-    sans-serif;
+  font: 700 13px/1 var(--font-display);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -144,9 +134,7 @@
   text-shadow: none;
 }
 .bvq-empty {
-  font:
-    500 10px/1 "IBM Plex Mono",
-    monospace;
+  font: 500 10px/1 var(--font-mono);
   color: var(--mut2);
   opacity: 0.75;
   letter-spacing: 0.06em;
@@ -179,7 +167,7 @@ body.replaying #touch2 {
   }
   .cbl-name {
     font-size: 13px !important;
-    white-space: normal !important;
+    white-space: normal;
   }
   .cbl-info {
     min-width: 0;
@@ -188,7 +176,7 @@ body.replaying #touch2 {
 .cbl-mvb {
   width: 34px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--mut2);
@@ -220,7 +208,7 @@ body.replaying #touch2 {
   user-select: none;
   -webkit-user-select: none;
   border: 1px dashed var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .cbl-item {
   position: relative;
@@ -248,9 +236,7 @@ body.replaying #touch2 {
 }
 .cap-adj-row .lb {
   width: 84px;
-  font:
-    600 10px/1 "IBM Plex Mono",
-    monospace;
+  font: 600 10px/1 var(--font-mono);
   letter-spacing: 0.1em;
   color: var(--mut2);
 }
@@ -268,9 +254,7 @@ body.replaying #touch2 {
 .cap-v {
   min-width: 34px;
   text-align: center;
-  font:
-    700 15px "Chakra Petch",
-    sans-serif;
+  font: 700 15px var(--font-display);
 }
 #ovSnap {
   z-index: 80;
@@ -288,13 +272,11 @@ body.replaying #touch2 {
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--chip-bg);
   color: inherit;
   cursor: pointer;
-  font:
-    600 11px "IBM Plex Mono",
-    monospace;
+  font: 600 11px var(--font-mono);
   letter-spacing: 0.08em;
 }
 .snap-card:hover,
@@ -313,13 +295,11 @@ body.replaying #touch2 {
   align-items: center;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--chip-bg);
 }
 .snap-lb {
-  font:
-    600 10px/1 "IBM Plex Mono",
-    monospace;
+  font: 600 10px/1 var(--font-mono);
   letter-spacing: 0.12em;
   color: var(--mut2);
   margin-bottom: 6px;
@@ -331,7 +311,7 @@ body.replaying #touch2 {
   display: grid;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--chip-bg);
   color: var(--mut2);
   cursor: pointer;
@@ -349,14 +329,12 @@ body.replaying #touch2 {
     border-color: rgba(var(--acchi-rgb), 0.5);
   }
   .cbl-ic.del:hover {
-    color: #f5546b;
+    color: var(--danger-text);
     border-color: rgba(245, 84, 107, 0.5);
   }
 }
 .cbl-empty {
-  font:
-    500 12px/1.5 "IBM Plex Mono",
-    monospace;
+  font: 500 12px/1.5 var(--font-mono);
   color: var(--mut);
   text-align: center;
   padding: 14px 0;
@@ -416,7 +394,7 @@ body.replaying #touch2 {
 }
 @media (min-width: 800px) {
   .snap-grid {
-    display: flex !important;
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
@@ -448,7 +426,7 @@ body.replaying #touch2 {
   gap: 10px;
 }
 #snapTitle {
-  font-size: clamp(11px, 3.4vw, 17px) !important;
+  font-size: clamp(11px, 3.4vw, 17px);
   letter-spacing: 0.06em;
   white-space: nowrap;
   overflow: hidden;
@@ -457,7 +435,7 @@ body.replaying #touch2 {
 }
 .cbl-item img {
   height: 64px !important;
-  border-radius: 0 !important;
+  border-radius: 0;
 }
 #capCanvas {
   cursor: crosshair;
@@ -471,12 +449,10 @@ body.replaying #touch2 {
   max-width: 900px;
 }
 .bv-btn {
-  font:
-    700 12px/1 "Chakra Petch",
-    sans-serif;
+  font: 700 12px/1 var(--font-display);
   letter-spacing: 0.08em;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--txt);
@@ -677,7 +653,7 @@ body.practice #ovOver .over-grid .mm-label {
   font-size: calc(10 * var(--k));
 }
 #snapTitle {
-  font-size: calc(17 * var(--k)) !important;
+  font-size: calc(17 * var(--k));
 }
 #snBoard,
 #capPrev,
@@ -808,9 +784,7 @@ body.practice #ovOver .over-grid .mm-label {
   border: 1px solid var(--line-strong);
   border-radius: calc(9 * var(--nk));
   color: var(--txt);
-  font:
-    700 calc(13 * var(--nk))/1 "IBM Plex Mono",
-    monospace;
+  font: 700 calc(13 * var(--nk))/1 var(--font-mono);
   white-space: nowrap;
   text-align: center;
   cursor: pointer;

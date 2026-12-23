@@ -1,5 +1,10 @@
 import { createMessageBus, type TransportAdapter } from "@tetrizz/protocol";
 
+/**
+ * The transport of relay rooms: every event goes over the direct links and the broker topic.
+ */
+
+/** The two paths the relay transport sends on. */
 export interface RelayDeps {
   /** Direct connections to the other players (the original peer-to-peer path). */
   sendDirect(event: string, payload: unknown): void;

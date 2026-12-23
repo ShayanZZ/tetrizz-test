@@ -46,6 +46,7 @@ import {
 } from "./server";
 import { checkPeerVersion, PROTOCOL_VERSION } from "./version";
 
+/** The clock, limits and collaborators of the room rules. Every field has a default. */
 export interface ReferenceServerOptions {
   /** Wall-clock milliseconds, written into a seat as `joined`. */
   now?: () => number;
@@ -106,6 +107,7 @@ export interface ServerLink {
   close(): void;
 }
 
+/** The room rules of one server process. */
 export interface ReferenceServer {
   /** A page connected. `send` writes a text frame to it; `onClosed` runs when the server ends it. */
   connect(send: (text: string) => void, onClosed?: () => void): ServerLink;
@@ -149,6 +151,7 @@ export interface SweepReport {
   attachedEnded: number;
 }
 
+/** Counts of what happened when processes stopped. */
 export interface FailoverStats {
   /** Rooms this process took over from a stopped process. */
   adopted: number;
@@ -230,6 +233,7 @@ const ADOPT_PER_SWEEP = 25;
 declare function setTimeout(task: () => void, ms: number): unknown;
 declare function clearTimeout(handle: unknown): void;
 
+/** Creates the room rules of one process. */
 export function createReferenceServer(options: ReferenceServerOptions = {}): ReferenceServer {
   const now = options.now ?? (() => Date.now());
   const newSeed = options.newSeed ?? (() => Math.floor(Math.random() * 0x7fffffff));

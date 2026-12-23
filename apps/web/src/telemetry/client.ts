@@ -32,6 +32,7 @@ import { createQueue, DEFAULT_QUEUE_LIMITS, type QueueItem, type TelemetryStore 
 
 /** Storage keys of the player's choice and of what still has to be told to the server. */
 export const TELEMETRY_ENABLED_KEY = "tetris_telemetry";
+/** Storage key of an opt-out or erase request the server has not received yet. */
 export const TELEMETRY_TODO_KEY = "tetris_telemetry_todo";
 
 const KIND = /^[a-z][a-z0-9_]{0,39}$/;
@@ -46,6 +47,7 @@ const BACKOFF_BASE_MS = 30_000;
 const BACKOFF_MAX_MS = 900_000;
 const BATCHES_PER_FLUSH = 5;
 
+/** A request to the server's API. */
 export interface HttpRequest {
   url: string;
   method: "POST" | "PUT" | "DELETE";
@@ -53,6 +55,7 @@ export interface HttpRequest {
   body?: string;
 }
 
+/** The answer to such a request. */
 export interface HttpResponse {
   status: number;
   /** The parsed JSON answer, or undefined when it was not JSON. */
@@ -61,12 +64,14 @@ export interface HttpResponse {
   retryAfterSeconds?: number | undefined;
 }
 
+/** Small string storage, as `localStorage` offers it. */
 export interface KeyValue {
   get(key: string): string | null;
   set(key: string, value: string): void;
   remove(key: string): void;
 }
 
+/** Everything the telemetry client takes from outside, so that tests can replace it. */
 export interface TelemetryDeps {
   /** This page's id and secret key; null when there is no cryptographic randomness. */
   identity: { id: string; key: string } | null;
@@ -91,6 +96,7 @@ export interface TelemetryDeps {
   device(): Promise<TelemetryDevice | undefined>;
 }
 
+/** A finished game as the page reports it; the client fills in the rest. */
 export type GameReport = Omit<
   TelemetryGame,
   "id" | "sessionId" | "appVersion" | "deviceClass" | "offline"
@@ -103,6 +109,7 @@ export type GameReport = Omit<
   id?: string;
 };
 
+/** A snapshot of the client's state. */
 export interface TelemetryStatus {
   /** There is an identity and a server address. */
   available: boolean;
@@ -117,6 +124,7 @@ export interface TelemetryStatus {
   failures: number;
 }
 
+/** Notes what happens in the game and sends it to the own server when it can. */
 export interface TelemetryClient {
   /** Loads the queue, starts the session and notes `app_start`. */
   start(): Promise<void>;
@@ -140,6 +148,7 @@ interface Todo {
   erase?: boolean;
 }
 
+/** A client with its own queue; nothing leaves without an identity and a server. */
 export function createTelemetryClient(deps: TelemetryDeps): TelemetryClient {
   const { identity, kv } = deps;
   const queue = createQueue(deps.store, DEFAULT_QUEUE_LIMITS, deps.warn);

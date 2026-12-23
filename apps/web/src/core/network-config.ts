@@ -12,6 +12,7 @@ export interface RelayBroker {
   url: string;
 }
 
+/** Where online play connects to. */
 export interface NetworkConfig {
   /** Supabase project used for rooms, players and realtime messages; null when not configured. */
   supabase: { url: string; anonKey: string } | null;
@@ -25,8 +26,11 @@ export interface NetworkConfig {
 
 /** Which backend the player picked. `auto` follows `backendOrder`. */
 export type OnlineBackend = "auto" | "server" | "supabase" | "mqtt";
+
+/** A concrete online backend, without the `auto` choice. */
 export type BackendName = Exclude<OnlineBackend, "auto">;
 
+/** Every value the backend setting accepts. */
 export const ONLINE_BACKENDS: readonly OnlineBackend[] = ["auto", "server", "supabase", "mqtt"];
 
 /** Public relay brokers. These are shared public infrastructure, not credentials. */
@@ -92,6 +96,7 @@ export function normalizeServerUrl(value: unknown): string | null {
   return url.href.replace(/\/+$/, "");
 }
 
+/** The configuration of a build that was given none. */
 export function defaultNetworkConfig(): NetworkConfig {
   return {
     supabase: null,
@@ -155,6 +160,7 @@ export function mergeNetworkConfig(base: NetworkConfig, raw: unknown): NetworkCo
   return out;
 }
 
+/** Lays untrusted configuration over the defaults. */
 export function parseNetworkConfig(raw: unknown): NetworkConfig {
   return mergeNetworkConfig(defaultNetworkConfig(), raw);
 }
@@ -194,6 +200,7 @@ export function backendOrder(cfg: NetworkConfig, choice: OnlineBackend = "auto")
   return [choice, ...available.filter((b) => b !== choice)];
 }
 
+/** Whether a value names a backend setting. */
 export function isOnlineBackend(value: unknown): value is OnlineBackend {
   return typeof value === "string" && (ONLINE_BACKENDS as readonly string[]).includes(value);
 }

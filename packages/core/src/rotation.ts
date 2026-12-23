@@ -1,3 +1,4 @@
+/** Rotation with wall kicks: where a turning piece lands and which kick test got it there. */
 import { collideOn } from "./board";
 import { K180, KI, KJ, PIECES } from "./pieces";
 import type { Board, Cell, Dims, KickTable, PieceState, RotateKind } from "./types";

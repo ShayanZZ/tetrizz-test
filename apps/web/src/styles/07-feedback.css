@@ -28,9 +28,7 @@
 }
 .action .at {
   display: block;
-  font:
-    700 min(calc(var(--u) * 0.72), 26px)/1.15 "Chakra Petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 0.72), 26px)/1.15 var(--font-display);
   letter-spacing: 0.1em;
   color: var(--acchi);
   text-shadow: 0 0 16px rgba(var(--acchi-rgb), 0.45);
@@ -65,9 +63,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  font:
-    700 min(calc(var(--u) * 0.38), 13px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 0.38), 13px)/1 var(--font-display);
   letter-spacing: 0.12em;
 }
 .chip.show {
@@ -177,9 +173,7 @@
   }
 }
 .score {
-  font:
-    700 min(calc(var(--u) * 1.35), 48px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 1.35), 48px)/1 var(--font-display);
   letter-spacing: 0.02em;
   text-shadow: 0 0 26px rgba(var(--acchi-rgb), 0.25);
   white-space: nowrap;

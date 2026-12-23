@@ -1,5 +1,10 @@
 import { log } from "./logger";
 
+/**
+ * Access to the data saved in the browser: the known keys and the migrations between their layouts.
+ */
+
+/** Every key the page stores. */
 export const STORAGE_KEYS = [
   "tetris_adaptive",
   "tetris_arr",
@@ -50,8 +55,10 @@ export const STORAGE_KEYS = [
   "tetris_vsbot",
 ] as const;
 
+/** One of the stored keys. */
 export type StorageKey = (typeof STORAGE_KEYS)[number];
 
+/** The part of a key-value store that saving and migrating need. */
 export interface KeyValueStore {
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -71,8 +78,10 @@ export const tabStorage: Pick<KeyValueStore, "get" | "set"> = {
   set: (key, value) => sessionStorage.setItem(key, value),
 };
 
+/** Key that records which layout the saved data has. */
 export const SCHEMA_KEY: StorageKey = "tetris_schema";
 
+/** One step from the previous data layout to the next. */
 export interface Migration {
   readonly version: number;
   readonly name: string;
@@ -106,6 +115,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: "rename training to practice", run: renameTrainingToPractice },
 ];
 
+/** Layout version that this build reads and writes. */
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;
 
 function readVersion(store: KeyValueStore): number {

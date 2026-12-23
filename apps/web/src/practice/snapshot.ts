@@ -1,3 +1,5 @@
+/** Practising from a replay: picking a board from the paused frame, then saving or playing it. Also the step buttons. */
+
 // @ts-nocheck
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
@@ -29,6 +31,7 @@ import {
 } from "../replay/replay";
 import { LIMITS } from "../core/limits";
 
+/** State of the board picker opened from a replay. */
 export const snapshotState = {
   snapCtx: null,
   _snT: 0,
@@ -172,6 +175,7 @@ function snapActive() {
   if (ov) ov.querySelectorAll(".menu-screen").forEach((x) => x.classList.add("active"));
 }
 
+/** Steps back from a board to the board choice, or closes the picker. */
 export function snapBack() {
   const o = snapshotState.snapCtx;
   if (o && o.view && o.frame.s.length > 1) snapShowPick();
@@ -217,6 +221,7 @@ function snapShowPick() {
     .forEach((cv, i) => snapBoardCanvas(cv, sts[i], cols, vis, cs, true));
 }
 
+/** Shows one board of the frame with its hold and next pieces. */
 export function snapShowView(i) {
   const o = snapshotState.snapCtx;
   if (!o) return;
@@ -289,6 +294,7 @@ function snapFit() {
   if (w > avail && avail > 0) sv.style.zoom = Math.max(0.15, avail / w);
 }
 
+/** Lays the open picker out again after the window changes size. */
 export function snapRelayout() {
   const ov = $("ovSnap");
   if (!ov || ov.classList.contains("hidden") || !snapshotState.snapCtx) return;
@@ -313,6 +319,7 @@ function rpLiveStates() {
   return game.board ? [mk(game.board, game.queue, game.hold, game.holdUsed, game.piece)] : [];
 }
 
+/** Pauses the replay and opens the board picker for the current frame. */
 export function replayToPractice() {
   if (game.state !== "replay" || !replayState.replayPlayback || !replayState.replayAppliedFrame) {
     toast(tPlain("snapshot.pressPlay"));
@@ -334,6 +341,7 @@ export function replayToPractice() {
   snapOverlay(true);
 }
 
+/** Saves the shown board to the library. */
 export function snapSave() {
   const o = snapshotState.snapCtx;
   if (!o) return false;
@@ -354,6 +362,7 @@ export function snapSave() {
   return true;
 }
 
+/** Starts practice from the shown board without saving it. */
 export function snapPlay() {
   const o = snapshotState.snapCtx;
   if (!o) return;
@@ -380,6 +389,7 @@ export function snapPlay() {
   startCountdown();
 }
 
+/** Writes the current values into the option steppers. */
 export function refreshPractice() {
   document.querySelectorAll(".step[data-t]").forEach((st) => {
     const k = st.dataset.t;
@@ -409,6 +419,7 @@ export function refreshPractice() {
   });
 }
 
+/** Applies one press of a stepper button, for bot settings or options. */
 export function activateStepButton(el) {
   const botStep = el.closest("[data-bot-step]");
   if (botStep && el.dataset.d !== undefined) {
@@ -476,12 +487,14 @@ export function activateStepButton(el) {
   return false;
 }
 
+/** Stops the repeat of a held stepper button. */
 export function stopStepHold() {
   if (game.holdRepeat.timeout) clearTimeout(game.holdRepeat.timeout);
   if (game.holdRepeat.interval) clearInterval(game.holdRepeat.interval);
   game.holdRepeat = { timeout: null, interval: null };
 }
 
+/** Repeats a stepper button while it is held. */
 export function startStepHold(btn) {
   stopStepHold();
   game.holdRepeat.timeout = setTimeout(() => {

@@ -21,19 +21,29 @@ export const confirmRestartLabel = (): string => tPlain("confirm.restart");
 /** The OK button of the question about deleting a layout preset. */
 export const confirmDeleteLabel = (): string => tPlain("common.delete");
 
+/** The message after the options are saved. */
 export const settingsSavedNote = (): string => tPlain("options.saved");
+/** The message when the last way of controlling the game would be switched off. */
 export const keepOneInputNote = (): string => tPlain("controls.keepOneInput");
+/** The message when both touch buttons and swipes would be switched off. */
 export const keepTouchOrSwipeNote = (): string => tPlain("versus.keepTouchOrSwipe");
 
 /** `name` is the preset's own name, as the player typed it. */
 export const touchPresetDeleteQuestion = (name: string): string =>
   t("touch.deleteConfirm", { name });
+/** The question asked before the scores are cleared. */
 export const clearScoresQuestion = (): string => t("scores.clearConfirm");
+/** The question asked before the practice setup is reset. */
 export const practiceResetQuestion = (): string => t("practice.resetConfirm");
+/** The question asked before the versus setup is reset. */
 export const versusResetQuestion = (): string => t("versus.resetConfirm");
+/** The question asked before the touch button layout is reset. */
 export const touchResetQuestion = (): string => t("controls.resetTouchConfirm");
+/** The question asked before leaving for the menu. */
 export const leaveToMenuQuestion = (): string => t("confirm.leaveToMenu");
+/** The question asked before quitting a game to the menu. */
 export const quitToMenuQuestion = (): string => t("confirm.quitToMenu");
+/** The question asked before a game is restarted. */
 export const restartGameQuestion = (): string => t("confirm.restartGame");
 
 /** The name of an input device as the reset question words it; an id the page does not know is shown as it is. */

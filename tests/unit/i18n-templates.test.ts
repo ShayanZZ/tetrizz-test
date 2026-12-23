@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * The menu screens are built from string templates in `ui/screens.ts`. Their text lives in the
- * string table (Phase 10e): an element carries `data-i18n="key"` and starts empty, a tooltip or
+ * string table: an element carries `data-i18n="key"` and starts empty, a tooltip or
  * placeholder is `data-i18n-attr`. This test reads the templates and fails when a visible text or
  * a `title` / `aria-label` / `placeholder` is written into one again.
  *

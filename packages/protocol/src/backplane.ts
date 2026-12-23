@@ -10,10 +10,11 @@
  * to the process that owns the room and gets the room's frames back. Only a backplane that
  * connects several processes has a bus; one process has none and never routes.
  *
- * Two implementations are meant to exist. `createMemoryBackplane` (below) keeps the directory in
+ * There are two kinds of implementation. `createMemoryBackplane` (below) keeps the directory in
  * the process: it is what one process, a single-file build or a test uses, and it answers at once.
- * A Redis-compatible implementation answers later; every method may therefore return a promise
- * (`MaybeAsync`), and the room model works with both.
+ * The server's Redis-compatible one (`apps/server/src/backplane-redis.ts`) has to wait for its
+ * store; every method may therefore return a promise (`MaybeAsync`), and the room model works with
+ * both.
  *
  * Nothing here touches the DOM, the network or any other package.
  */
@@ -22,6 +23,7 @@ import type { PublicRoomInfo, RoomVisibility, ServerSeat } from "./server";
 /** A value, or a promise of it. */
 export type MaybeAsync<T> = T | Promise<T>;
 
+/** Whether a `MaybeAsync` value still has to be awaited. */
 export function isPromise<T>(value: MaybeAsync<T>): value is Promise<T> {
   return (
     typeof value === "object" &&
@@ -176,6 +178,10 @@ export interface LeaseStore {
   release(name: string, holder: string): MaybeAsync<void>;
 }
 
+/**
+ * What one server process uses to share rooms with the others: the room directory, the snapshots
+ * that let another process take a room over, and, when there are several processes, the frame bus.
+ */
 export interface Backplane {
   /** Names this process in `RoomListing.owner`; unique among the processes that share a directory. */
   readonly podId: string;
@@ -303,6 +309,10 @@ export interface MemoryCluster {
   resume(): void;
 }
 
+/**
+ * Several processes simulated in one: every `pod` shares one directory, and bus messages arrive
+ * asynchronously.
+ */
 export function createMemoryCluster(): MemoryCluster {
   const directory = new Map<string, RoomListing>();
   const snapshots = new Map<string, RoomSnapshot>();

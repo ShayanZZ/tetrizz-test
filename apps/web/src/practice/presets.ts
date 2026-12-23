@@ -37,6 +37,7 @@ export const PRESET_CATEGORY_KEYS: Readonly<Record<PresetCategory, MessageKey>> 
   downstack: "boardPresetCat.downstack",
 };
 
+/** A built-in practice board. */
 export interface PracticePreset {
   /** The stored name of a copy; also how a copy is recognised. Never changes. */
   readonly name: string;

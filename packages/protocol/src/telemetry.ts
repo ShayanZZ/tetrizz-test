@@ -14,21 +14,29 @@
 
 export const TELEMETRY_VERSION = 1;
 
+/** Where a page posts its telemetry batches. */
 export const TELEMETRY_PATH = "/api/v1/telemetry";
 /** `PUT <this>/<player id>/telemetry` sets the opt-out; `DELETE <this>/<player id>` erases the player. */
 export const PLAYERS_PATH = "/api/v1/players";
 
 /** Largest request body the server reads, in bytes. */
 export const TELEMETRY_MAX_BODY_BYTES = 256 * 1024;
+/** Most events in one batch. */
 export const TELEMETRY_MAX_EVENTS = 200;
+/** Most finished games in one batch. */
 export const TELEMETRY_MAX_GAMES = 20;
+/** Most history lines in one batch. */
 export const TELEMETRY_MAX_HISTORY = 50;
 /** Largest `payload` of one event, as JSON text. */
 export const TELEMETRY_MAX_PAYLOAD_BYTES = 2048;
+/** Most player rows in one game. */
 export const TELEMETRY_MAX_GAME_PLAYERS = 16;
 
+/** The coarse kind of device. */
 export type TelemetryDeviceClass = "desktop" | "mobile" | "tablet" | "unknown";
+/** How the page is being run. */
 export type TelemetryDisplayMode = "browser" | "pwa" | "single-file";
+/** How a game ended for one player. */
 export type TelemetryResult = "win" | "loss" | "draw" | "finished" | "quit";
 
 /** Coarse facts about a device. Every field is optional; nothing here identifies a person. */
@@ -49,6 +57,7 @@ export interface TelemetryDevice {
   model?: string;
 }
 
+/** One visit to the page, from the moment it is opened. */
 export interface TelemetrySession {
   id: string;
   startedAt: number;
@@ -60,6 +69,7 @@ export interface TelemetrySession {
   offline?: boolean;
 }
 
+/** Something that happened at one moment. */
 export interface TelemetryEvent {
   id: string;
   /** Lower-case words joined by underscores, for example `game_start` or `js_error`. */
@@ -72,6 +82,7 @@ export interface TelemetryEvent {
   payload?: unknown;
 }
 
+/** One player's figures in a game. */
 export interface TelemetryGamePlayer {
   /** Only the sender's own row is stored; rows for other players are rejected. Every human player of a match reports their own row under the match's one game id. */
   playerId: string;
@@ -84,6 +95,7 @@ export interface TelemetryGamePlayer {
   apm?: number;
 }
 
+/** A finished or abandoned game. */
 export interface TelemetryGame {
   id: string;
   sessionId?: string;
@@ -98,6 +110,7 @@ export interface TelemetryGame {
   players: TelemetryGamePlayer[];
 }
 
+/** A milestone of one player, such as a new personal best. */
 export interface TelemetryHistoryEntry {
   id: string;
   /** For example `personal_best`. */
@@ -107,6 +120,7 @@ export interface TelemetryHistoryEntry {
   at: number;
 }
 
+/** The body of one telemetry request. */
 export interface TelemetryBatch {
   v: number;
   playerId: string;
@@ -119,6 +133,7 @@ export interface TelemetryBatch {
   history: TelemetryHistoryEntry[];
 }
 
+/** A batch that passed the checks. */
 export interface ParsedTelemetry {
   batch: TelemetryBatch;
   /** Items that did not fit the format and were left out. */
@@ -127,6 +142,7 @@ export interface ParsedTelemetry {
   key: string;
 }
 
+/** The parsed batch, or why the whole request is refused. */
 export type TelemetryParseResult =
   { ok: true; value: ParsedTelemetry } | { ok: false; error: string };
 

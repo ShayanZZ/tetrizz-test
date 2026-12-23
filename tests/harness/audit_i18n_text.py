@@ -1,4 +1,4 @@
-"""Counts the text that is still written inside the code instead of the string table (Phase 10e).
+"""Counts the text that is still written inside the code instead of the string table.
 Usage: audit_i18n_text.py [--files]      Prints a count per source file (with --files) and the total.
 Information only, never fails: it is the work list for moving text into `apps/web/src/i18n/locales/en.ts`.
 What it counts, in `apps/web/src/**/*.ts` outside `i18n/`, `testing/` and `core/` (pure data modules):

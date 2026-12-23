@@ -1,5 +1,7 @@
 import { systemRng, type Rng } from "@tetrizz/core";
 
+/** The page's two sources of randomness, one for play and one for looks, each replaceable. */
+
 let gameSource: Rng = systemRng;
 let fxSource: Rng = systemRng;
 

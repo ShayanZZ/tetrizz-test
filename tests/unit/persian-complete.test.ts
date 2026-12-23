@@ -36,7 +36,7 @@ const SAME_IN_EVERY_LANGUAGE = [
   "mouseName.numbered",
 ];
 
-describe("the Persian table is complete (Phase 10e-4f)", () => {
+describe("the Persian table is complete", () => {
   const englishKeys = Object.keys(english);
   const persianKeys = new Set(Object.keys(persian));
 

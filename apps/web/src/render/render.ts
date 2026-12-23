@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** Draws the solo game: cells, previews, banners, action text, chips and particles. */
 import { fxRandom } from "../core/random";
 import { tPlain } from "../i18n";
 import { PIECES, tryRotateOn } from "@tetrizz/core";
@@ -12,6 +13,7 @@ import { $, layoutState, makeComponent, paintFlatComponent, rr } from "../ui/lay
 import { detectSpin } from "../game/game";
 import { MP, versusLobbyState } from "../versus/lobby";
 
+/** State of the action text and the bots' combo and back-to-back chips. */
 export const renderState = {
   actionState: "idle",
   actionTimer: null,
@@ -20,6 +22,7 @@ export const renderState = {
   botB2bChip: undefined,
 };
 
+/** Draws connected block groups in the flat style. */
 export function drawFlatComps(c, comps, cell) {
   for (const comp of comps) {
     const col = themeState.COL[comp.v - 1] || themeState.COL[0];
@@ -30,6 +33,7 @@ export function drawFlatComps(c, comps, cell) {
   }
 }
 
+/** Draws one piece as a connected flat shape. */
 export function drawPieceFlatComp(c, cells, px, py, type, cell) {
   const comp = makeComponent(cells, type + 1);
   const col = themeState.COL[type] || themeState.COL[0];
@@ -40,6 +44,7 @@ export function drawPieceFlatComp(c, cells, px, py, type, cell) {
   c.restore();
 }
 
+/** Draws the ghost piece as a connected flat shape. */
 export function drawGhostFlatComp(c, cells, px, py, cell, gcol) {
   const comp = makeComponent(cells, 0);
   const gAlpha = bindingsState.ghostOpacity / 100;
@@ -200,6 +205,7 @@ export function getCellEpoch() {
   return cellEpoch;
 }
 
+/** Drops the cached cell and particle sprites, after a change of look or size. */
 export function invalidateCellCache() {
   cellEpoch++;
   cellCache.clear();
@@ -220,6 +226,7 @@ function colToRGBA(c, a) {
   return "rgba(255,255,255," + a + ")";
 }
 
+/** The cached glow sprite of a particle colour. */
 export function getParticleSprite(col) {
   let s = cacheGetLRU(_partSpr, col);
   if (s) return s;
@@ -263,6 +270,7 @@ function getCellSprite(idx, s) {
   return spr;
 }
 
+/** Draws one block, from the sprite cache unless it glows. */
 export function drawCell(c, px, py, s, idx, glow) {
   if (!glow && s > 0) {
     const spr = getCellSprite(idx, s);
@@ -274,6 +282,7 @@ export function drawCell(c, px, py, s, idx, glow) {
   drawCellDirect(c, px, py, s, idx, glow);
 }
 
+/** Draws a piece centred in a small preview canvas; `type` null leaves it empty. */
 export function drawMini(cv, type, alpha, cellSize) {
   const c = cv.getContext("2d");
   c.setTransform(layoutState.dpr, 0, 0, layoutState.dpr, 0, 0);
@@ -321,17 +330,20 @@ function miniCell() {
     : game.MINI;
 }
 
+/** Redraws the hold box, dimmed once hold has been used. */
 export function drawHold() {
   drawMini(layoutState.holdCv, game.hold, game.holdUsed ? 0.35 : 1, miniCell());
   layoutState.holdCv.classList.toggle("used", game.holdUsed);
 }
 
+/** Redraws the next-piece previews. */
 export function drawNexts() {
   layoutState.nextCvs.forEach((cv, i) =>
     drawMini(cv, i < game.queue.length ? game.queue[i] : null, 1, miniCell()),
   );
 }
 
+/** Redraws the preview beside each visible theme picker. */
 export function drawThemePreview() {
   document.querySelectorAll(".theme-picker").forEach((pk) => {
     const cv = pk.querySelector(".theme-preview");
@@ -349,6 +361,7 @@ export function drawThemePreview() {
   });
 }
 
+/** Shows the action text (title and points) beside the board. */
 export function showAction(title, sub, cls, color) {
   emitEvent("showAction", { title: title, sub: sub || "", cls: cls || "", color: color || "" });
   const seq = ++renderState.actionSeq;
@@ -379,6 +392,7 @@ export function showAction(title, sub, cls, color) {
   }
 }
 
+/** Animates the action text away. */
 export function hideAction() {
   clearTimeout(renderState.actionTimer);
   if (renderState.actionState === "idle") return;
@@ -393,6 +407,7 @@ export function hideAction() {
   }, 260);
 }
 
+/** Puts text on a banner element and restarts its animation. */
 export function setBannerEl(el, txt, color, cls) {
   if (!el) return;
   el.textContent = txt;
@@ -406,6 +421,7 @@ export function setBannerEl(el, txt, color, cls) {
   el.classList.add("go");
 }
 
+/** Shows a banner over the player's board. */
 export function banner(txt, color, cls) {
   emitEvent("banner", { txt: txt, color: color || "", cls: cls || "" });
   setBannerEl(layoutState.bannerEl, txt, color, cls);
@@ -415,11 +431,13 @@ function bannerB(txt, color, cls) {
   setBannerEl($("botBanner"), txt, color, cls);
 }
 
+/** Shows one banner on the player's board and one on the bot's. */
 export function bannerBoth(pt, pc, clsP, bt, bc, clsB) {
   banner(pt, pc, clsP);
   bannerB(bt, bc, clsB);
 }
 
+/** Shows a banner that stays until cleared. */
 export function bannerStay(el, txt, color, cls) {
   if (!el) return;
   el.textContent = txt;
@@ -430,6 +448,7 @@ export function bannerStay(el, txt, color, cls) {
   if (cls) el.classList.add(cls);
 }
 
+/** Empties every banner. */
 export function clearAllBanners() {
   const reset = (el) => {
     if (!el) return;
@@ -446,6 +465,7 @@ export function clearAllBanners() {
   }
 }
 
+/** Spawns particles at a point, within the cap of the particle pool. */
 export function burstAt(cx, cy, idx, n = 1, up = true, power = 1) {
   const s = clearScale();
   if (s <= 0 || n <= 0) return;
@@ -475,6 +495,7 @@ export function burstAt(cx, cy, idx, n = 1, up = true, power = 1) {
   }
 }
 
+/** Moves the particles of `arr` by `dt` and removes the expired ones. */
 export function updateParticlesArr(arr, dt) {
   for (let i = arr.length - 1; i >= 0; i--) {
     const p = arr[i];
@@ -491,6 +512,7 @@ export function updateParticlesArr(arr, dt) {
   }
 }
 
+/** Updates one pair of combo and back-to-back chips. */
 export function updateChipsFor(cv, bv, ce, be) {
   if (!ce || !be) return;
   if (cv >= 1) {
@@ -544,10 +566,12 @@ export function updateChipsFor(cv, bv, ce, be) {
   }
 }
 
+/** Updates the solo player's chips. */
 export function updateChips() {
   updateChipsFor(game.combo, game.b2bChain, layoutState.comboChip, layoutState.b2bChip);
 }
 
+/** Marks the board when the stack is close to the top. */
 export function checkDanger() {
   let top = configState.ROWS;
   outer: for (let y = 0; y < configState.ROWS; y++) {
@@ -561,6 +585,7 @@ export function checkDanger() {
   layoutState.wrap.classList.toggle("danger", game.state === "playing" && top < HID + 5);
 }
 
+/** The row where the falling piece would land. */
 export function ghostY() {
   let y = game.piece.y;
   const c = curCells();
@@ -577,6 +602,7 @@ function afterAction() {
   game.piece.lockT = 0;
 }
 
+/** The column at which a piece of type `t` spawns, centred. */
 export function spawnXFor(t) {
   const cells = PIECES[t].cells[0];
   let minX = 9,
@@ -589,6 +615,7 @@ export function spawnXFor(t) {
   return Math.max(0, Math.floor((configState.COLS - w) / 2) - minX);
 }
 
+/** Moves the falling piece sideways; false if it is blocked or there is none. */
 export function movePiece(dx) {
   if (!game.piece) return false;
   if (collide(curCells(), game.piece.x + dx, game.piece.y)) {
@@ -612,6 +639,7 @@ export function movePiece(dx) {
   return true;
 }
 
+/** Rotates the falling piece with wall kicks; false if no position fits. */
 export function tryRotate(kind) {
   if (!game.piece) return false;
   const r = tryRotateOn(game.board, dims, game.piece, kind);

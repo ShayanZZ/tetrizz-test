@@ -1,5 +1,5 @@
-"""Records the page's HTML on every menu screen, so a change that moves text around (the string table
-of Phase 10e) can be proven to leave the English page exactly as it was.
+"""Records the page's HTML on every menu screen, so a change that moves text around (the string table,
+for example) can be proven to leave the English page exactly as it was.
 
 Usage:
   dump_ui_html.py <build.html | dist-directory> <out.json> [--locale en]

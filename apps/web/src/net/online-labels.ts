@@ -131,6 +131,7 @@ const RECONNECT_SUB_KEYS: Record<ReconnectSub, MessageKey> = {
   tryingRelay: "online.rcTryingRelay",
 };
 
+/** The second line of the reconnect panel. */
 export function reconnectSubHtml(sub: ReconnectSub): string {
   return t(RECONNECT_SUB_KEYS[sub]);
 }
@@ -140,10 +141,12 @@ export function reconnectNotFoundHtml(room: string): string {
   return t("online.rcNotFound", { room: roomChipHtml(room) });
 }
 
+/** Says that the room to return to has a password. */
 export function reconnectProtectedHtml(room: string): string {
   return t("online.rcProtected", { room: roomChipHtml(room) });
 }
 
+/** Says that the room could not be reached. */
 export function reconnectCouldNotReachHtml(room: string): string {
   return t("online.rcCouldNotReach", { room: roomChipHtml(room) });
 }
@@ -169,6 +172,7 @@ export function playersHeadingHtml(count: number, max: number): string {
   return t("online.playersHeading", { n: String(count), max: String(max) });
 }
 
+/** The heading of the spectator list, with its count. */
 export function spectatorsHeadingHtml(count: number): string {
   return t("online.spectatorsHeading", { n: String(count) });
 }

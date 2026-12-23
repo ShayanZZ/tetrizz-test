@@ -25,9 +25,12 @@ export interface SocketLike {
   onerror: (() => void) | null;
 }
 
+/** The `readyState` of an open WebSocket. */
 export const SOCKET_OPEN = 1;
 
+/** How long to wait for the server's welcome. */
 export const CONNECT_TIMEOUT_MS = 5000;
+/** How long to wait for the answer to a request. */
 export const REQUEST_TIMEOUT_MS = 8000;
 
 /**
@@ -44,6 +47,7 @@ export function serverSocketUrl(configured: string, origin: string): string {
   return url.toString();
 }
 
+/** What the server socket needs from the page. */
 export interface ServerSocketDeps {
   /** The socket address, read when a connection is made (the settings can change before that). */
   url(): string;
@@ -57,6 +61,7 @@ export interface ServerSocketDeps {
   warn(scope: string, error: unknown): void;
 }
 
+/** How a connection attempt ended. */
 export type ConnectResult = "ok" | "unreachable" | "version" | "identity";
 
 /** What a request ends with: the server's answer, or the reason none came. */
@@ -67,6 +72,7 @@ export type RequestResult =
 type RoomRequest = Extract<ClientToServer, { t: "create" | "join" | "list" }>;
 type WithoutRid<T> = T extends unknown ? Omit<T, "rid"> : never;
 
+/** The page's connection to the own server. */
 export interface ServerSocket {
   /** Opens the connection and introduces the player. Settles `ok` once the server has welcomed. */
   connect(identity: { id: string; name: string }): Promise<ConnectResult>;
@@ -88,6 +94,7 @@ export interface ServerSocket {
   close(): void;
 }
 
+/** A connection to the own server that opens on demand and matches answers to requests. */
 export function createServerSocket(deps: ServerSocketDeps): ServerSocket {
   let socket: SocketLike | null = null;
   let greeted = false;

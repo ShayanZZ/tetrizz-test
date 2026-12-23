@@ -6,6 +6,7 @@
  */
 import type { TelemetryClient } from "./client";
 
+/** An error reduced to what is worth reporting. */
 export interface ErrorDescription {
   name: string;
   message: string;
@@ -28,6 +29,7 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, "0");
 }
 
+/** Reduces anything that was thrown to a name, message, place and hash. */
 export function describeError(error: unknown, fallbackMessage = ""): ErrorDescription {
   let name = "Error";
   let message = fallbackMessage;
@@ -61,6 +63,7 @@ export function describeError(error: unknown, fallbackMessage = ""): ErrorDescri
   };
 }
 
+/** Takes errors for reporting; `report` says whether this one was accepted. */
 export interface ErrorReporter {
   report(error: unknown, fallbackMessage?: string): boolean;
 }

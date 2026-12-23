@@ -1,5 +1,5 @@
 /**
- * The chart's PostgreSQL backup and restore (deploy/helm/tetrizz, Phase 8g-6c-2) against the custom
+ * The chart's PostgreSQL backup and restore (deploy/helm/tetrizz) against the custom
  * resources it writes: the field names and the allowed values are read from the vendored CRD schemas, so a
  * chart that offers a value the operator or the plugin would refuse fails here, without Helm or a cluster.
  * check_chart.py renders the chart and checks what comes out; this holds what needs no tool.

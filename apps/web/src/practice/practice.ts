@@ -1,3 +1,5 @@
+/** Practice mode: undo and redo, in-game board editing, mirroring, and starting a game from a saved board. */
+
 // @ts-nocheck
 import { clock } from "../core/clock";
 import { shuffleInPlace } from "@tetrizz/core";
@@ -42,6 +44,7 @@ const practiceState = {
   SMART_TABLE: null,
 };
 
+/** Puts the game back to a recorded state, solo or versus. */
 export function restoreState(s) {
   if (s.vs) {
     restoreVsSession(s.vs);
@@ -203,6 +206,7 @@ function restoreVsSession(v) {
   layoutSoon(300);
 }
 
+/** Records an undo step in practice mode and clears the redo stack. */
 export function pushHistory() {
   if (configState.mode !== "practice") return;
   game.hist.push(snapState());
@@ -221,6 +225,7 @@ function canPracticeAction() {
   );
 }
 
+/** Goes back one practice step. */
 export function undo() {
   if (!canPracticeAction() || !game.hist.length) return;
   if (game.state !== "over") game.redoStack.push(snapState());
@@ -236,6 +241,7 @@ export function undo() {
   updatePracticeButtons();
 }
 
+/** Repeats the step last undone. */
 export function redo() {
   if (!canPracticeAction() || !game.redoStack.length) return;
   game.hist.push(snapState());
@@ -251,6 +257,7 @@ export function redo() {
   updatePracticeButtons();
 }
 
+/** Enables undo and redo according to the history. */
 export function updatePracticeButtons() {
   const u = $("undoBtn");
   if (!u) return;
@@ -277,6 +284,7 @@ function resolvePieceCollision() {
   }
 }
 
+/** Turns in-game board editing on or off. */
 export function toggleEdit() {
   if (configState.mode !== "practice") return;
   if (!game.editMode) {
@@ -297,6 +305,7 @@ export function toggleEdit() {
   } else exitEdit();
 }
 
+/** Leaves board editing and moves the falling piece clear of painted cells. */
 export function exitEdit() {
   if (!game.editMode) return;
   game.editMode = false;
@@ -354,6 +363,7 @@ function editLine(a, b, erase) {
   }
 }
 
+/** Starts a paint or erase stroke on the game board. */
 export function editPointerDown(e) {
   if (!game.editMode) return;
   if (e.target.closest && e.target.closest("button, .overlay, #pieceModal")) return;
@@ -378,6 +388,7 @@ export function editPointerDown(e) {
   }
 }
 
+/** Continues the stroke on the game board. */
 export function editPointerMove(e) {
   if (!game.editMode || !game.editDrawing || e.pointerId !== game.editPointerId) return;
   e.preventDefault();
@@ -390,6 +401,7 @@ export function editPointerMove(e) {
   }
 }
 
+/** Ends the stroke on the game board. */
 export function editPointerUp(e) {
   if (!game.editMode || !game.editDrawing || e.pointerId !== game.editPointerId) return;
   game.editDrawing = false;
@@ -402,12 +414,14 @@ export function editPointerUp(e) {
   render();
 }
 
+/** Opens the piece picker for one hold or queue slot. */
 export function openPieceModal(target, idx) {
   game.pieceModalTarget = { target, idx };
   $("pieceModal").hidden = false;
   layoutPieceModal();
 }
 
+/** Closes the piece picker. */
 export function closePieceModal() {
   game.pieceModalTarget = null;
   $("pieceModal").hidden = true;
@@ -425,6 +439,7 @@ function selectPieceModal(type) {
   closePieceModal();
 }
 
+/** Builds the buttons of the piece picker. */
 export function buildPieceModal() {
   const grid = $("pieceGrid");
   if (!grid) return;
@@ -444,6 +459,7 @@ export function buildPieceModal() {
   layoutPieceModal();
 }
 
+/** Raises or lowers the practice level within its limits. */
 export function changePracticeLevel(d) {
   if (configState.mode !== "practice") return;
   configState.practice.level = clamp(
@@ -460,6 +476,7 @@ export function changePracticeLevel(d) {
   updateStats();
 }
 
+/** Mirrors the board of a practice game, as an undoable step. */
 export function mirrorBoard() {
   if (configState.mode !== "practice") return;
   if (!(game.state === "playing" || game.state === "editing" || game.state === "countdown")) return;
@@ -482,6 +499,7 @@ export function mirrorBoard() {
   render();
 }
 
+/** Copies the selected board into the new game, aligned to the field size. */
 export function applyPracticeStartBoard() {
   const sb = selectedBoard();
   if (!sb || !Array.isArray(sb.grid)) return;
@@ -498,6 +516,7 @@ export function applyPracticeStartBoard() {
   }
 }
 
+/** Gives the new game the hold and queue saved with the board, unless other start pieces are set. */
 export function applyBoardSeq() {
   if (configState.mode !== "practice" || configState.practice.startExtras) return;
   const sb = selectedBoard();
@@ -512,6 +531,7 @@ export function applyBoardSeq() {
   if (typeof sq.h === "number" && sq.h >= 0 && sq.h < 7) game.hold = sq.h;
 }
 
+/** Describes the hold and queue saved with a board. */
 export function boardBagText(b) {
   const s = b && b.seq;
   if (!s) return "";
@@ -525,6 +545,7 @@ export function boardBagText(b) {
   return p.join(FACT_SEPARATOR);
 }
 
+/** Gives the new game the one-off start pieces, such as those taken from a replay. */
 export function applyPracticeStartExtras() {
   const ex = configState.practice.startExtras;
   if (!ex) return;

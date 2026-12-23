@@ -11,6 +11,7 @@ import { t, tPlain, type MessageKey } from "../i18n";
 
 /** The key of the screen title in LAN mode, and in Online mode after LAN mode was left. */
 export const LAN_TITLE_KEY: MessageKey = "multiplayer.lan";
+/** The string-table key of the online screen's title. */
 export const ONLINE_TITLE_KEY: MessageKey = "online.screenTitle";
 
 /** What the status line under STATUS can say. */
@@ -179,6 +180,7 @@ export function lanNoQrHtml(): string {
   return t("lan.noQrInImage");
 }
 
+/** Says that no code could be read from the chosen picture. */
 export function lanImageUnreadableHtml(): string {
   return t("lan.imageUnreadable");
 }

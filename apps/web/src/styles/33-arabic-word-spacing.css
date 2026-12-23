@@ -84,6 +84,7 @@
     .bvq-chip,
     .cap-v,
     .bv-btn,
+    body.vsplay .bot-level .blv-v,
     [style*="Chakra Petch"]
   ) {
   --arabic-space-fix: 0px;

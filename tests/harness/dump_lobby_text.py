@@ -1,4 +1,4 @@
-"""Records the words of the versus setup screen and of a versus match's HUD (Phase 10e-3d): the
+"""Records the words of the versus setup screen and of a versus match's HUD: the
 player cards (USER / BOT / OFF, HUMAN / CPU / EMPTY, KEYBOARD / MOUSE, the two controller notes), the
 bot rows (CPU n, LEVEL, AUTO PPS, BOT PPS, ON / OFF, AUTO, the reset tooltip), the target strategy
 button for all five choices, the phone's TOUCH / SWIPE buttons,

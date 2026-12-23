@@ -8,6 +8,7 @@
  */
 import type { NotifySettings } from "./config";
 
+/** What a notice is about. */
 export type NoticeKind =
   | "restart"
   | "digest"
@@ -18,8 +19,10 @@ export type NoticeKind =
   | "error-spike"
   | "test";
 
+/** How urgent a notice is. */
 export type Severity = "info" | "warn" | "alert";
 
+/** One message for the owner. */
 export interface Notice {
   kind: NoticeKind;
   severity: Severity;
@@ -32,6 +35,7 @@ export interface Notice {
   key?: string;
 }
 
+/** What the notifier has sent, failed to send and held back. */
 export interface NotifierStats {
   sent: number;
   failed: number;
@@ -39,6 +43,7 @@ export interface NotifierStats {
   suppressed: number;
 }
 
+/** Delivers notices to the channels that are set up. */
 export interface Notifier {
   /** Names of the channels that are set up; empty when nothing will be sent. */
   readonly channels: readonly string[];
@@ -49,6 +54,7 @@ export interface Notifier {
   idle(): Promise<void>;
 }
 
+/** What a test may replace. */
 export interface NotifierDeps {
   fetch?: typeof fetch;
   /** Wall-clock milliseconds. */
@@ -76,6 +82,7 @@ export function redact(text: string): string {
   return text.replace(/\/\/[^/\s:@]+:[^@\s/]+@/g, "//***@");
 }
 
+/** The text of a notice as it is sent. */
 export function formatNotice(serverName: string, notice: Notice, suppressed = 0): string {
   const head = `[${TAG[notice.severity]}] ${serverName}: ${notice.title}`;
   const tail =
@@ -90,6 +97,7 @@ function errorName(error: unknown): string {
   return `${error.name}${code}`;
 }
 
+/** Creates the notifier for the configured channels. */
 export function createNotifier(settings: NotifySettings, deps: NotifierDeps = {}): Notifier {
   const doFetch = deps.fetch ?? fetch;
   const clock = deps.clock ?? Date.now;

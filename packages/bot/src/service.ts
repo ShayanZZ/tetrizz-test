@@ -1,3 +1,7 @@
+/**
+ * The planning request of a bot. The same plain data runs as a generator on the page's thread or as
+ * one message to a worker.
+ */
 import { botPlanPureGen, botPlanPureWideGen } from "./planner";
 import { setBotContext, type PlanContext } from "./context";
 

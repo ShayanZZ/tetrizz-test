@@ -1,18 +1,15 @@
 :root {
-  --cyan: #1a1f30;
   --acc-rgb: 26, 31, 48;
   --acchi: #7c8cc7;
   --acchi-rgb: 124, 140, 199;
-  --accLo: #0f1220;
   --bg: #0a0f18;
   --line: rgba(148, 170, 210, 0.13);
   --line-strong: rgba(148, 170, 210, 0.34);
-  --grp: #4257b8;
+  --grp: var(--accent-blue);
   --txt: #dfe7f3;
   --mut: #7d8aa3;
   --mut2: #9aabca;
   --gold: #ffd23f;
-  --purple: #c06cf5;
   --green: #4fe08a;
   --red: #9e2430;
   --p1: #161d2b;
@@ -30,9 +27,6 @@
   --gs2: rgba(255, 255, 255, 0.02);
   --cf-text: #cfd9f2;
   --slider-track: rgba(255, 255, 255, 0.14);
-  --glowA: rgba(var(--acc-rgb), 0.5);
-  --glowB: rgba(192, 108, 245, 0.07);
-  --vig: rgba(3, 6, 11, 0.72);
   --panel-g: linear-gradient(180deg, var(--p1), var(--p2));
   --cf-g: linear-gradient(180deg, var(--cf1), var(--cf2));
   --touch-bg: linear-gradient(0deg, var(--t1), var(--t2) 74%, var(--t3) 100%);
@@ -66,9 +60,6 @@
   --gs2: rgba(25, 45, 90, 0.025);
   --cf-text: #33415e;
   --slider-track: rgba(25, 45, 90, 0.2);
-  --glowA: rgba(var(--acc-rgb), 0.2);
-  --glowB: rgba(192, 108, 245, 0.12);
-  --vig: rgba(110, 130, 170, 0.2);
   --acchi: #324bb0;
   --brand-blue: #2a5aa0;
   --brand-blue-deep: #152e57;

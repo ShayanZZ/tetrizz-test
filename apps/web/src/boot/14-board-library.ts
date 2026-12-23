@@ -13,6 +13,8 @@ import {
   renderBoardList,
 } from "../practice/board-library";
 
+/** Startup: pointer and click handling of the board library and the board view. */
+
 (function () {
   let D = null,
     raf = 0;

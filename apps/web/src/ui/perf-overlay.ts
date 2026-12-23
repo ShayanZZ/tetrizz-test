@@ -64,6 +64,10 @@ function setVisible(visible: boolean): void {
   }
 }
 
+/**
+ * Shows the debug overlay if it was left on, and lets repeated taps on the version label turn it on
+ * and off.
+ */
 export function initPerfOverlay(): void {
   let wanted = false;
   try {

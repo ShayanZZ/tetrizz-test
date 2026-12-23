@@ -1,4 +1,4 @@
-"""Checks the page's string table (Phase 10e).
+"""Checks the page's string table.
 Usage: check_i18n.py <build.html | dist-directory> [--part table|runtime|settings_io|... ...]
 Without --part every part runs, in the order of PARTS at the end of the file; the parts do not depend on each
 other, so a CI job can run some of them (`--part` may be repeated).
@@ -11,40 +11,40 @@ other, so a CI job can run some of them (`--part` may be repeated).
 - Every extra language file the build has (none yet, or any added later) loads, sets `lang` and
   `dir`, is stored, is the start language after a reload, and switching back to English restores
   the page; a language the page does not have is refused.
-- Text that code writes while the page runs comes from the table too (Phase 10e-2b): the values of
+- Text that code writes while the page runs comes from the table too: the values of
   the toggles and steppers in Options and Controls, the best score on a mode card, the rows of the
   scoreboard (and its empty message), the names, tooltips and the prompt of the key-binding lists,
   and the confirm window that asks to move a key. In the `pseudo` language each of them changes
   and in English each is as it was.
-- The Board Library's text comes from the table too (Phase 10e-2b-2c): the preset boards (name, note
+- The Board Library's text comes from the table too: the preset boards (name, note
   and category by the preset's id), the saved list and its notes, the rename, delete and remove-all
   confirms, the board viewer with its queue editor, the export, import and fumen notes, and what is
   written when a board is saved. A name the player typed stays as typed, and what is stored never
   depends on the language. `dump_board_library.py` proves the English page unchanged against an
   older build.
-- The capture window's text comes from the table too (Phase 10e-2b-2d): the notes for a missing or
+- The capture window's text comes from the table too: the notes for a missing or
   unreadable image, a screen capture that is unsupported, cancelled, waiting or running, a missing
   camera, a selection that is missing or too small, an area with no blocks, the preview's info line
   (with the detector's notes) and the notes after a save. What is stored for a saved board is written in
   the language of that moment. `dump_capture.py` proves the English page unchanged against an older
   build.
-- A versus match's text comes from the table too (Phase 10e-3b): the ROUND banners and the HUD's ROUND
+- A versus match's text comes from the table too: the ROUND banners and the HUD's ROUND
   label, ROUND WON and ROUND LOST on every board, VICTORY and DEFEAT, the result screen's title, the name
   of each row (` · HUMAN`, `(LV n)`) with its tooltip and short stats, and the stat boxes of all five
   versus modes. `dump_versus_text.py` proves the English page unchanged against an older build.
-- The replay screens' text comes from the table too (Phase 10e-3c): the title of each saved replay (the
+- The replay screens' text comes from the table too: the title of each saved replay (the
   mode by its id), the rounds, PLAY and the tooltips of a card, the empty-list note, the rename, delete
   and list-full windows (SAVE, WATCH ONLY), the four messages about a replay file, the toast when the
   browser has no room, the ROUND choices and banner of a replay, and the result screen's SAVE REPLAY /
   SAVED button. `dump_replay_text.py` proves the English page unchanged against an older build.
-- The versus setup screen and a match's HUD come from the table too (Phase 10e-3d): the player cards (USER,
+- The versus setup screen and a match's HUD come from the table too: the player cards (USER,
   BOT, OFF, HUMAN, CPU, EMPTY, KEYBOARD, MOUSE, TOUCH, SWIPE and the two notes about a controller), the bot
   rows (CPU n, LEVEL, AUTO PPS, BOT PPS, AUTO, ON / OFF and the reset tooltip), the five target strategies,
   the labels above each station's score (SCORE or ATTACK, LEVEL or APM, LINES), the extra arenas of a
   four-player match (headings, stat labels and the names a screen reader reads) and the countdown's GO.
   `dump_lobby_text.py` proves the English page unchanged against an older build.
 - [INFO] lists, per screen, the visible text that is still not from the table (it stays English in
-  every language). That list is the work left for the later parts of Phase 10e; it is not a failure.
+  every language). That list is for a person to judge; it is not a failure.
 Needs the single-file build (the `__h` test hook is not in the multi-file build). Exit 0 = pass.
 """
 import json
@@ -470,7 +470,7 @@ def install_snapshot_touch_values(target):
 
 
 def board_library_values(target):
-    """The Board Library's text (Phase 10e-2b-2c): the preset boards come from the table by their id,
+    """The Board Library's text: the preset boards come from the table by their id,
     the page's own notes and confirms follow the language, a name the player typed stays as typed,
     and what is stored never depends on the language."""
     import re
@@ -537,7 +537,7 @@ def board_library_values(target):
 
 
 def capture_values(target):
-    """The capture window's text (Phase 10e-2b-2d): every note comes from the table, keeps its error mark,
+    """The capture window's text: every note comes from the table, keeps its error mark,
     and the preview's info line (and the detector's notes in it) follows the language."""
     en = record_capture(target, False)
     ps = record_capture(target, True)
@@ -590,7 +590,7 @@ def capture_values(target):
 
 
 def game_text_values(target):
-    """The text a running game writes (Phase 10e-3a): the names of a lock, the action line and the chips,
+    """The text a running game writes: the names of a lock, the action line and the chips,
     the PERFECT CLEAR banner, the result screen of every solo mode, and the window that asks before
     leaving Options with changes. English is as the code wrote it; in the test language every text changes."""
     en = record_game_text(target, False)
@@ -638,7 +638,7 @@ def game_text_values(target):
 
 
 def versus_text_values(target):
-    """The words of a versus match (Phase 10e-3b): the round banners and HUD label, ROUND WON / ROUND LOST,
+    """The words of a versus match: the round banners and HUD label, ROUND WON / ROUND LOST,
     VICTORY / DEFEAT, the result screen's title, rows and stat boxes, for all five versus modes. English is as
     the code wrote it; in the test language every word changes and the names and numbers stay."""
     en = record_versus_text(target, False)
@@ -685,7 +685,7 @@ def versus_text_values(target):
 
 
 def lobby_text_values(target):
-    """The words of the versus setup screen and of a match's HUD (Phase 10e-3d): the player cards, the bot rows, the
+    """The words of the versus setup screen and of a match's HUD: the player cards, the bot rows, the
     five target strategies, the phone's TOUCH / SWIPE, the labels above each station's score, the extra arenas'
     headings and screen reader names, and the countdown's GO. English is as the code wrote it; in the test language
     every word changes and the player names (P1, B2) and the numbers stay."""
@@ -745,7 +745,7 @@ def lobby_text_values(target):
 
 
 def online_text_values(target):
-    """The words of the Online screen (Phase 10e-3e-1): the template's marked texts, the password and visibility
+    """The words of the Online screen: the template's marked texts, the password and visibility
     toggles and the visibility note (their state is the `off` class, so a language change keeps ON / PUBLIC), the
     row labels of the room list and the leave / transfer / kick windows. English is as the code wrote it; in the
     test language every one of them changes, the state stays, and English comes back exactly."""
@@ -816,7 +816,7 @@ def online_text_values(target):
 
 
 def replay_text_values(target):
-    """The words of the replay screens (Phase 10e-3c): titles and cards of the list, the rename, delete and list-full
+    """The words of the replay screens: titles and cards of the list, the rename, delete and list-full
     windows, the four file messages, the storage toast, the ROUND choices and banner of a replay, the result screen's
     save button. English is as the code wrote it; in the test language every word changes and the names, the numbers
     and the stored mode name of an unknown mode stay."""
@@ -873,7 +873,7 @@ def replay_text_values(target):
 
 
 def number_text_values(target):
-    """The numbers the page writes (Phase 10e-3e-4): scores, ranks, clock times, dates, counts. English is as the code
+    """The numbers the page writes: scores, ranks, clock times, dates, counts. English is as the code
     wrote it before; in a test language with its own digits (Extended Arabic-Indic) every one of them is written in
     those digits, in the lists, on the mode cards and on the running HUD, and English comes back exactly."""
     import re
@@ -953,7 +953,7 @@ def number_text_values(target):
 
 
 def stepper_values(target):
-    """The values of the steppers and the typed fields (Phase 10e-3e-5a). English is what the page wrote before; in a test
+    """The values of the steppers and the typed fields. English is what the page wrote before; in a test
     language with its own digits (Extended Arabic-Indic) every stepper value on Options, the practice settings and the
     versus setup is written in those digits (with the language's decimal mark), a value typed in either kind of digits is
     read back and stored as the same number, and the note for a number out of range is written in the language's digits."""
@@ -1057,8 +1057,8 @@ def stepper_values(target):
 
 
 def dialog_text_values(target):
-    """The words of the dialogs and notes that the menu screens' click handler opens, and the names in the key-binding lists
-    (Phase 10e-3e-5b). Every one is opened by a real click, in English (exactly what the code wrote before) and in the
+    """The words of the dialogs and notes that the menu screens' click handler opens, and the names in the key-binding lists.
+    Every one is opened by a real click, in English (exactly as the code writes it) and in the
     test language (every text changes; a preset name stays), and English comes back."""
     from dump_ui_html import ACTIVE
     CF = "()=>[document.getElementById('cfModal').hidden, document.getElementById('cfText').textContent, document.getElementById('cfOk').textContent]"
@@ -1297,7 +1297,7 @@ def table_values(target):
             g.ev("()=>__h.i18n.reset()")
             total += len(left)
             print("[INFO] %-13s %3d visible texts not from the table, e.g. %s" % (name, len(left), "; ".join(sorted(set(left))[:5])[:150]))
-        print("[INFO] total %d (to be moved into the table in the next parts of Phase 10e)" % total)
+        print("[INFO] total %d" % total)
         g.close()
 
 

@@ -6,6 +6,8 @@ import { togglePause } from "../game/game";
 import { cfIsOpen } from "../ui/confirm";
 import { onlineSessionState } from "../net/online-session";
 
+/** Startup: the Escape key in online games and for spectators. */
+
 window.addEventListener(
   "keydown",
   function (e) {

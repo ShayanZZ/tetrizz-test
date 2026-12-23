@@ -2,7 +2,7 @@
 /**
  * Which settings open a drop-down menu, and what each menu offers. A settings button is a menu
  * button when it has the class `dd-trigger`; {@link choiceMenuFor} reads its `data-` attribute
- * (the same one `syncToggles` and the old click handler used) and returns the list for it.
+ * (the same one `syncToggles` reads) and returns the list for it.
  *
  * The list is built when the menu opens, so every label follows the language and every
  * availability (the gestures another gesture already uses, the flat block shape without Path2D, a

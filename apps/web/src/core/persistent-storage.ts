@@ -13,6 +13,7 @@ export interface StorageManagerLike {
   persisted?: () => Promise<boolean>;
 }
 
+/** What a request for persistent storage needs from the page. */
 export interface PersistDeps {
   storage: StorageManagerLike | undefined;
   /** When a request was last made, in milliseconds since the epoch, or 0 when none was. */
@@ -21,11 +22,13 @@ export interface PersistDeps {
   now(): number;
 }
 
+/** How a request for persistent storage ended. */
 export type PersistOutcome = "unsupported" | "already" | "recent" | "granted" | "denied" | "error";
 
 /** How long a refusal is respected before asking again. */
 export const PERSIST_RETRY_MS = 14 * 864e5;
 
+/** Asks the browser not to evict the saved data, unless it already agreed or was asked recently. */
 export async function requestPersistentStorage(deps: PersistDeps): Promise<PersistOutcome> {
   const manager = deps.storage;
   if (!manager || typeof manager.persist !== "function") return "unsupported";

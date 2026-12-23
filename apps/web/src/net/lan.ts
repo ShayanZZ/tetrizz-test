@@ -37,6 +37,12 @@ import {
   updateOnlinePlayerList,
 } from "./online-lobby";
 
+/**
+ * LAN play without a server: the screens that pair two devices by QR code, and the state of the peer
+ * links.
+ */
+
+/** The peer connections, camera scan and screen state of LAN play. */
 export const lanState = {
   lanPCs: new Set(),
   lanPeers: new Set(),
@@ -159,6 +165,7 @@ function lanStartLobbyRefresh() {
   }, 1200);
 }
 
+/** Closes the LAN panel and goes back to the room's lobby. */
 export function lanReturnToLobby() {
   lanState.lanFromLobby = false;
   const screen = document.getElementById("lanSetupScreen");
@@ -339,6 +346,7 @@ function lanInjectScreen() {
   };
 }
 
+/** Drops any earlier links and opens the LAN panel on its menu. */
 export function showLanSetupScreen() {
   lanTeardownAll();
   onlineSessionState.isLanMode = true;
@@ -444,6 +452,7 @@ function lanShowGuestPanel() {
   }
 }
 
+/** The BACK button of the LAN panel; asks first when leaving would end a room with players. */
 export function lanBackToMain() {
   if (lanState.lanFromLobby !== undefined && lanState.lanFromLobby) {
     lanReturnToLobby();
@@ -470,6 +479,7 @@ export function lanBackToMain() {
   }
 }
 
+/** Leaves LAN play and restores the ordinary online screen. */
 export function leaveLanMode() {
   lanTeardownAll();
   lanStopLobbyRefresh();
@@ -486,6 +496,7 @@ export function leaveLanMode() {
   onlineSessionState.netMode = "supabase";
 }
 
+/** Makes this page the host of a new LAN room. */
 export function lanCreateRoom() {
   if (!ensureLanLibs()) return;
   lanTeardownAll();
@@ -515,6 +526,7 @@ export function lanCreateRoom() {
   lanSetStatus("creatingRoom");
 }
 
+/** Starts joining a LAN room as a guest. */
 export function lanJoinRoom() {
   if (!ensureLanLibs()) return;
   lanTeardownAll();
@@ -871,6 +883,7 @@ function lanRelay(d, fromChannel) {
   }
 }
 
+/** Moves from the pairing screens to the lobby. */
 export function lanEnterOnlineLobby() {
   document.body.classList.remove("lan-setup-active");
   const screen = document.getElementById("lanSetupScreen");
@@ -903,6 +916,7 @@ export function lanEnterOnlineLobby() {
   }
 }
 
+/** Stops the camera and closes every LAN connection. */
 export function lanTeardownAll() {
   stopLanScan();
   lanClosePending();
@@ -1162,6 +1176,7 @@ async function loadLanQRFromFile(e) {
   img.src = url;
 }
 
+/** State of the relay room: connections, the join in progress and retries. */
 export const RELAY = {
   peer: null,
   hostConn: null,
@@ -1174,6 +1189,10 @@ export const RELAY = {
   retry: 0,
 };
 
+/**
+ * The rules the host sends to others: the lobby settings without the players, plus seed and password
+ * hash.
+ */
 export function relaySettings() {
   const s = Object.assign({}, versusLobbyState.vs);
   delete s.players;

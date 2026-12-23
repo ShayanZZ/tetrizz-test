@@ -28,6 +28,7 @@ export function telemetryBase(
   }
 }
 
+/** What every page of one match knows, used to give the match one shared game id. */
 export interface MatchParts {
   /** The room's id, the same for everyone in it. */
   room: string;

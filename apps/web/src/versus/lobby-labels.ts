@@ -36,6 +36,7 @@ const DEVICE_KEYS: Record<DeviceId, MessageKey> = {
   mouse: "vsLobby.mouse",
 };
 
+/** The translated name of an input device. */
 export function deviceLabelText(id: DeviceId): string {
   return tPlain(DEVICE_KEYS[id]);
 }
@@ -82,6 +83,7 @@ export interface BotRowLabels {
   reset: string;
 }
 
+/** The escaped texts of one bot’s row in the lobby. */
 export function botRowLabels(slot: number): BotRowLabels {
   return {
     title: escapeHtml(tPlain("vsLobby.cpuTitle", { n: String(slot + 1) })),
@@ -137,6 +139,7 @@ export interface ArenaHeadings {
   pps: string;
 }
 
+/** The escaped headings of an arena. */
 export function arenaHeadings(): ArenaHeadings {
   const h = (key: MessageKey) => escapeHtml(tPlain(key));
   return {

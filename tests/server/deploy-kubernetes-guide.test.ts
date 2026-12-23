@@ -1,5 +1,5 @@
 /**
- * The Kubernetes guide (docs/KUBERNETES.md, Phase 8g-8c) says things about the chart, the server and the CI job that
+ * The Kubernetes guide (docs/KUBERNETES.md) says things about the chart, the server and the CI job that
  * a later change could make false without anyone noticing. This reads the guide and checks what can be read: every
  * file it names exists, every chart value it names is in the schema, the Secret keys and the numbers of the database
  * wait are the chart's and the server's, the Kubernetes versions are the ones the CI job runs, and the other

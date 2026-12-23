@@ -1,4 +1,4 @@
-"""Checks the language row of Options (Phase 10e-4a).
+"""Checks the language row of Options.
 Usage: check_language_picker.py [--shots <dir>]
 The check builds the page itself, twice, from a temporary copy of `apps/web` (the repo is not
 touched), with only `en.ts` of the shipped languages: once as it is (English only) and once with two throw-away language files added, `de`

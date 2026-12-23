@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** The running solo game: gestures, piece motion effects, levels and gravity, board helpers and sound. */
 import { fxRandom } from "../core/random";
 import { log } from "../core/logger";
 import {
@@ -32,6 +33,7 @@ const engineState = {
   noiseBuf: null,
 };
 
+/** Runs the action bound to gesture `k` on the solo game; ignored during a versus match. */
 export function execGesture(k) {
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive) return;
   if (game.state !== "playing") return;
@@ -44,6 +46,7 @@ export function execGesture(k) {
   else if (a === "soft") softInstant();
 }
 
+/** Runs the action bound to gesture `k` on one local versus station. */
 export function execGestureSt(st, k) {
   if (!st || game.state !== "playing") return;
   const a = game.gestures[k];
@@ -73,10 +76,12 @@ export function setGesture(k, action) {
   saveOpts();
 }
 
+/** Offset, tilt and velocities of the board's motion effect. */
 export const fx = { x: 0, y: 0, rot: 0, vx: 0, vy: 0, vr: 0, tx: 0, lx: 0, lvx: 0 };
 
 const botFx = { x: 0, y: 0, rot: 0, vx: 0, vy: 0, vr: 0 };
 
+/** Spring constants and travel limits of the board motion effects. */
 export const FX_K = 130,
   FX_C = 25,
   ROT_K = 150,
@@ -89,8 +94,10 @@ export const FX_K = 130,
   CLEARV_PER = 10,
   SPINR = 40;
 
+/** The effect strength setting as a fraction (100% is 1). */
 export const fxNorm = () => configState.fxStrength / 100;
 
+/** The multiplier applied to kicks: grows faster than the setting and is weaker on phones. */
 export const fxf = () => {
   const s = fxNorm();
   if (s <= 0) return 0;
@@ -104,6 +111,7 @@ const leanF = () => {
   return Math.max(0, 0.34 + (f - 0.34) * 0.45);
 };
 
+/** Pushes the board by a direction and a rotation; skipped with effects off or reduced motion. */
 export function fxKick(dx, dy, dr) {
   emitEvent("fxKick", { dx: dx, dy: dy, dr: dr });
   if (configState.fxStrength <= 0 || isReducedMotion() || perfState.tier >= 2) return;
@@ -123,6 +131,7 @@ export function fxKick(dx, dy, dr) {
   if (kr) fx.vr = clamp(fx.vr + kr, -Math.abs(kr), Math.abs(kr));
 }
 
+/** Adds a twist to the board in the direction of a rotation. */
 export function fxSpin(dir) {
   emitEvent("fxSpin", { dir: dir });
   if (configState.fxStrength <= 0 || !dir) return;
@@ -152,6 +161,7 @@ function fxStepObj(o, dt) {
   }
 }
 
+/** Advances the motion effects of the board, or of every versus station, by `dt` seconds. */
 export function fxStep(dt) {
   const _mx = MOBILE.matches ? 17 : 28,
     _my = MOBILE.matches ? 16 : 26,
@@ -209,8 +219,10 @@ export function fxStep(dt) {
   }
 }
 
+/** An empty row of the current board width. */
 export const emptyRow = () => coreEmptyRow(configState.COLS);
 
+/** The level reached in mode `m` after `n` cleared lines. */
 export function levelForLines(m, n) {
   if (m === "ultra") return blitzLevelForLines(n);
   if (m === "sprint") return 1;
@@ -228,6 +240,7 @@ export function levelForLines(m, n) {
   return 1 + Math.floor(n / 10);
 }
 
+/** Milliseconds per row of gravity in mode `m` at level `lv`; `Infinity` means no gravity. */
 export function gravMsFor(m, lv) {
   if (m === "sprint") return SPRINT_GRAV_MS;
   if (m === "ultra") return blitzGravMsForLevel(lv);
@@ -241,20 +254,27 @@ export function gravMsFor(m, lv) {
   return speedFor(lv);
 }
 
+/** Cells of the falling piece in its current rotation. */
 export const curCells = () => PIECES[game.piece.type].cells[game.piece.rot];
 
+/** Whether `cells` placed at `x`, `y` overlap a wall, the floor or a block of `bd`. */
 export const collideOn = (bd, cells, x, y) => coreCollideOn(bd, dims, cells, x, y);
 
+/** {@link collideOn} against the solo board. */
 export function collide(cells, x, y) {
   return collideOn(game.board, cells, x, y);
 }
 
+/** The rows of `bd` that are full. */
 export const findFullRows = (bd) => coreFindFullRows(bd, dims);
 
+/** Whether removing `rows` leaves `bd` empty (a perfect clear). */
 export const pcAfterClear = (bd, rows) => corePcAfterClear(bd, dims, rows);
 
+/** Removes `rows` from `bd` and adds empty rows at the top. */
 export const spliceRows = (bd, rows) => coreSpliceRows(bd, dims, rows);
 
+/** The kind of spin, if any, of piece `p` resting on `bd`. */
 export const detectSpinOn = (bd, p) => coreDetectSpinOn(bd, dims, p);
 
 function ac() {
@@ -290,6 +310,7 @@ function ac() {
   return engineState.actx;
 }
 
+/** Plays one synthesised tone, optionally with a noise burst; silent when muted. */
 export function voice(freq, dur, type, vol, o) {
   if (game.muted || game.volume <= 0) return;
   const a = ac();
@@ -349,6 +370,7 @@ export function voice(freq, dur, type, vol, o) {
   }
 }
 
+/** The game's sound effects by name. */
 export const SFX = {
   move: () => voice(330, 0.04, "sine", 0.03, { filter: 2200, attack: 0.002 }),
   rotate: () =>

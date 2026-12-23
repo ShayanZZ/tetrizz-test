@@ -87,6 +87,12 @@ import {
   wrongPasswordForHtml,
 } from "./online-labels";
 
+/**
+ * The online screen and its lobby: creating, joining and leaving rooms, ready state, host actions,
+ * reconnecting and starting a match.
+ */
+
+/** Timers and flags of the lobby and of an automatic reconnect. */
 export const onlineLobbyState = {
   _lastRoomAction: 0,
   _autoReconnecting: false,
@@ -115,8 +121,12 @@ const vendorDeps = (): VendorDeps => ({
 
 const ensureSupabaseLoaded = () => loadSupabase(vendorDeps());
 
+/** Makes the MQTT library available. */
 export const ensureMqttLoaded = () => loadMqtt(vendorDeps());
 
+/**
+ * Creates the Supabase client, once, when Supabase is configured; leaves it null on any failure.
+ */
 export async function initSupabase() {
   if (onlineSessionState.sb) return;
   try {
@@ -137,6 +147,7 @@ const olName = () => {
   return v || storage.get("tetris_username") || defaultPlayerName();
 };
 
+/** A new room code: six letters, without I and O. */
 export function genCode() {
   const cs = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   let s = "";
@@ -144,6 +155,7 @@ export function genCode() {
   return s;
 }
 
+/** A short FNV-1a hash of a room password. It is not a security measure. */
 export function pwdHashOf(s) {
   s = String(s == null ? "" : s);
   let h = 2166136261 >>> 0;
@@ -160,6 +172,7 @@ export function roomPwdH() {
   return onlineSessionState.netMode === "server" ? onlineSessionState.onlineRoomPwdH || "" : "";
 }
 
+/** Whether a given password opens this room. */
 export function pwdOkFor(v) {
   if (onlineSessionState.onlineRoomPwd) return String(v || "") === onlineSessionState.onlineRoomPwd;
   if (onlineSessionState.onlineRoomPwdH) return pwdHashOf(v) === onlineSessionState.onlineRoomPwdH;
@@ -257,6 +270,7 @@ function chosenVisibility() {
   return shown && button && !button.classList.contains("off") ? "public" : "private";
 }
 
+/** The CREATE ROOM button. A second try within three seconds is refused. */
 export async function createOnlineRoom() {
   if (onlineSessionState.isLanMode !== undefined && onlineSessionState.isLanMode) {
     lanCreateRoom();
@@ -469,6 +483,7 @@ async function joinRoomOn(kinds, roomId, password, pwdOk) {
   olBusy("btnConfirmJoin", false);
 }
 
+/** Joins the room with this code. `pwdOk` is the password already entered, if any. */
 export async function joinOnlineRoom(code, pwdOk) {
   if (onlineSessionState.isLanMode !== undefined && onlineSessionState.isLanMode) {
     lanJoinRoom();
@@ -493,6 +508,7 @@ export async function joinOnlineRoom(code, pwdOk) {
   await joinRoomOn(backendKindsToTry(), roomId, "", pwdOk);
 }
 
+/** Disables a lobby button and shows a waiting label, or restores it. */
 export function olBusy(id, busy, label) {
   const b = document.getElementById(id);
   if (!b) return;
@@ -507,6 +523,7 @@ export function olBusy(id, busy, label) {
   }
 }
 
+/** The status line of the online screen; `err` colours it as an error. */
 export function olNote(msg, err) {
   const n = document.getElementById("onlineStatusNote");
   if (!n) return;
@@ -514,6 +531,7 @@ export function olNote(msg, err) {
   n.classList.toggle("err", !!err);
 }
 
+/** Fills and shows the reconnect panel. */
 export function showReconnectPanel(title, sub, room, showCancel, note, noteErr, showRetry) {
   const rc = document.getElementById("onlineReconnecting");
   if (!rc) return;
@@ -542,6 +560,7 @@ function hideReconnectPanel() {
   if (rc) rc.style.display = "none";
 }
 
+/** Cancels the timer that gives up on a rejoin. */
 export function clearRejoinWatchdog() {
   if (onlineLobbyState._rejoinWatchT) {
     clearTimeout(onlineLobbyState._rejoinWatchT);
@@ -573,6 +592,7 @@ function startRejoinWatchdog(room) {
   }, 12000);
 }
 
+/** Shows the reconnect panel and starts the watchdog. */
 export function beginReconnectUI(room, sub) {
   onlineLobbyState._autoReconnecting = true;
   onlineLobbyState._rejoinAbort = false;
@@ -588,12 +608,14 @@ export function beginReconnectUI(room, sub) {
   startRejoinWatchdog(room);
 }
 
+/** Ends the reconnecting state after the room answered. */
 export function rejoinSucceeded() {
   onlineLobbyState._autoReconnecting = false;
   clearRejoinWatchdog();
   hideReconnectPanel();
 }
 
+/** The player gives up on reconnecting: the room is forgotten and left. */
 export function cancelReconnect() {
   onlineLobbyState._rejoinAbort = true;
   onlineLobbyState._autoReconnecting = false;
@@ -610,6 +632,7 @@ export function cancelReconnect() {
   showOnlineLobbyUI();
 }
 
+/** The RETRY button of the reconnect panel. */
 export function retryReconnect() {
   if (!onlineLobbyState._autoReconnecting) return;
   onlineLobbyState._rejoinAbort = false;
@@ -680,6 +703,7 @@ export function keepRejoiningServerRoom(roomId) {
   step();
 }
 
+/** Copies to the clipboard, with a fallback for pages that may not use the clipboard API. */
 export function copyText(str) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -704,6 +728,7 @@ export function copyText(str) {
   }
 }
 
+/** Shows a confirmation on a copy button for a moment. */
 export function copyFlash(btn, txt) {
   if (!btn) return;
   if (btn._cfT) clearTimeout(btn._cfT);
@@ -720,6 +745,7 @@ export function copyFlash(btn, txt) {
   }, 1400);
 }
 
+/** Makes another player the host. Only the host may do this. */
 export function transferHostTo(pid) {
   if (
     !onlineSessionState.isOnlineHost ||
@@ -737,6 +763,7 @@ export function transferHostTo(pid) {
   applyHostXferLocal(pid);
 }
 
+/** Applies a change of host on this page, whether it is the old host, the new one or neither. */
 export function applyHostXferLocal(nh) {
   if (!nh) return;
   if (nh === onlineSessionState.myPlayerId && onlineSessionState.isOnlineHost) return;
@@ -799,12 +826,14 @@ export function applyHostXferLocal(nh) {
   }
 }
 
+/** A message that the host role moved. */
 export function onNetHostXfer(p) {
   p = p || {};
   if (!p.newHost) return;
   applyHostXferLocal(p.newHost);
 }
 
+/** The READY button; presses within 300 ms are ignored. */
 export function toggleReady() {
   const _n = clock.wall();
   if (toggleReady._at && _n - toggleReady._at < 300) return;
@@ -826,6 +855,7 @@ export function toggleReady() {
   renderOnlineLists();
 }
 
+/** The host's answer that ends a reconnect into the lobby. */
 export function onNetLobbyOk(p) {
   if (!p || p.target !== onlineSessionState.myPlayerId) return;
   if (!onlineLobbyState._autoReconnecting) return;
@@ -835,6 +865,7 @@ export function onNetLobbyOk(p) {
   showOnlineLobbyUI();
 }
 
+/** Host only: records a player's ready state and tells everyone. */
 export function onNetReady(p) {
   if (!p || p.sender == null || !onlineSessionState.isOnlineHost) return;
   onlineSessionState.onlineReadyFlags[p.sender] = !!p.ready;
@@ -849,6 +880,7 @@ export function onNetReady(p) {
   renderOnlineLists();
 }
 
+/** Takes the host's ready states, keeping this player's own recent press. */
 export function onReadyFlags(p) {
   if (!p || !p.flags || onlineSessionState.isOnlineHost) return;
   const _merged = Object.assign({}, onlineSessionState.onlineReadyFlags, p.flags);
@@ -877,6 +909,7 @@ export function applyServerRoster(p) {
   updateOnlinePlayerList();
 }
 
+/** Clears every ready state. */
 export function resetOnlineReady() {
   onlineSessionState.onlineReadyFlags = {};
   for (const _p of onlineSessionState.onlinePlayersList) {
@@ -913,6 +946,7 @@ export function resetOnlineReady() {
   }
 }
 
+/** Host only: asks for a new room password and applies it. */
 export function changeOnlinePwd() {
   if (!onlineSessionState.isOnlineHost || !onlineSessionState.onlineRoomId) return;
   askConfirm(
@@ -956,6 +990,7 @@ export function changeOnlinePwd() {
   );
 }
 
+/** Shows the setup, the lobby or the reconnect panel, whichever fits the current state. */
 export function showOnlineLobbyUI() {
   olBusy("btnCreateRoom", false);
   olBusy("btnConfirmJoin", false);
@@ -996,6 +1031,7 @@ export function showOnlineLobbyUI() {
   if (onlineSessionState.onlineRoomId) updateOnlinePlayerList();
 }
 
+/** Redraws the player and spectator lists. */
 export function renderOnlineLists() {
   const pe = document.getElementById("onlinePlayerList"),
     se = document.getElementById("onlineSpecList");
@@ -1265,6 +1301,7 @@ export function renderOnlineLists() {
     .forEach((b) => b.setAttribute("tabindex", "-1"));
 }
 
+/** Refreshes the lists; with Supabase the players are read from the database first. */
 export async function updateOnlinePlayerList() {
   if (
     onlineSessionState.netMode === "p2p" ||
@@ -1329,6 +1366,7 @@ function setupOnlineChannel(roomId) {
   updateOnlinePlayerList();
 }
 
+/** The versus station of a player, or null when that player has none. */
 export function onlineStationFor(pid) {
   const slot = onlineSessionState.onlineSlotMap ? onlineSessionState.onlineSlotMap[pid] : undefined;
   if (slot === undefined) return null;
@@ -1463,6 +1501,7 @@ function onlineAdvanceSnapshot(lf, elAt) {
   };
 }
 
+/** A player's full game state for someone rejoining, from the station or the last full report. */
 export function onlineFullStateFor(pid) {
   const _lf = onlineSessionState._olLastFull[pid];
   const st = onlineStationFor(pid);
@@ -1549,6 +1588,7 @@ function _isReconnecting() {
   );
 }
 
+/** What the host sends to bring a returning player back into the running match. */
 export function buildRejoinPayload(pid) {
   const _others = {};
   for (let _oi = 0; _oi < onlineSessionState.onlineLocalOrder.length; _oi++) {
@@ -1596,6 +1636,7 @@ export function buildRejoinPayload(pid) {
   };
 }
 
+/** Puts a saved player state back into a station. */
 export function onlineApplyRestore(st, r) {
   if (!st || !r) return;
   if (Array.isArray(r.board) && r.board.length === configState.ROWS)
@@ -1639,6 +1680,7 @@ export function onlineApplyRestore(st, r) {
   stCheckDanger(st);
 }
 
+/** Queues garbage that arrived over the network, backdated by about half the measured delay. */
 export function onlinePushGarbage(amount, netMs) {
   if (!versusLobbyState.vsActive || !vsGarbageMode() || amount <= 0) return;
   const lag = clamp(Math.round((netMs || 0) / 2), 0, 350);
@@ -1666,6 +1708,7 @@ function remoteClearFx(st, d) {
   }
 }
 
+/** Applies another player's state report; a newer round number starts that round. */
 export function onlineApplyState(p) {
   if (typeof p.round === "number" && p.round !== versusLobbyState.vsRound) {
     if (p.round > versusLobbyState.vsRound) {
@@ -1802,6 +1845,7 @@ export function onlineApplyState(p) {
   stCheckDanger(st);
 }
 
+/** Switches a spectator into the running match. */
 export function spectatorStartWatching() {
   if (!MP.stations.length) return;
   versusLobbyState.vsRoundOver = false;
@@ -1829,6 +1873,7 @@ export function spectatorStartWatching() {
   layoutSoon(300);
 }
 
+/** Starts a match with the players in `order`, which decides their stations. */
 export function startOnlineMatch(order) {
   order = Array.isArray(order)
     ? order.filter(function (id) {
@@ -1961,6 +2006,7 @@ function applyOnlineIdentity() {
   buildMpChips();
 }
 
+/** The host's START button. */
 export function hostStart() {
   if (_isReconnecting()) {
     showEditNote(tPlain("online.stillReconnecting"));
@@ -2008,6 +2054,7 @@ export function hostStart() {
   startOnlineMatch(order);
 }
 
+/** Switches this player between playing and spectating. */
 export async function swapRole() {
   const meRow = onlineSessionState.onlinePlayersList.find(function (p) {
     return p.id === onlineSessionState.myPlayerId;
@@ -2095,6 +2142,7 @@ export async function swapRole() {
   updateOnlinePlayerList();
 }
 
+/** Leaves the room by choice. `announce` says whether the others are told. */
 export async function leaveOnlineRoom(announce) {
   emitBefore("leaveOnlineRoom");
   onlineSessionState.leavingRoom = true;
@@ -2141,6 +2189,7 @@ export async function leaveOnlineRoom(announce) {
   quitToMenu();
 }
 
+/** Leaves because the room put this player out; `msg` says why. */
 export function forcedLeave(msg) {
   emitBefore("leaveOnlineRoom");
   onlineSessionState.leavingRoom = true;

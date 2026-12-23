@@ -3,7 +3,7 @@ Usage: perf_baseline.py <target.html | dist-dir> <out.json> [thread|worker|both]
 Measures frame pacing, the PPS the bots reach per game second, and how much game time passes per real
 second (1.0 = real time) in a 4-player match. Machine-dependent: compare numbers only between runs on
 the same machine; the throttle factor emulates a slow phone. `thread` plans bot moves on the page
-thread (the only mode before Phase 6), `worker` in web workers."""
+thread, `worker` in web workers."""
 import json, sys, pathlib
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).parent))

@@ -106,14 +106,14 @@ body.vsplay .vgs {
   left: calc(var(--u) * -0.54);
 }
 body.vsplay #vsHud {
-  flex-direction: column !important;
+  flex-direction: column;
   align-items: center;
 }
 body.vsplay.vsWide:not(.splitMob) #vsHud {
   bottom: auto !important;
 }
 body.vsplay.vsWide.vs3P:not(.online-play) #vsHud {
-  flex-direction: row !important;
+  flex-direction: row;
   align-items: center;
   gap: calc(var(--u) * 0.5);
 }
@@ -132,7 +132,7 @@ body.vsplay.vsWide.vs3P:not(.online-play) #vsHud {
   right: 0;
   bottom: 0;
   height: 0;
-  background: linear-gradient(180deg, #ff8a5e, #c23a55);
+  background: linear-gradient(180deg, #ff8a5e, var(--accent-red));
   transition:
     height 0.2s ease,
     bottom 0.2s ease;
@@ -165,11 +165,9 @@ body.vsplay.vsWide.vs3P:not(.online-play) #vsHud {
   }
 }
 .vs-round {
-  font:
-    700 min(calc(var(--u) * 0.55), 18px)/1 "Chakra Petch",
-    sans-serif;
+  font: 700 min(calc(var(--u) * 0.55), 18px)/1 var(--font-display);
   letter-spacing: 0.16em;
-  color: #2a93a8;
+  color: var(--accent-teal);
   text-shadow: 0 0 12px rgba(42, 147, 168, 0.5);
   white-space: nowrap;
 }
@@ -186,16 +184,14 @@ body.vsplay.vsWide.vs3P:not(.online-play) #vsHud {
   align-items: center;
   gap: 7px;
   padding: 3px 9px 3px 7px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   border-left: 3px solid var(--pc, #7c8cc7);
   background: var(--chip-bg);
   font: 600 12px/1 "IBM Plex Mono";
 }
 .mpc b {
-  font:
-    700 12px/1 "Chakra Petch",
-    sans-serif;
+  font: 700 12px/1 var(--font-display);
   color: var(--pc, #7c8cc7);
   letter-spacing: 0.06em;
 }
@@ -207,9 +203,7 @@ body.vsplay.vsWide.vs3P:not(.online-play) #vsHud {
   transform: translateY(-1px);
 }
 .mpc-ping {
-  font:
-    500 9px/1 "IBM Plex Mono",
-    monospace;
+  font: 500 9px/1 var(--font-mono);
   color: var(--mut);
   letter-spacing: 0.02em;
 }
@@ -242,7 +236,7 @@ body.vsplay #banner.round {
   align-items: center;
   gap: 5px;
   padding: 11px 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--line);
   background: var(--panel-g);
   cursor: pointer;
@@ -265,24 +259,22 @@ body.vsplay #banner.round {
   text-shadow: 0 0 12px var(--mc);
 }
 .vsm-card[data-vsm="battle"] {
-  --mc: #c23a55;
+  --mc: var(--accent-red);
 }
 .vsm-card[data-vsm="wide"] {
-  --mc: #7a52bd;
+  --mc: var(--accent-purple);
 }
 .vsm-card[data-vsm="endless"] {
-  --mc: #4257b8;
+  --mc: var(--accent-blue);
 }
 .vsm-card[data-vsm="ultra"] {
-  --mc: #e0862e;
+  --mc: var(--accent-orange);
 }
 .vsm-card[data-vsm="sprint"] {
-  --mc: #2f9468;
+  --mc: var(--accent-green);
 }
 .vsm-name {
-  font:
-    700 11px/1.15 "Chakra Petch",
-    sans-serif;
+  font: 700 11px/1.15 var(--font-display);
   letter-spacing: 0.06em;
   text-align: center;
 }
@@ -307,7 +299,7 @@ body.vsplay #banner.round {
   --pc: var(--acchi);
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-g);
   padding: 12px;
   display: flex;
@@ -347,12 +339,10 @@ body.vsplay #banner.round {
   gap: 8px;
 }
 .mp-tile {
-  font:
-    700 13px/1 "Chakra Petch",
-    sans-serif;
+  font: 700 13px/1 var(--font-display);
   color: #fff;
   background: var(--pc);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 6px 9px;
   box-shadow: 0 4px 14px -4px var(--pc);
   letter-spacing: 0.08em;
@@ -369,12 +359,10 @@ body.vsplay #banner.round {
 }
 .mp-type-btn {
   flex: 1;
-  font:
-    700 10px/1 "Chakra Petch",
-    sans-serif;
+  font: 700 10px/1 var(--font-display);
   letter-spacing: 0.08em;
   padding: 8px 4px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--mut2);
@@ -406,7 +394,7 @@ body.vsplay #banner.round {
 .mp-dev-none.mp-err {
   font-size: 8px;
   line-height: 1.4;
-  color: #f5546b;
+  color: var(--danger-text);
   letter-spacing: 0.05em;
   text-align: center;
 }
@@ -414,7 +402,7 @@ body.vsplay #banner.round {
   font: 600 10px/1 "IBM Plex Mono";
   letter-spacing: 0.06em;
   padding: 8px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--chip-bg);
   color: var(--mut2);
@@ -481,9 +469,7 @@ body.vsplay #banner.round {
   z-index: 4;
   text-align: center;
   pointer-events: none;
-  font:
-    700 calc(var(--bcell, 16px) * 0.8)/1.1 "Chakra Petch",
-    sans-serif;
+  font: 700 calc(var(--bcell, 16px) * 0.8)/1.1 var(--font-display);
   letter-spacing: 0.12em;
   opacity: 0;
   text-shadow:
