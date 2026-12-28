@@ -71,8 +71,11 @@ body.vsplay .bot-level .blv-v {
   margin: min(1.1vh, 10px) 0;
   padding-inline-start: min(1.4vw, 15px);
 }
-.step.disabled {
-  opacity: 0.4;
+.step.disabled,
+.step.disabled button,
+.overlay .step.disabled .lb,
+.overlay .step.disabled b {
+  color: color-mix(in srgb, var(--txt) 35%, transparent);
   pointer-events: none;
 }
 .step .lb {

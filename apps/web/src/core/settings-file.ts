@@ -40,6 +40,7 @@ export const SETTINGS_GROUPS = [
     keys: [
       "tetris_fx",
       "tetris_clearfx",
+      "tetris_boardflash",
       "tetris_bg",
       "tetris_grid",
       "tetris_blockshape",

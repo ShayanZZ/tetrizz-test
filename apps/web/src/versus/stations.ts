@@ -2,6 +2,8 @@
  * One player’s board in a match (a "station"): pieces, input, effects and drawing.
  */
 // @ts-nocheck
+import { markDropTrail } from "../render/drop-trail";
+import { pulseBoard } from "../render/board-light";
 import { fxRandom } from "../core/random";
 import { formatFixed, formatInt, formatNumber, tPlain } from "../i18n";
 import { actionSubText, perfectClearText } from "../game/action-labels";
@@ -488,6 +490,7 @@ export function stHardDrop(st) {
     p.lastRotate = null;
     st.lastSpin = null;
   }
+  markDropTrail(st.board, p.cells, p.x, gy, dist, p.type);
   SFX.slam();
   stFxKick(st, 0, DROPV, 0);
   if (
@@ -747,6 +750,7 @@ function stLock(st, fromHardDrop) {
   } else if (rows.length) {
     if (!willPC) SFX.chime();
   } else if (!fromHardDrop) SFX.lock();
+  pulseBoard(st.cvEl, rows.length, !!spinInfo, rows.length > 0 && !!willPC, st.combo);
   if (rows.length && st.combo >= 1) SFX.combo(st.combo);
   if (willPC && rows.length) {
     SFX.pc();

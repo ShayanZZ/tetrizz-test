@@ -15,7 +15,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/shayanzz/tetrizz.git
-    targetRevision: v1.2.0
+    targetRevision: v1.0.0
     path: deploy/kustomize/overlays/production
   destination:
     server: https://kubernetes.default.svc

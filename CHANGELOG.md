@@ -4,6 +4,11 @@ All notable changes to TetriZZ are listed here, newest first.
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-24
+
+- New menu lettering with angled cuts, drawn in code.
+- Angled-cut look on every screen, with a light behind each board in the player’s colour. New option BOARD FLASH sets the strength of that flash on clears and combos.
+
 - Gathered the repeated colours, fonts and corner radii of the stylesheets into design tokens (`00-tokens.css`, Phase 11, part 11c) and removed six unused custom properties. The page looks the same.
 - Comments on the page’s practice, versus and interface files (Phase 11b, part 4), which completes the new comments. The built pages are unchanged.
 - Security update: Node.js 26.15.1 in the server image (CVE-2026-143945, a critical fault in `JSON.parse`; every 26 release before it is affected). If you run the VPS stack, run `docker compose build` and `up -d`.

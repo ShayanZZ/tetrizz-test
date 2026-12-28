@@ -316,6 +316,16 @@ function ownerForBar(el) {
   return mpTouchOwner();
 }
 
+/** Gives each on-screen button bar the colour of the player it controls. */
+export function tintTouchBars(): void {
+  for (const id of ["touch", "touch2"]) {
+    const el = document.getElementById(id);
+    const color = ownerForBar(el)?.color;
+    if (color) el?.style.setProperty("--pc", color);
+    else el?.style.removeProperty("--pc");
+  }
+}
+
 /** Press of an on-screen button, routed to the solo game or to the station that owns the bar. */
 export function btnDown(a, barEl) {
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator) return;

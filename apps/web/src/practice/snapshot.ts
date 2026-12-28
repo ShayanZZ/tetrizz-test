@@ -467,6 +467,12 @@ export function activateStepButton(el) {
       configState.fxStrength = clamp(configState.fxStrength + d, LIMITS.fx.min, LIMITS.fx.max);
     else if (s === "clearFx")
       configState.clearFx = clamp(configState.clearFx + d, LIMITS.clearFx.min, LIMITS.clearFx.max);
+    else if (s === "boardFlash")
+      configState.boardFlash = clamp(
+        configState.boardFlash + d,
+        LIMITS.boardFlash.min,
+        LIMITS.boardFlash.max,
+      );
     else if (s === "grid")
       configState.gridVis = clamp(configState.gridVis + d, LIMITS.grid.min, LIMITS.grid.max);
     else if (s === "swipeSens")

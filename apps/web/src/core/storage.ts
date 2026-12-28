@@ -15,6 +15,7 @@ export const STORAGE_KEYS = [
   "tetris_blockshape",
   "tetris_blockstyle",
   "tetris_clearfx",
+  "tetris_boardflash",
   "tetris_colortheme",
   "tetris_das",
   "tetris_fx",

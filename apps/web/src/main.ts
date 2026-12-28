@@ -66,9 +66,13 @@ import "./boot/39-persistent-storage";
 import "./boot/40-a11y";
 import "./boot/41-arabic-space";
 import { showAppVersion } from "./core/version";
+import { initSlideSelect } from "./ui/slide-select";
 import { installHarnessHook } from "./testing/harness-hook";
 import { initPerfOverlay } from "./ui/perf-overlay";
 
 showAppVersion();
 initPerfOverlay();
 installHarnessHook();
+initSlideSelect();
+// Everything is wired up: the game behind the menu may now be painted.
+document.body.classList.remove("booting");

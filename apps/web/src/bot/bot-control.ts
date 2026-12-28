@@ -1,5 +1,6 @@
 // @ts-nocheck
 /** Drives the bot opponents in the page: skill by level, planning results and each bot's next step. */
+import { pulseBoard } from "../render/board-light";
 import { clock } from "../core/clock";
 import { tPlain } from "../i18n";
 import { actionSubText } from "../game/action-labels";
@@ -862,6 +863,13 @@ function botLockPiece() {
   );
   const _ll3 = calcLockLabel(rows.length, spinInfo, p.type);
   versusLobbyState.bot.combo = _ls3.nc;
+  pulseBoard(
+    versusLobbyState.bot.cvEl,
+    rows.length,
+    !!spinInfo,
+    rows.length > 0 && !!willPC,
+    versusLobbyState.bot.combo,
+  );
   versusLobbyState.bot.maxCombo = Math.max(
     versusLobbyState.bot.maxCombo,
     versusLobbyState.bot.combo,

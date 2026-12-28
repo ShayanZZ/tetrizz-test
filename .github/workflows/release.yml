@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes the room server and the page as multi-architecture images on GitHub's container
-# registry when a version tag is pushed (git tag v1.2.0 && git push origin v1.2.0). Each image
+# registry when a version tag is pushed (git tag v1.0.0 && git push origin v1.0.0). Each image
 # carries an SBOM and build provenance as attestations next to it. Then the Helm chart is published
 # as an OCI artifact next to them (oci://ghcr.io/<owner>/charts/tetrizz, the chart's version and
 # appVersion are the tag's version), signed with cosign (keyless, by this workflow's identity) and

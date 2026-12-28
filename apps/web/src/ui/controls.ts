@@ -144,6 +144,7 @@ export function openValueEditor(val, step) {
     if (key === "arr") return configState.ARR;
     if (key === "fx") return configState.fxStrength;
     if (key === "clearFx") return configState.clearFx;
+    if (key === "boardFlash") return configState.boardFlash;
     if (key === "grid") return configState.gridVis;
     if (key === "ghostOpacity") return bindingsState.ghostOpacity;
     return 0;
@@ -166,6 +167,7 @@ export function openValueEditor(val, step) {
       else if (key === "arr") configState.ARR = n;
       else if (key === "fx") configState.fxStrength = n;
       else if (key === "clearFx") configState.clearFx = n;
+      else if (key === "boardFlash") configState.boardFlash = n;
       else if (key === "grid") configState.gridVis = n;
       else if (key === "ghostOpacity") bindingsState.ghostOpacity = n;
     }

@@ -10,4 +10,4 @@ spec:
   interval: 5m
   url: https://github.com/shayanzz/tetrizz.git
   ref:
-    tag: v1.2.0
+    tag: v1.0.0

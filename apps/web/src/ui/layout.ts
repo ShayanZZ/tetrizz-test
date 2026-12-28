@@ -528,13 +528,176 @@ function segsToPath(segs) {
   return path;
 }
 
+// Per shape: corner size in cells, rounded or straight, and which corners get it.
+const CORNERS = {
+  angle: [0.34, false, (x, y) => x * y > 0],
+  rounded: [0.16, true],
+  square: [0, false],
+  circle: [0.44, true],
+  tile: [0.06, true],
+};
+
+/** The outline of a group with the chosen shape's corners, slightly inset. */
+export function shapedPath(comp, shape) {
+  if (shape === "flat") return comp.path;
+  if (comp.shapedKey === shape) return comp.shaped;
+  const [size, round, pick] = CORNERS[shape] || CORNERS.rounded;
+  const next = new Map();
+  for (const s of comp.segs) {
+    let a = [s.x1, s.y1],
+      b = [s.x2, s.y2];
+    if (s.d === "b" || s.d === "l") [a, b] = [b, a];
+    if (!next.has(a.join())) next.set(a.join(), []);
+    next.get(a.join()).push(b);
+  }
+  const path = new Path2D(),
+    edges = [],
+    loops = [];
+  let ring;
+  // Bevel light comes from the top left, so each edge is tagged by the way it faces.
+  const edge = ([x1, y1], [x2, y2]) => {
+    if (x1 === x2 && y1 === y2) return;
+    ring.push([x1, y1]);
+    const ox = y2 - y1,
+      oy = x1 - x2;
+    const d = oy < -0.001 ? "t" : oy > 0.001 ? "b" : ox < 0 ? "l" : "r";
+    edges.push({ x1, y1, x2, y2, d });
+  };
+  for (const [key, list] of next) {
+    while (list.length) {
+      const loop = [key.split(",").map(Number)];
+      for (let q = list.pop(); q.join() !== key; q = next.get(q.join()).pop()) loop.push(q);
+      const n = loop.length;
+      const pts = loop.filter((v, i) => {
+        const a = loop[(i + n - 1) % n],
+          b = loop[(i + 1) % n];
+        return (a[0] - v[0]) * (b[1] - v[1]) !== (a[1] - v[1]) * (b[0] - v[0]);
+      });
+      let first, last;
+      loops.push((ring = []));
+      pts.forEach((v, i) => {
+        const a = pts[(i + pts.length - 1) % pts.length],
+          b = pts[(i + 1) % pts.length];
+        const dx = Math.sign(v[0] - a[0]),
+          dy = Math.sign(v[1] - a[1]),
+          fx = Math.sign(b[0] - v[0]),
+          fy = Math.sign(b[1] - v[1]);
+        const ix = -dy - fy,
+          iy = dx + fx;
+        const X = v[0] + 0.045 * ix,
+          Y = v[1] + 0.045 * iy;
+        const k = dx * fy - dy * fx > 0 && (!pick || pick(-ix, -iy)) ? size : 0;
+        path[i ? "lineTo" : "moveTo"](X - dx * k, Y - dy * k);
+        if (round) path.quadraticCurveTo(X, Y, X + fx * k, Y + fy * k);
+        else path.lineTo(X + fx * k, Y + fy * k);
+        const p = [X - dx * k, Y - dy * k],
+          q = [X + fx * k, Y + fy * k];
+        if (last) edge(last, p);
+        else first = p;
+        edge(p, q);
+        last = q;
+      });
+      edge(last, first);
+      path.closePath();
+    }
+  }
+  comp.shapedKey = shape;
+  comp.shaped = path;
+  comp.shapedSegs = edges;
+  comp.shapedLoops = loops;
+  return path;
+}
+
+/** Bevel faces that meet exactly at every corner, cut ones included. */
+function paintMitredBevel(c, loops, col) {
+  const lit = new Path2D(),
+    dim = new Path2D();
+  for (const ring of loops) {
+    const n = ring.length;
+    // Inward normal of the edge that starts at point i.
+    const normals = ring.map(([x, y], i) => {
+      const [x2, y2] = ring[(i + 1) % n];
+      const len = Math.hypot(x2 - x, y2 - y);
+      return [(y - y2) / len, (x2 - x) / len];
+    });
+    const inner = ring.map(([x, y], i) => {
+      const [ax, ay] = normals[(i + n - 1) % n],
+        [bx, by] = normals[i];
+      const k = 0.14 / (1 + ax * bx + ay * by);
+      return [x + (ax + bx) * k, y + (ay + by) * k];
+    });
+    ring.forEach((p, i) => {
+      const j = (i + 1) % n,
+        [nx, ny] = normals[i];
+      const face = ny > 0.001 || (Math.abs(ny) <= 0.001 && nx > 0) ? lit : dim;
+      face.moveTo(p[0], p[1]);
+      face.lineTo(ring[j][0], ring[j][1]);
+      face.lineTo(inner[j][0], inner[j][1]);
+      face.lineTo(inner[i][0], inner[i][1]);
+      face.closePath();
+    });
+  }
+  c.save();
+  c.globalAlpha *= 0.5;
+  c.fillStyle = col.hi;
+  c.fill(lit);
+  c.fillStyle = col.lo;
+  c.fill(dim);
+  c.restore();
+}
+
 /** Paints one group of cells as a single joined block in the chosen finish. */
 export function paintFlatComponent(c, comp, col) {
-  const { path, segs, x0, y0, x1, y1 } = comp;
+  const { x0, y0, x1, y1 } = comp;
+  const path = shapedPath(comp, configState.blockShape);
+  const segs = configState.blockShape === "flat" ? comp.segs : comp.shapedSegs;
   const w = x1 - x0,
     h = y1 - y0;
   const fin = configState.blockStyle;
-  if (fin === "bevel") {
+  if (fin === "outline") {
+    c.save();
+    c.globalAlpha *= 0.16;
+    c.fillStyle = col.base;
+    c.fill(path, "evenodd");
+    c.restore();
+    c.save();
+    c.clip(path, "evenodd");
+    c.strokeStyle = col.base;
+    c.lineWidth = 0.2;
+    c.shadowColor = col.base;
+    c.shadowBlur = c.getTransform().a * 0.25;
+    c.stroke(path);
+    c.restore();
+  } else if (fin === "brick") {
+    c.fillStyle = col.base;
+    c.fill(path, "evenodd");
+    const g = c.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, "rgba(255,255,255,.25)");
+    g.addColorStop(0.5, "rgba(255,255,255,0)");
+    g.addColorStop(1, "rgba(0,0,0,.25)");
+    c.fillStyle = g;
+    c.fill(path, "evenodd");
+    const dot = (x, y, style) => {
+      c.fillStyle = style;
+      c.beginPath();
+      c.arc(x, y, 0.27, 0, 7);
+      c.fill();
+    };
+    c.strokeStyle = "rgba(255,255,255,.5)";
+    c.lineWidth = 0.05;
+    for (const key of comp.set) {
+      const [x, y] = key.split(",").map(Number);
+      dot(x + 0.5, y + 0.58, "rgba(0,0,0,.35)");
+      dot(x + 0.5, y + 0.5, col.base);
+      c.beginPath();
+      c.arc(x + 0.5, y + 0.5, 0.23, 3.4, 6);
+      c.stroke();
+    }
+  } else if (fin === "bevel" && configState.blockShape !== "flat") {
+    c.fillStyle = col.base;
+    c.fill(path, "evenodd");
+    paintMitredBevel(c, comp.shapedLoops, col);
+  } else if (fin === "bevel") {
     c.fillStyle = col.base;
     c.fill(path, "evenodd");
     c.save();
@@ -587,12 +750,7 @@ export function paintFlatComponent(c, comp, col) {
     c.globalAlpha = 0.6;
     c.strokeStyle = rgba(col.base, 0.85);
     c.lineWidth = 0.06;
-    c.beginPath();
-    for (const s of segs) {
-      c.moveTo(s.x1, s.y1);
-      c.lineTo(s.x2, s.y2);
-    }
-    c.stroke();
+    c.stroke(path);
     c.restore();
   } else {
     c.fillStyle = col.base;

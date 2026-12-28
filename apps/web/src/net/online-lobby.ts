@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { pulseBoard } from "../render/board-light";
+import { tintTouchBars } from "../input/gamepad";
 import { clock } from "../core/clock";
 import { mulberry32 } from "@tetrizz/core";
 import { fxRandom, gameRandom } from "../core/random";
@@ -1701,6 +1703,7 @@ export function onlinePushGarbage(amount, netMs) {
 function remoteClearFx(st, d) {
   if (!st || !st.alive) return;
   stFxKick(st, 0, CLEARV0 + CLEARV_PER * Math.min(4, d), 0);
+  pulseBoard(st.cvEl, Math.min(4, d), false, false, 0);
   const rows = Math.min(d, 4);
   for (let r = 0; r < rows; r++) {
     for (let x = 0; x < configState.COLS; x += 2)
@@ -2003,6 +2006,7 @@ function applyOnlineIdentity() {
       if (h) h.style.setProperty("--acchi", st.color);
     }
   }
+  tintTouchBars();
   buildMpChips();
 }
 

@@ -34,6 +34,7 @@ function legacyOptsSnapshot(): string {
   delete opts.motion;
   delete opts.onlineBackend;
   delete opts.adaptive;
+  delete opts.boardFlash;
   return JSON.stringify(opts);
 }
 

@@ -22,7 +22,7 @@ spec:
             auto: "true"
           - env: production
             namespace: tetrizz
-            revision: v1.2.0
+            revision: v1.0.0
             auto: "false"
   template:
     metadata:

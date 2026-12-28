@@ -2,6 +2,7 @@
  * The course of a match: rounds, winners, statistics and the HUD.
  */
 // @ts-nocheck
+import { resetBoardLights } from "../render/board-light";
 import { formatFixed, formatInt, formatNumber } from "../i18n";
 import { pingText } from "../ui/format-text";
 import { clock } from "../core/clock";
@@ -270,6 +271,7 @@ function resetStationRound(st) {
   st.lastSpin = null;
   st.particles.length = 0;
   st.fx.x = st.fx.y = st.fx.rot = st.fx.vx = st.fx.vy = st.fx.vr = 0;
+  resetBoardLights();
   st.in.left = st.in.right = st.in.down = false;
   st.in.dir = 0;
   st.in.dasT = st.in.arrT = 0;

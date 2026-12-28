@@ -1,6 +1,6 @@
 .fpiece {
   position: fixed;
-  z-index: 7;
+  z-index: 5;
   pointer-events: none;
   will-change: transform, opacity;
   animation: floatLife var(--d, 16s) ease-in-out forwards;

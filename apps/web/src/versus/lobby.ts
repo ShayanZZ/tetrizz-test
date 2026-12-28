@@ -29,6 +29,7 @@ import {
   touchSwitchText,
 } from "./lobby-labels";
 import { DIGITS, LIMITS } from "../core/limits";
+import { tintTouchBars } from "../input/gamepad";
 
 /** Shared state of versus mode: the settings, the match’s progress and the shared piece stream. */
 export const versusLobbyState = {
@@ -455,6 +456,9 @@ export function refreshVsBody() {
   const bots = versusLobbyState.vs.players.filter((p) => p.type === "bot");
   const _botBlocks = [...document.querySelectorAll("#botSettingsBlock")];
   const _botSteps = [...document.querySelectorAll("#botSettingsSteps")];
+  // Face-to-face is for two people sharing one screen.
+  const twoHumans = versusLobbyState.vs.players.filter((p) => p.type === "user").length > 1;
+  document.body.classList.toggle("noFaceToFace", !twoHumans);
   let html = "";
   if (!bots.length) {
     _botBlocks.forEach((b) => {
@@ -471,8 +475,8 @@ export function refreshVsBody() {
       html += `<div class="grp-title grp-title-cpu" style="font-size:12px;margin-top:12px;color:${pc}"><span style="display:inline-block;width:6px;height:6px;border-radius:2px;background:${pc};box-shadow:0 0 8px ${pc}"></span>${words.title}</div>`;
       html += `<div class="step" data-bot-step data-slot="${slot}" data-key="diff" data-min="1" data-max="10"><span class="lb">${words.level}</span><span class="ctl"><button data-d="-1">−</button><b class="val editable">${botStepText(p, "diff")}</b><button data-d="1">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
       html += `<div class="step" data-bot-step data-slot="${slot}" data-key="autoPps"><span class="lb">${words.autoPps}</span><span class="ctl"><button class="tgl ${p.autoPps ? "" : "off"}">${onOff(!!p.autoPps)}</button></span></div>`;
-      const ppsDisabled = p.autoPps ? ' style="opacity:0.4;pointer-events:none"' : "";
-      html += `<div class="step" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-digits="${DIGITS.pps}" data-float ${ppsDisabled}><span class="lb">${words.botPps}</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
+      const ppsDisabled = p.autoPps ? " disabled" : "";
+      html += `<div class="step${ppsDisabled}" data-bot-step data-slot="${slot}" data-key="pps" data-min="0.25" data-max="10" data-digits="${DIGITS.pps}" data-float><span class="lb">${words.botPps}</span><span class="ctl"><button data-d="-0.25">−</button><b class="val editable">${botStepText(p, "pps")}</b><button data-d="0.25">+</button><span class="u"></span><button class="rst" data-rst title="${words.reset}">↺</button></span></div>`;
     });
     _botSteps.forEach((s) => {
       s.innerHTML = html;
@@ -731,12 +735,12 @@ export function mpSplitMob() {
   if (!MOBILE.matches || !versusLobbyState.vsActive || !MP.stations.length) return false;
   if (onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator)
     return MP.stations.length === 2;
-  return (
-    MP.stations.filter((s) => {
-      const c = versusLobbyState.vs.players[s.slot];
-      return c && c.type === "user";
-    }).length >= 2
-  );
+  const humans = MP.stations.filter((s) => {
+    const c = versusLobbyState.vs.players[s.slot];
+    return c && c.type === "user";
+  }).length;
+  // Two bots get one board each, like two players, so neither is a thumbnail.
+  return humans >= 2 || (humans === 0 && MP.stations.length === 2);
 }
 
 /** Recomputes the layout of a match, including the split phone view. */
@@ -750,13 +754,17 @@ export function mpComputeU() {
   }
   const split = mpSplitMob();
   document.body.classList.toggle("splitMob", split);
+  tintTouchBars();
   if (!split) document.body.classList.remove("revsplit");
   const humansMp = MP.stations.filter((s) => {
     const c = versusLobbyState.vs.players[s.slot];
     return c && c.type === "user";
   }).length;
+  // A CSS lock, because resizes and repaints reset the touch bar's inline display.
+  document.body.classList.toggle("botsOnly", humansMp === 0 && MP.stations.length > 0);
   const _specView = onlineSessionState.isSpectator !== undefined && onlineSessionState.isSpectator;
-  const mobOnMulti = MOBILE.matches && MP.n >= 2 && (humansMp === 1 || (_specView && MP.n >= 3));
+  const mobOnMulti =
+    MOBILE.matches && MP.n >= 2 && (humansMp === 1 || ((_specView || humansMp === 0) && MP.n >= 3));
   document.body.classList.toggle("mobOnMulti", mobOnMulti);
   const touchEl = $("touch"),
     touch2El = $("touch2");
@@ -997,6 +1005,7 @@ export function mpComputeU() {
   } else {
     const rev =
       !!versusLobbyState.vs.reverse &&
+      humansMp > 1 &&
       (onlineSessionState.isSpectator === undefined || !onlineSessionState.isSpectator);
     const btnH = parseFloat(getComputedStyle(document.body).getPropertyValue("--btnH")) || 64;
     const st0 = MP.stations[0],
@@ -1046,7 +1055,7 @@ export function mpComputeU() {
     if (touch2El) {
       touch2El.style.top = rev ? hdrH + "px" : topH - barFull + "px";
     }
-    if (!rev) {
+    if (!rev && (bar0 || bar1)) {
       const sh = Math.min(hdrH, spw + GAP);
       topH += sh;
       botH -= sh;
@@ -1154,7 +1163,7 @@ export function mpComputeU() {
   if (
     split &&
     MOBILE.matches &&
-    versusLobbyState.vs.reverse &&
+    document.body.classList.contains("revsplit") &&
     hudEl &&
     hud2El &&
     versusLobbyState.botArenaEl

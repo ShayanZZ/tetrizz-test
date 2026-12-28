@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { markDropTrail } from "../render/drop-trail";
+import { pulseBoard, resetBoardLights } from "../render/board-light";
 import { clock } from "../core/clock";
 import { calcAttack, calcLockScore, PIECES } from "@tetrizz/core";
 import { storage } from "../core/storage";
@@ -244,6 +246,7 @@ export function hardDrop() {
   game.score += dist * 2;
   game.piece.y = gy;
   if (dist > 0) game.piece.lastRotate = null;
+  markDropTrail(game.board, PIECES[game.piece.type].cells[game.piece.rot], game.piece.x, gy, dist, game.piece.type);
   SFX.slam();
   fxKick(0, DROPV, 0);
   lockPiece(true);
@@ -340,6 +343,13 @@ export function lockPiece(fromHardDrop) {
     }
     showAction(label, sub, cls, labelCol);
   }
+  pulseBoard(
+    document.getElementById("board"),
+    rows.length,
+    !!spin,
+    rows.length > 0 && !!willPC,
+    game.combo,
+  );
   if (rows.length && game.combo >= 1) SFX.combo(game.combo);
   let atk = 0;
   if (versusLobbyState.vsActive !== undefined && versusLobbyState.vsActive && vsGarbageMode()) {
@@ -567,6 +577,7 @@ export function tickCountdown(dt) {
 }
 
 function resetGame() {
+  resetBoardLights();
   resetGameBody();
   emitEvent("resetGame");
 }
@@ -671,6 +682,7 @@ function startCountdownBody() {
 
 /** Ends the game and shows the results. */
 export function gameOver() {
+  resetBoardLights();
   emitBefore("gameOver");
   gameOverBody();
   emitEvent("gameOver");
@@ -858,7 +870,9 @@ export function quitToMenu() {
       tEl.style.display = "";
     }
     const t2El = $("touch2");
+    tEl?.style.removeProperty("--pc");
     if (t2El) {
+      t2El.style.removeProperty("--pc");
       t2El.style.display = "";
       t2El.style.top = "";
     }

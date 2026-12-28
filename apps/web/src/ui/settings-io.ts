@@ -216,6 +216,7 @@ const GROUP_RESET = {
     run() {
       configState.fxStrength = DEFAULTS.fx;
       configState.clearFx = DEFAULTS.clearFx;
+      configState.boardFlash = DEFAULTS.boardFlash;
       bindingsState.bgEnabled = true;
     },
   },

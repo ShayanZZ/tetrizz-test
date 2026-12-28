@@ -31,7 +31,7 @@ body.practice .practice-panel {
   white-space: nowrap;
 }
 .practice-btn:disabled {
-  opacity: 0.35;
+  color: color-mix(in srgb, var(--txt) 35%, transparent);
   pointer-events: none;
 }
 .practice-btn.active {

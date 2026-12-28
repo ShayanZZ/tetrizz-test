@@ -10,6 +10,8 @@ export const LIMITS = {
   fx: { min: 0, max: 200 },
   /** Clear particles; the particle code caps the strength at 2x (120), so more would change nothing. */
   clearFx: { min: 0, max: 120 },
+  /** Light flash around the board on clears and combos; at 100 a single clear is already bright. */
+  boardFlash: { min: 0, max: 100 },
   grid: { min: 0, max: 100 },
   ghostOpacity: { min: 0, max: 100 },
   swipeSens: { min: 1, max: 10 },

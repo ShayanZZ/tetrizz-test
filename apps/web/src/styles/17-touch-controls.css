@@ -32,7 +32,7 @@
 .touch-edit-btn.sel {
   border-color: var(--acchi);
   box-shadow: 0 0 0 1px var(--acchi);
-  background: rgba(var(--acchi-rgb), 0.12);
+  background: color-mix(in srgb, var(--acchi) 12%, var(--chip-bg));
 }
 @media (pointer: coarse) {
   .touch-edit-btn {
@@ -202,7 +202,7 @@ button:focus {
   display: block;
 }
 .tbtn:active {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, #fff 12%, var(--tbtn-bg));
   transform: scale(0.96);
 }
 .hp-chip.active {

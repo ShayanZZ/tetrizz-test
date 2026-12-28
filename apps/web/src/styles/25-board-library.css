@@ -186,7 +186,7 @@ body.replaying #touch2 {
   line-height: 1;
 }
 .cbl-mvb:disabled {
-  opacity: 0.28;
+  color: color-mix(in srgb, var(--txt) 35%, transparent);
   cursor: default;
 }
 .cbl-mv {
@@ -464,7 +464,7 @@ body.replaying #touch2 {
   box-shadow: 0 0 0 1px var(--acchi);
 }
 .bv-btn:disabled {
-  opacity: 0.35;
+  color: color-mix(in srgb, var(--txt) 35%, transparent);
   pointer-events: none;
 }
 body.practice #ovOver .over-grid {
@@ -795,12 +795,12 @@ body.practice #ovOver .over-grid .mm-label {
 }
 .nb-row .nb-t:hover {
   border-color: rgba(var(--acchi-rgb), 0.55);
-  background: rgba(var(--acchi-rgb), 0.12);
+  background: color-mix(in srgb, var(--acchi) 12%, var(--chip-bg));
   color: var(--acchi);
 }
 .nb-row .nb-t:active {
   transform: scale(0.97);
-  background: rgba(var(--acchi-rgb), 0.18);
+  background: color-mix(in srgb, var(--acchi) 18%, var(--chip-bg));
 }
 @media (max-width: 560px) {
   .step.nb-step .lb {

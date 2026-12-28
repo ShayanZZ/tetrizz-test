@@ -13,6 +13,7 @@ const SHAPE_KEYS: KeyMap = {
   flat: "shape.flat",
   circle: "shape.circle",
   tile: "shape.tile",
+  angle: "shape.angle",
 };
 
 const FINISH_KEYS: KeyMap = {
@@ -20,6 +21,8 @@ const FINISH_KEYS: KeyMap = {
   bevel: "finish.bevel",
   glossy: "finish.glossy",
   glassy: "finish.glassy",
+  outline: "finish.outline",
+  brick: "finish.brick",
 };
 
 const COLOR_THEME_KEYS: KeyMap = {

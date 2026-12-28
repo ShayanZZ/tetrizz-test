@@ -22,6 +22,7 @@ export const configState = {
   sdfIdx: undefined,
   fxStrength: undefined,
   clearFx: undefined,
+  boardFlash: undefined,
   gridVis: undefined,
   colorTheme: "classic",
   swipeSens: 5,
@@ -100,7 +101,15 @@ export function visForMode(m) {
 }
 
 /** Factory values of the handling and effect settings. `sdf` is an index into `SDF_OPTS`. */
-export const DEFAULTS = { das: 150, arr: 30, sdf: 3, fx: 60, clearFx: 60, grid: 60 };
+export const DEFAULTS = {
+  das: 150,
+  arr: 30,
+  sdf: 3,
+  fx: 60,
+  clearFx: 60,
+  boardFlash: 60,
+  grid: 60,
+};
 
 configState.DAS = DEFAULTS.das;
 
@@ -111,6 +120,8 @@ configState.sdfIdx = DEFAULTS.sdf;
 configState.fxStrength = DEFAULTS.fx;
 
 configState.clearFx = DEFAULTS.clearFx;
+
+configState.boardFlash = DEFAULTS.boardFlash;
 
 configState.gridVis = DEFAULTS.grid;
 
@@ -129,10 +140,10 @@ export const clearScale = () => (configState.clearFx / 60) * CLEAR_SCALE_BY_TIER
 export const gridScale = () => configState.gridVis / 36;
 
 /** Selectable block shapes. */
-export const BLOCK_SHAPES = ["rounded", "square", "flat", "circle", "tile"];
+export const BLOCK_SHAPES = ["rounded", "square", "flat", "circle", "tile", "angle"];
 
 /** Selectable block finishes. */
-export const BLOCK_FINISHES = ["matt", "bevel", "glossy", "glassy"];
+export const BLOCK_FINISHES = ["matt", "bevel", "glossy", "glassy", "outline", "brick"];
 
 /** Whether the browser provides `Path2D`. */
 export const HAS_PATH2D = typeof Path2D !== "undefined";
@@ -171,3 +182,8 @@ export { VS } from "./glyphs";
 
 /** Does nothing. */
 export const noop = () => {};
+
+/** Whether the chosen look paints a group of cells as one object instead of cell by cell. */
+export const drawsWhole = () =>
+  ["flat", "angle"].includes(configState.blockShape) ||
+  ["outline", "brick"].includes(configState.blockStyle);

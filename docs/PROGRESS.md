@@ -2,7 +2,26 @@
 
 > **Reading tip:** read this file whole (it is kept under 20 KB). Only the latest finished phase is in full; every older phase is in `docs/archive/` (see its README): look there only for a decision you need, with `grep`, never by printing a whole file. **At the end of a phase, move the previous phase's section into the archive and keep the Status block short** (the owner asked for this on 14 Dec 2026; a test fails above 60 KB).
 
+## Angle Cut fixes (26 Dec 2026, two rounds, version still 1.0.0)
+
+- Only large layouts are cut (rounded cut points); small controls are plain rounded buttons. Ring polygon in `34-angle-cut.css` must match the shape.
+- Top lines only in game (panels, touch and practice buttons), in the player's colour (`--pc`, `tintTouchBars`); thinner on small boards. Solo is `--accent-blue`. Selected state is a fill with no line.
+- `ui/slide-select.ts`: the highlight slides within pick-one groups (add a group's class to `GROUPS`) and keyboard focus survives a rebuilt button.
+- `body.booting` hides the game until `main.ts` finishes. Background pieces run between `body::before` and overlay content.
+- Phone: two bots use the split view. The board light starts 2px under the canvas (it can be a fraction smaller than its box).
+- New option BOARD FLASH (`tetris_boardflash`, 0 to 100, default 60); combo beat softened.
+
+## Angle Cut look (24 Dec 2026)
+
+- New `styles/34-angle-cut.css`: cut corners on menu buttons and panels, blue/red Single/Multi slabs with the original icons. Piece style and defaults unchanged.
+- New `render/board-light.ts`: a light behind each board in the player's colour (`--acchi`) that pulses on clears (stronger for Tetris, spin, perfect clear, combo). Off at quality tier 2+; no scaling with Reduce Motion.
+- Now on all screens; keyboard highlight follows the cut shape. The board light is the wrapper `::after` (moves with the board): one flash per clear, capped combo beat, nothing for no-line spins, dark for lost boards. Preset chips animate in Options.
+- Cut now covers every button, chip, card and popup (`border-width: 0` keeps the focus ring even). Combo beats follow the clear flash; each light keeps its player's hue (only dark colours are lifted).
+- Still to do: re-record screenshot goldens, run the browser harness, try on the S8+.
+
 ## Status
+
+- **24 Dec 2026:** the owner set the public version to **1.0.0** (was 1.2.0 internally); the first tag is `v1.0.0`. The menu logo has the new angled-cut lettering in the old blue; ZZ, launch animation and app icon are as before (the owner rejected a zoom intro and a larger Z).
 
 Finished phases, by era (the detail of each is in `docs/archive/`, see its README):
 
@@ -33,7 +52,7 @@ Finished phases, by era (the detail of each is in `docs/archive/`, see its READM
 
 The Status bullets of every phase, as they were, are in `PROGRESS-status-history.md`.
 
-- **Phases 11c, 11d and 12 (final verification): done.** The plan is complete. Still open for the owner: the licence (the plan mentions GPL-3.0; not chosen), turning on private vulnerability reporting (Settings, Advanced Security) so the link in `SECURITY.md` works, the first release tag (must equal the version in `package.json`, 1.2.0), and the two items of 8g left on purpose (the Prometheus Operator part of the kind job, the GitOps examples from the OCI chart). Plan: `docs/PLAN.md` 8 and 13.1.
+- **Phases 11c, 11d and 12 (final verification): done.** The plan is complete. Still open for the owner: the licence (the plan mentions GPL-3.0; not chosen), turning on private vulnerability reporting (Settings, Advanced Security) so the link in `SECURITY.md` works, the first release tag (must equal the version in `package.json`, 1.0.0), and the two items of 8g left on purpose (the Prometheus Operator part of the kind job, the GitOps examples from the OCI chart). Plan: `docs/PLAN.md` 8 and 13.1.
 - Plan: `docs/PLAN.md` (unchanged; the corrections below supersede it where they differ).
 
 ## Phase 12 - full verification and delivery (done, 23 Dec 2026)
@@ -116,3 +135,5 @@ Re-record goldens only from `legacy/TetriZZ.html` and only on purpose (exception
 ## Working rules carried over from the plan
 
 Small tool outputs, report at the end of each phase with a rough context estimate and a continue-or-new-chat recommendation, full files rather than patches when that costs no more.
+
+- 2026-12-26: added Angle cut shape, Outline and Brick stud finishes (whole-group painting, drawsWhole) and a hard drop trail (render/drop-trail.ts).

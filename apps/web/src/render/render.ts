@@ -3,13 +3,13 @@
 import { fxRandom } from "../core/random";
 import { tPlain } from "../i18n";
 import { PIECES, tryRotateOn } from "@tetrizz/core";
-import { HID, MAX_RESETS, MOBILE, clearScale, configState, dims } from "../core/config";
+import { HID, MAX_RESETS, MOBILE, clearScale, configState, dims, HAS_PATH2D, drawsWhole } from "../core/config";
 import { emitEvent } from "../core/events";
 import { rgba, shade, themeState } from "./theme";
 import { bindingsState } from "../input/bindings";
 import { game, partPool } from "../game/state";
 import { LEAN, SFX, collide, curCells, fx, fxSpin } from "../engine/engine";
-import { $, layoutState, makeComponent, paintFlatComponent, rr } from "../ui/layout";
+import { $, layoutState, makeComponent, paintFlatComponent, rr, shapedPath } from "../ui/layout";
 import { detectSpin } from "../game/game";
 import { MP, versusLobbyState } from "../versus/lobby";
 
@@ -53,16 +53,12 @@ export function drawGhostFlatComp(c, cells, px, py, cell, gcol) {
   c.scale(cell, cell);
   c.globalAlpha = gAlpha * 0.4;
   c.fillStyle = gcol;
-  c.fill(comp.path, "evenodd");
+  const path = shapedPath(comp, configState.blockShape);
+  c.fill(path, "evenodd");
   c.globalAlpha = Math.min(1, gAlpha * 1.2);
   c.strokeStyle = gcol;
   c.lineWidth = 0.07;
-  c.beginPath();
-  for (const s of comp.segs) {
-    c.moveTo(s.x1, s.y1);
-    c.lineTo(s.x2, s.y2);
-  }
-  c.stroke();
+  c.stroke(path);
   c.restore();
 }
 
@@ -135,6 +131,14 @@ function paintGlassy(c, x, y, w, h, r, col, glow, s) {
 function drawCellDirect(c, px, py, s, idx, glow) {
   const col = themeState.COL[idx] || themeState.COL[0];
   const sh = configState.blockShape;
+  if (drawsWhole() && HAS_PATH2D) {
+    c.save();
+    c.translate(px, py);
+    c.scale(s, s);
+    paintFlatComponent(c, makeComponent([[0, 0]], idx + 1), col);
+    c.restore();
+    return;
+  }
   if (sh === "flat") {
     c.fillStyle = col.base;
     c.fillRect(px, py, s, s);
@@ -309,7 +313,7 @@ export function drawMini(cv, type, alpha, cellSize) {
   const ox = (w - bw * cellSize) / 2,
     oy = (h - bh * cellSize) / 2;
   c.globalAlpha = alpha;
-  if (configState.blockShape === "flat") {
+  if (drawsWhole()) {
     const comp = makeComponent(cells, type + 1);
     c.save();
     c.translate(ox - comp.x0 * cellSize, oy - comp.y0 * cellSize);

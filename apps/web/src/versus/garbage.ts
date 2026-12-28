@@ -2,6 +2,7 @@
  * Garbage in a match: attacks, cancelling, queues, gauges and the shared piece stream.
  */
 // @ts-nocheck
+import { darkenBoard } from "../render/board-light";
 import { PIECES, fillBagStream } from "@tetrizz/core";
 import { clearWordText, spinLabelText } from "../game/action-labels";
 import { configState } from "../core/config";
@@ -163,6 +164,7 @@ function sendAttackBody(from, A) {
 
 /** Marks a station as out and records when it died. */
 export function stTopOut(st) {
+  darkenBoard(st.cvEl);
   if (!st || !st.alive) return;
   st.alive = false;
   st.deathAt = versusLobbyState.vsTime;

@@ -8,7 +8,7 @@ metadata:
     helm.sh/chart: tetrizz-0.1.0
     app.kubernetes.io/name: tetrizz
     app.kubernetes.io/instance: tetrizz
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/part-of: tetrizz
     app.kubernetes.io/component: server
@@ -34,7 +34,7 @@ spec:
         helm.sh/chart: tetrizz-0.1.0
         app.kubernetes.io/name: tetrizz
         app.kubernetes.io/instance: tetrizz
-        app.kubernetes.io/version: "1.2.0"
+        app.kubernetes.io/version: "1.0.0"
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/part-of: tetrizz
         app.kubernetes.io/component: server
@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: server
-          image: "ghcr.io/shayanzz/tetrizz-server:1.2.0"
+          image: "ghcr.io/shayanzz/tetrizz-server:1.0.0"
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

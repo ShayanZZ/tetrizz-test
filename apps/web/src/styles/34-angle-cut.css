@@ -1,0 +1,456 @@
+/* Angle Cut: the cut corners of the TETRI lettering on buttons and panels, and a
+   light behind each board in its player's colour (--acchi). */
+:root {
+  --cut-fill: linear-gradient(180deg, #1f2745, #111728);
+}
+:root[data-theme="light"] {
+  --cut-fill: linear-gradient(180deg, #ffffff, #e6ecf6);
+}
+:root:not([data-theme="light"]) body {
+  background: radial-gradient(60% 80% at 50% 45%, #121630 0%, #080b13 100%) fixed;
+}
+html:root:root .mm-card,
+html:root:root .panel {
+  --cut: 12px;
+  background: var(--cut-fill);
+  box-shadow: none;
+}
+/* Only the in-game layouts keep a top line, in the player's colour. */
+html:root:root .panel {
+  /* The cut follows the board's cell size, so a small opponent board keeps its contents. */
+  --cut: min(12px, calc(var(--u, 30px) * 0.4));
+  /* A thinner line on the small panels of an opponent board or a phone. */
+  box-shadow: inset 0 clamp(1px, calc(var(--u, 30px) * 0.065), 2px) 0 var(--acchi, #5b62e8);
+}
+#ovStart .mm-grid {
+  width: min(720px, 92vw);
+  max-width: none;
+  gap: 12px;
+}
+html:root:root .mm-card.mm-single,
+html:root:root .mm-card.mm-multi {
+  --cut: 26px;
+  min-height: clamp(130px, 24vh, 210px);
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: clamp(14px, 3vw, 26px);
+}
+html:root:root .mm-card.mm-single {
+  background: linear-gradient(150deg, #424ad6, #262a86 52%, #191c52);
+}
+html:root:root .mm-card.mm-multi {
+  background: linear-gradient(150deg, #e22d2d, #8d1822 52%, #46101a);
+}
+html:root:root .mm-single .mm-label,
+html:root:root .mm-multi .mm-label {
+  color: #fff;
+  font-size: clamp(16px, 2.6vw, 30px);
+}
+html:root:root .mm-single .mm-icon,
+html:root:root .mm-multi .mm-icon {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.4);
+  zoom: 1.35;
+}
+#ovStart .mm-card.mm-mini {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+}
+
+/* The board light: a rectangle the size of the field, on the wrapper so it moves with the board.
+   The wrapper's ::before is the danger warning. */
+/* Outside a match everything belongs to player one, including the side panels. */
+body:not(.vsplay) :is(.stage, .panel) {
+  --acchi: var(--accent-blue);
+}
+/* The light and the frame follow the board's rounded bottom corners. */
+#wrap,
+#botWrap,
+.mpWrap {
+  border-radius: 0 0 calc(var(--bcell, var(--bu, 16px)) * 0.32)
+    calc(var(--bcell, var(--bu, 16px)) * 0.32);
+}
+.stage > div:first-child::after {
+  content: "";
+  position: absolute;
+  /* Starts just under the canvas, which can be a fraction of a pixel smaller than this box. */
+  inset: 2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.28;
+  --glow: var(--acchi, #5b62e8);
+  box-shadow:
+    0 0 14px 3px var(--glow),
+    0 0 48px 12px var(--glow);
+}
+.stage > div.light-out:first-child::after {
+  display: none;
+}
+
+/* Small controls are plain rounded buttons: a cut corner on something that small looks like a
+   box seen from the side. */
+html:root:root
+  :is(
+    button:not(.mm-card, .mm-continue, .tbtn, .primary, .hp-apply, .hp-del),
+    .tp-chip,
+    .chip,
+    .bchip,
+    .bvq-chip,
+    .nb-t,
+    .lang-select,
+    .vsm-card,
+    .dd-menu,
+    .mp-tile
+  ) {
+  border-width: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  /* Shadows switch at once: fading between shadow lists flashed the whole button. */
+  transition-property: transform, opacity, color, border-color, background-color, filter;
+}
+html:root:root :is(.mm-continue, button.tbtn, button.menu-btn.primary) {
+  --cut: 8px;
+  box-shadow: none;
+  transition-property: transform, opacity, color, border-color, background-color, filter;
+}
+html:root:root
+  :is(
+    .mode-card,
+    .mp-card,
+    .gs,
+    .gstats,
+    .srow,
+    .rstrow,
+    .cbl-item,
+    .pr-row,
+    .replay-card,
+    .replay-controls,
+    .snap-card,
+    .cf-box,
+    .ipop,
+    .online-lobby-box,
+    .drop-zone-inner,
+    .tz-toast,
+    .bvq,
+    .vs-final
+  ) {
+  --cut: 16px;
+  box-shadow: none;
+}
+html:root:root .mode-card {
+  --cut: 14px;
+}
+
+/* The large layouts: two cut corners, every point of the shape slightly rounded. */
+:where(
+  .mm-card,
+  .mm-bar,
+  .panel,
+  .mode-card,
+  .mp-card,
+  .mp-tile,
+  .gs,
+  .gstats,
+  .srow,
+  .rstrow,
+  .cbl-item,
+  .pr-row,
+  .replay-card,
+  .replay-controls,
+  .snap-card,
+  .cf-box,
+  .ipop,
+  .online-lobby-box,
+  .drop-zone-inner,
+  .tz-toast,
+  .bvq,
+  .vs-final,
+  .mm-continue,
+  .tbtn,
+  .menu-btn.primary
+) {
+  position: relative;
+}
+html:root:root
+  :is(
+    .mm-card,
+    .mm-bar,
+    .panel,
+    .mode-card,
+    .mp-card,
+    .gs,
+    .gstats,
+    .srow,
+    .rstrow,
+    .cbl-item,
+    .pr-row,
+    .replay-card,
+    .replay-controls,
+    .snap-card,
+    .cf-box,
+    .ipop,
+    .online-lobby-box,
+    .drop-zone-inner,
+    .tz-toast,
+    .bvq,
+    .vs-final,
+    .mm-continue,
+    button.tbtn,
+    button.menu-btn.primary,
+    #vsHud,
+    #vsHud2
+  ) {
+  --r: min(5px, calc(var(--cut) * 0.45));
+  border-width: 0;
+  border-radius: 0 var(--r) 0 var(--r);
+  clip-path: polygon(
+    calc(var(--cut) - var(--r) * 0.707) calc(0px + var(--r) * 0.707),
+    calc(var(--cut) - var(--r) * 0.335) calc(0px + var(--r) * 0.398),
+    calc(var(--cut) + var(--r) * 0.073) calc(0px + var(--r) * 0.177),
+    calc(var(--cut) + var(--r) * 0.518) calc(0px + var(--r) * 0.044),
+    calc(var(--cut) + var(--r) * 1) 0px,
+    100% 0,
+    100% calc(calc(100% - var(--cut)) - var(--r) * 1),
+    calc(100% - var(--r) * 0.044) calc(calc(100% - var(--cut)) - var(--r) * 0.518),
+    calc(100% - var(--r) * 0.177) calc(calc(100% - var(--cut)) - var(--r) * 0.073),
+    calc(100% - var(--r) * 0.398) calc(calc(100% - var(--cut)) + var(--r) * 0.335),
+    calc(100% - var(--r) * 0.707) calc(calc(100% - var(--cut)) + var(--r) * 0.707),
+    calc(calc(100% - var(--cut)) + var(--r) * 0.707) calc(100% - var(--r) * 0.707),
+    calc(calc(100% - var(--cut)) + var(--r) * 0.335) calc(100% - var(--r) * 0.398),
+    calc(calc(100% - var(--cut)) - var(--r) * 0.073) calc(100% - var(--r) * 0.177),
+    calc(calc(100% - var(--cut)) - var(--r) * 0.518) calc(100% - var(--r) * 0.044),
+    calc(calc(100% - var(--cut)) - var(--r) * 1) 100%,
+    0 100%,
+    0px calc(var(--cut) + var(--r) * 1),
+    calc(0px + var(--r) * 0.044) calc(var(--cut) + var(--r) * 0.518),
+    calc(0px + var(--r) * 0.177) calc(var(--cut) + var(--r) * 0.073),
+    calc(0px + var(--r) * 0.398) calc(var(--cut) - var(--r) * 0.335),
+    calc(0px + var(--r) * 0.707) calc(var(--cut) - var(--r) * 0.707)
+  );
+}
+html:root:root :is(.mode-card, .vsm-card, .mp-card, .gstats, .srow, .rstrow) {
+  background-image: var(--cut-fill);
+}
+html:root:root
+  :is(button, .tp-chip):is(
+    .active,
+    .on,
+    .sel,
+    .selected,
+    [aria-pressed="true"],
+    [aria-selected="true"]
+  ) {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--acchi, #5b62e8) 40%, transparent);
+}
+/* The highlight that travels from the old choice to the new one. */
+.tz-slide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  border-radius: var(--radius-sm);
+  background: var(--acchi, #5b62e8);
+  opacity: 0.45;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+:root[data-theme="light"] .tz-slide {
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+}
+/* Until the highlight arrives, the new choice looks like the others. */
+html:root:root body .settings .tz-arriving.tz-arriving,
+html:root:root body .tz-arriving.tz-arriving {
+  background: var(--chip-bg);
+  box-shadow: none;
+}
+html:root:root body .vsm-card.tz-arriving.tz-arriving {
+  background: var(--cut-fill);
+}
+/* Drop-down lists keep their rounder shape. */
+html:root:root .dd-menu.dd-menu {
+  border-radius: var(--radius-xl);
+}
+html:root:root .dd-menu .dd-opt {
+  border-radius: var(--radius-md);
+}
+/* Combo and B2B badges are only a few letters tall, so their cut stays small. */
+html:root:root .chip.chip {
+  --cut: min(5px, calc(var(--u, 30px) * 0.16));
+}
+/* In-game buttons carry the player's colour; --pc is set for each touch bar in a match. */
+html:root:root :is(#touch, #touch2) .tbtn,
+html:root:root button.practice-btn {
+  box-shadow: inset 0 2px 0 var(--pc, var(--accent-blue));
+}
+input:is(.hp-name, .tp-name) {
+  border-radius: 0;
+}
+html:root:root #vsHud,
+html:root:root #vsHud2 {
+  --cut: 12px;
+}
+
+/* Keyboard highlight on the cut layouts: a ring that follows the shape, because an outline would
+   be clipped away. */
+html:root:root
+  :is(
+    .mm-card,
+    .mm-bar,
+    .panel,
+    .mode-card,
+    .mp-card,
+    .gs,
+    .gstats,
+    .srow,
+    .rstrow,
+    .cbl-item,
+    .pr-row,
+    .replay-card,
+    .replay-controls,
+    .snap-card,
+    .cf-box,
+    .ipop,
+    .online-lobby-box,
+    .drop-zone-inner,
+    .tz-toast,
+    .bvq,
+    .vs-final,
+    .mm-continue,
+    button.tbtn,
+    button.menu-btn.primary
+  ):is(.kb-focus, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--ring, var(--acchi, #5b62e8));
+  clip-path: polygon(
+    calc(var(--cut) - var(--r) * 0.707) calc(0px + var(--r) * 0.707),
+    calc(var(--cut) - var(--r) * 0.335) calc(0px + var(--r) * 0.398),
+    calc(var(--cut) + var(--r) * 0.073) calc(0px + var(--r) * 0.177),
+    calc(var(--cut) + var(--r) * 0.518) calc(0px + var(--r) * 0.044),
+    calc(var(--cut) + var(--r) * 1) 0px,
+    100% 0,
+    100% calc(calc(100% - var(--cut)) - var(--r) * 1),
+    calc(100% - var(--r) * 0.044) calc(calc(100% - var(--cut)) - var(--r) * 0.518),
+    calc(100% - var(--r) * 0.177) calc(calc(100% - var(--cut)) - var(--r) * 0.073),
+    calc(100% - var(--r) * 0.398) calc(calc(100% - var(--cut)) + var(--r) * 0.335),
+    calc(100% - var(--r) * 0.707) calc(calc(100% - var(--cut)) + var(--r) * 0.707),
+    calc(calc(100% - var(--cut)) + var(--r) * 0.707) calc(100% - var(--r) * 0.707),
+    calc(calc(100% - var(--cut)) + var(--r) * 0.335) calc(100% - var(--r) * 0.398),
+    calc(calc(100% - var(--cut)) - var(--r) * 0.073) calc(100% - var(--r) * 0.177),
+    calc(calc(100% - var(--cut)) - var(--r) * 0.518) calc(100% - var(--r) * 0.044),
+    calc(calc(100% - var(--cut)) - var(--r) * 1) 100%,
+    0 100%,
+    0px calc(var(--cut) + var(--r) * 1),
+    calc(0px + var(--r) * 0.044) calc(var(--cut) + var(--r) * 0.518),
+    calc(0px + var(--r) * 0.177) calc(var(--cut) + var(--r) * 0.073),
+    calc(0px + var(--r) * 0.398) calc(var(--cut) - var(--r) * 0.335),
+    calc(0px + var(--r) * 0.707) calc(var(--cut) - var(--r) * 0.707),
+    calc(var(--cut) - var(--r) * 0.707) calc(0px + var(--r) * 0.707),
+    calc(calc(var(--cut) + 1.2px) - var(--r) * 0.707) calc(3px + var(--r) * 0.707),
+    calc(3px + var(--r) * 0.707) calc(calc(var(--cut) + 1.2px) - var(--r) * 0.707),
+    calc(3px + var(--r) * 0.398) calc(calc(var(--cut) + 1.2px) - var(--r) * 0.335),
+    calc(3px + var(--r) * 0.177) calc(calc(var(--cut) + 1.2px) + var(--r) * 0.073),
+    calc(3px + var(--r) * 0.044) calc(calc(var(--cut) + 1.2px) + var(--r) * 0.518),
+    3px calc(calc(var(--cut) + 1.2px) + var(--r) * 1),
+    3px calc(100% - 3px),
+    calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 1) calc(100% - 3px),
+    calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 0.518)
+      calc(calc(100% - 3px) - var(--r) * 0.044),
+    calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 0.073)
+      calc(calc(100% - 3px) - var(--r) * 0.177),
+    calc(calc(100% - var(--cut) - 1.2px) + var(--r) * 0.335)
+      calc(calc(100% - 3px) - var(--r) * 0.398),
+    calc(calc(100% - var(--cut) - 1.2px) + var(--r) * 0.707)
+      calc(calc(100% - 3px) - var(--r) * 0.707),
+    calc(calc(100% - 3px) - var(--r) * 0.707)
+      calc(calc(100% - var(--cut) - 1.2px) + var(--r) * 0.707),
+    calc(calc(100% - 3px) - var(--r) * 0.398)
+      calc(calc(100% - var(--cut) - 1.2px) + var(--r) * 0.335),
+    calc(calc(100% - 3px) - var(--r) * 0.177)
+      calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 0.073),
+    calc(calc(100% - 3px) - var(--r) * 0.044)
+      calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 0.518),
+    calc(100% - 3px) calc(calc(100% - var(--cut) - 1.2px) - var(--r) * 1),
+    calc(100% - 3px) 3px,
+    calc(calc(var(--cut) + 1.2px) + var(--r) * 1) 3px,
+    calc(calc(var(--cut) + 1.2px) + var(--r) * 0.518) calc(3px + var(--r) * 0.044),
+    calc(calc(var(--cut) + 1.2px) + var(--r) * 0.073) calc(3px + var(--r) * 0.177),
+    calc(calc(var(--cut) + 1.2px) - var(--r) * 0.335) calc(3px + var(--r) * 0.398),
+    calc(calc(var(--cut) + 1.2px) - var(--r) * 0.707) calc(3px + var(--r) * 0.707)
+  );
+}
+html:root:root :is(.mm-single, .mm-multi) {
+  --ring: #fff;
+}
+
+/* Preset chips and their save row appear with the rest of the options. */
+.menu-screen.active .settings > :is(.dev-note, .hp-list, .tp-saverow) {
+  animation: mmIn 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .panel h3 {
+    font-size: 12px;
+  }
+}
+/* Two-line labels on narrow phones line up with each other. */
+html:root:root .mm-single .mm-label,
+html:root:root .mm-multi .mm-label {
+  text-align: start;
+}
+
+/* The light keeps each player's own hue: only dark colours are lifted a little, with more
+   chroma, so blue reads as blue and not as white. */
+@supports (color: oklch(from red l c h)) {
+  .stage > div:first-child::after {
+    --glow: oklch(from var(--acchi, #5b62e8) clamp(0.56, l, 0.68) calc(c * 1.2) h);
+  }
+}
+
+/* Fields, rows and tooltips are square like everything around them. */
+html:root:root :is(input, textarea, .val, .bindrow, #tip, .tip) {
+  border-radius: 0;
+}
+/* The chosen control device reads clearly on its own colour. */
+html:root:root .mp-dev-btn.on {
+  color: #fff;
+  background: var(--acchi, #5b62e8);
+}
+
+/* The second-monitor repaint fix (tz-promote) sets translateZ(0), which would cancel the face-to-face turn. */
+html body.revsplit #botArena,
+html body.revsplit .arenaBot,
+html body.revsplit #touch2 {
+  transform: rotate(180deg);
+}
+
+/* The library opens over the practice setup screen and overlays are see-through: hide the one below. */
+body:has(#ovCapture:not(.hidden)) #ovStart {
+  visibility: hidden;
+}
+
+body.noFaceToFace .step[data-v="reverse"],
+body.noFaceToFace .grp-title[data-i18n="versus.layoutTitle"] {
+  display: none !important;
+}
+
+body.vsplay.botsOnly #touch,
+body.vsplay.botsOnly #touch2 {
+  display: none !important;
+}
+
+html:root:root .mm-bar {
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+
+/* The clip rule above needs a cut size; without one the lobby bar stayed square. */
+html:root:root .mm-bar {
+  --cut: 12px;
+}

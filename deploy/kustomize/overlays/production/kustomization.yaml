@@ -41,6 +41,6 @@ patches:
         value: "2"
 images:
   - name: ghcr.io/shayanzz/tetrizz-server
-    newTag: "1.2.0"
+    newTag: "1.0.0"
   - name: ghcr.io/shayanzz/tetrizz-web
-    newTag: "1.2.0"
+    newTag: "1.0.0"

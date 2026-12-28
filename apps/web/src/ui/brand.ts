@@ -5,15 +5,6 @@
 // @ts-nocheck
 import { isReducedMotion } from "../core/config";
 
-/**
- * Whether the logo font is being waited for, and what came of it: `_bfState` is 0 while unknown, 1
- * when usable and 2 when it failed to load.
- */
-export const brandState = {
-  _bfWait: false,
-  _bfState: 0,
-};
-
 const BRAND = {
   z: "#DF2020",
   bg1: "#2A5AA0",
@@ -21,19 +12,6 @@ const BRAND = {
   block: { bevel: 0.5, gloss: 0.1, glossColor: "#FFFFFF", gap: 0.05, radius: 0.15 },
   shadow: { color: "#000000", opacity: 60, blur: 40, ox: -20, oy: 20 },
   logo: {
-    text: {
-      content: "Tetri",
-      family: "Rubik Mono One",
-      weight: "400",
-      color: "#2D309A",
-      size: 30,
-      ls: 1,
-      vscale: 177,
-      lh: 118,
-      rot: 0,
-      x: 37,
-      y: 52,
-    },
     z1: { x: 81, y: 53, size: 13, rot: 0 },
     z2: { x: 88, y: 36, size: 8, rot: 0 },
   },
@@ -282,148 +260,69 @@ function drawLogoPiece(c, W, H, z) {
   c.restore();
 }
 
-function drawBrandGlyphs(o, W, H, t, ink) {
-  const sizePx = (t.size / 100) * H,
-    lsPx = ((t.ls || 0) / 512) * H;
+// "TETRI" with angled cuts: each letter is 100 tall, with 14 between letters.
+const LETTERS: [number, string][] = [
+  [0, "M0 0H60L46 20H40V100H20V20H0Z"],
+  [74, "M12 0H60L46 20H20V40H52L40 60H20V80H60L46 100H0V12Z"],
+  [148, "M0 0H60L46 20H40V100H20V20H0Z"],
+  [222, "M0 0H48L60 12V46L46 58L60 100H38L27 60H20V100H0ZM20 20V40H40V20Z"],
+  [286, "M10 14L24 0H42V86L28 100H10Z"],
+];
+
+/** The letters stand where the lettering always did and end one letter gap before the big Z. */
+function drawBrandGlyphs(
+  o: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  ink: (typeof BRAND_INK)["dark"],
+) {
+  const each = (draw: (p: Path2D) => void, dy = 0) =>
+    LETTERS.forEach(([x, d]) => {
+      o.save();
+      o.translate(x, dy);
+      draw(new Path2D(d));
+      o.restore();
+    });
   o.save();
-  o.translate((t.x / 100) * W, (t.y / 100) * H);
-  o.rotate(((t.rot || 0) * Math.PI) / 180);
-  o.scale(1, (t.vscale || 100) / 100);
-  o.font = (t.weight || "400") + " " + sizePx + 'px "' + t.family + '", sans-serif';
-  o.textBaseline = "middle";
-  o.textAlign = "left";
+  o.scale(W / 1024, H / 512);
+  o.translate(66, 144);
+  o.scale(638 / 328, 1.91);
   o.lineJoin = "round";
-  const chars = Array.from(t.content),
-    ws = chars.map((ch) => o.measureText(ch).width);
-  const total = ws.reduce((a, b) => a + b, 0) + lsPx * (chars.length - 1);
-  let cx = -total / 2;
-  const pos = chars.map((ch, i) => {
-    const p = [ch, cx];
-    cx += ws[i] + lsPx;
-    return p;
-  });
-  const paint = (f) => {
-    o.fillStyle = f;
-    pos.forEach((p) => o.fillText(p[0], p[1], 0));
-  };
-  const g = o.createLinearGradient(0, -sizePx * 0.55, 0, sizePx * 0.55);
+  const g = o.createLinearGradient(0, -28, 0, 128);
   g.addColorStop(0, ink.top);
   g.addColorStop(0.5, ink.mid);
   g.addColorStop(1, ink.bot);
-  paint(g);
-  o.save();
+  o.fillStyle = g;
+  each((p) => o.fill(p, "evenodd"));
   o.globalCompositeOperation = "source-atop";
-  const sheen = o.createLinearGradient(0, -sizePx * 0.55, 0, sizePx * 0.05);
+  const sheen = o.createLinearGradient(0, -28, 0, 58);
   sheen.addColorStop(0, ink.sheen);
   sheen.addColorStop(1, "rgba(255,255,255,0)");
   o.fillStyle = sheen;
-  o.fillRect(-W, -sizePx, W * 2, sizePx * 2);
-  o.globalAlpha = 1;
-  const strokeAt = (f, w, oy) => {
-    o.strokeStyle = f;
-    o.lineWidth = w;
-    pos.forEach((p) => o.strokeText(p[0], p[1] + oy, 0));
-  };
-  strokeAt(ink.hi, Math.max(1, sizePx * 0.015), sizePx * 0.015);
-  strokeAt(ink.lo, Math.max(1, sizePx * 0.02), -sizePx * 0.015);
-  o.restore();
+  o.fillRect(-40, -30, 420, 160);
+  o.strokeStyle = ink.hi;
+  o.lineWidth = 1.2;
+  each((p) => o.stroke(p), 2.1);
+  o.strokeStyle = ink.lo;
+  o.lineWidth = 1.6;
+  each((p) => o.stroke(p), -2.1);
   o.restore();
 }
 
-function brandFontOk() {
-  if (brandState._bfState === 1) return true;
-  if (brandState._bfState === 2) return false;
-  try {
-    if (document.fonts && document.fonts.check('10px "' + BRAND.logo.text.family + '"')) {
-      brandState._bfState = 1;
-      return true;
-    }
-  } catch (_) {
-    brandState._bfState = 1;
-    return true;
-  }
-  return false;
-}
-
-function brandFontWhenReady() {
-  if (brandState._bfWait || brandState._bfState !== 0) return;
-  brandState._bfWait = true;
-  const chk = () => {
-    try {
-      return document.fonts.check('10px "' + BRAND.logo.text.family + '"');
-    } catch (_) {
-      return true;
-    }
-  };
-  const ok = () => {
-    brandState._bfState = 1;
-    brandState._bfWait = false;
-    const c2 = document.querySelector(".m-logo-cv");
-    if (c2) drawLogoCanvas(c2);
-  };
-  const fail = () => {
-    brandState._bfState = 2;
-    brandState._bfWait = false;
-    const c2 = document.querySelector(".m-logo-cv");
-    if (c2) {
-      const x = c2.getContext("2d");
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      x.clearRect(0, 0, c2.width, c2.height);
-    }
-  };
-  if (!document.fonts || !document.fonts.load) {
-    fail();
-    return;
-  }
-  document.fonts
-    .load('80px "' + BRAND.logo.text.family + '"')
-    .then(function (fs) {
-      if ((fs && fs.length) || chk()) {
-        ok();
-        return;
-      }
-      const retry = () => {
-        try {
-          document.fonts
-            .load('80px "' + BRAND.logo.text.family + '"')
-            .then(function (fs2) {
-              if ((fs2 && fs2.length) || chk()) ok();
-              else fail();
-            })
-            .catch(fail);
-        } catch (_) {
-          fail();
-        }
-      };
-      if (document.fonts.ready) document.fonts.ready.then(retry);
-      else retry();
-    })
-    .catch(fail);
-}
-
-/**
- * Draws the large logo into `cv`. Waits for its font first and draws nothing if the font cannot be
- * loaded.
- */
+/** Draws the TetriZZ wordmark and mark onto a canvas. */
 export function drawLogoCanvas(cv) {
   const c = cv.getContext("2d"),
     W = cv.width,
     H = cv.height;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, W, H);
-  if (brandState._bfState === 2) return;
-  if (!brandFontOk()) {
-    brandFontWhenReady();
-    return;
-  }
   const ink = BRAND_INK[brandTheme()];
-  const t = BRAND.logo.text;
   const O = document.createElement("canvas");
   O.width = W;
   O.height = H;
   const o = O.getContext("2d");
-  drawBrandGlyphs(o, W, H, t, ink);
-  const sizePx = (t.size / 100) * H;
+  drawBrandGlyphs(o, W, H, ink);
+  const sizePx = 0.3 * H;
   c.save();
   c.shadowColor = ink.glow;
   c.shadowBlur = sizePx * 0.3;

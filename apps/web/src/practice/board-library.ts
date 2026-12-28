@@ -5,7 +5,7 @@ import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
 import { onLocaleChange, t, tPlain } from "../i18n";
 import { log } from "../core/logger";
-import { HID, clamp, configState } from "../core/config";
+import { HID, clamp, configState, drawsWhole } from "../core/config";
 import { themeState } from "../render/theme";
 import { game } from "../game/state";
 import {
@@ -249,7 +249,7 @@ export function saveCurrentPracticeBoard() {
 export function drawStyledGrid(c, grid, cols, vis, cs, ox, oy) {
   ox = ox || 0;
   oy = oy || 0;
-  if (configState.blockShape === "flat") {
+  if (drawsWhole()) {
     const oc = configState.COLS,
       or = configState.ROWS;
     let comps = [];
@@ -281,7 +281,7 @@ export function drawStyledGrid(c, grid, cols, vis, cs, ox, oy) {
 
 /** Draws the cells of one piece in the chosen block shape. */
 export function pieceAt(c, cells, t, ox, oy, cs, x0, y0) {
-  if (configState.blockShape === "flat") {
+  if (drawsWhole()) {
     const comp = makeComponent(cells, t + 1);
     c.save();
     c.translate(ox - comp.x0 * cs, oy - comp.y0 * cs);

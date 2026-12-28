@@ -41,7 +41,7 @@ import {
   updatePracticeButtons,
 } from "../practice/practice";
 import { wireUI } from "../ui/screens";
-import { brandState, drawLogoCanvas, mountBrand } from "../ui/brand";
+import { drawLogoCanvas, mountBrand } from "../ui/brand";
 import { MP, botInitDom, loadVs, refreshVs, versusLobbyState } from "../versus/lobby";
 import { ensureStream } from "../versus/garbage";
 import { layoutMp } from "../versus/rounds";
@@ -483,13 +483,6 @@ if (document.fonts && document.fonts.ready)
     const cv = document.querySelector(".m-logo-cv");
     if (cv) drawLogoCanvas(cv);
   });
-
-addEventListener("online", function () {
-  brandState._bfState = 0;
-  brandState._bfWait = false;
-  const cv = document.querySelector(".m-logo-cv");
-  if (cv) drawLogoCanvas(cv);
-});
 
 try {
   replayState._savedTheme = storage.get("tetris_theme") === "light" ? "light" : "dark";

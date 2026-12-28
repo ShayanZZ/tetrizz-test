@@ -14,7 +14,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/shayanzz/tetrizz.git
-    targetRevision: v1.2.0
+    targetRevision: v1.0.0
     path: deploy/helm/tetrizz
     helm:
       releaseName: tetrizz

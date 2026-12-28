@@ -88,6 +88,7 @@ export function saveOpts() {
     storage.set("tetris_sdf", configState.sdfIdx);
     storage.set("tetris_fx", configState.fxStrength);
     storage.set("tetris_clearfx", configState.clearFx);
+    storage.set("tetris_boardflash", configState.boardFlash);
     storage.set("tetris_grid", configState.gridVis);
     storage.set("tetris_blockshape", configState.blockShape);
     storage.set("tetris_blockstyle", configState.blockStyle);
@@ -125,6 +126,7 @@ export function snapOpts() {
     sdfIdx: configState.sdfIdx,
     fxStrength: configState.fxStrength,
     clearFx: configState.clearFx,
+    boardFlash: configState.boardFlash,
     gridVis: configState.gridVis,
     blockShape: configState.blockShape,
     blockStyle: configState.blockStyle,
@@ -156,6 +158,7 @@ export function restoreOpts() {
     configState.sdfIdx = s.sdfIdx;
     configState.fxStrength = s.fxStrength;
     configState.clearFx = s.clearFx;
+    configState.boardFlash = s.boardFlash;
     configState.gridVis = s.gridVis;
     configState.blockShape = s.blockShape;
     configState.blockStyle = s.blockStyle;
@@ -209,6 +212,9 @@ export function loadSettings() {
     if (!isNaN(fv)) configState.fxStrength = clamp(fv, LIMITS.fx.min, LIMITS.fx.max);
     const cf = parseInt(storage.get("tetris_clearfx"));
     if (!isNaN(cf)) configState.clearFx = clamp(cf, LIMITS.clearFx.min, LIMITS.clearFx.max);
+    const bf = parseInt(storage.get("tetris_boardflash"));
+    if (!isNaN(bf))
+      configState.boardFlash = clamp(bf, LIMITS.boardFlash.min, LIMITS.boardFlash.max);
     const gv = parseInt(storage.get("tetris_grid"));
     if (!isNaN(gv)) configState.gridVis = clamp(gv, LIMITS.grid.min, LIMITS.grid.max);
     const _sws = parseInt(storage.get("tetris_swipesens"));
@@ -285,6 +291,11 @@ export function refreshOpts() {
     else if (s === "clearFx")
       val.textContent =
         configState.clearFx > 0 ? formatTrimmed(configState.clearFx, 3) : tPlain("common.off");
+    else if (s === "boardFlash")
+      val.textContent =
+        configState.boardFlash > 0
+          ? formatTrimmed(configState.boardFlash, 3)
+          : tPlain("common.off");
     else if (s === "grid") val.textContent = formatTrimmed(configState.gridVis, 3);
     else if (s === "swipeSens") val.textContent = formatTrimmed(configState.swipeSens, 3);
     else if (s === "ghostOpacity") val.textContent = formatTrimmed(bindingsState.ghostOpacity, 3);

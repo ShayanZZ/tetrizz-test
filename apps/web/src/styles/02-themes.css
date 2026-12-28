@@ -17,9 +17,9 @@
   --cf1: #1a2130;
   --cf2: #10151f;
   --bar-bg: rgba(18, 24, 36, 0.92);
-  --chip-bg: rgba(255, 255, 255, 0.03);
+  --chip-bg: #181f31;
   --overlay-bg: rgba(10, 15, 24, 1);
-  --tbtn-bg: rgba(16, 23, 36, 0.92);
+  --tbtn-bg: #101724;
   --t1: rgba(6, 9, 16, 0.96);
   --t2: rgba(6, 9, 16, 0.7);
   --t3: rgba(6, 9, 16, 0);
@@ -50,9 +50,9 @@
   --cf1: #f0f4f9;
   --cf2: #e4ebf4;
   --bar-bg: rgba(228, 235, 244, 0.92);
-  --chip-bg: rgba(25, 45, 90, 0.06);
+  --chip-bg: #d9e1ed;
   --overlay-bg: rgba(194, 207, 220, 1);
-  --tbtn-bg: rgba(240, 244, 249, 0.94);
+  --tbtn-bg: #f0f4f9;
   --t1: rgba(194, 207, 220, 0.97);
   --t2: rgba(194, 207, 220, 0.72);
   --t3: rgba(194, 207, 220, 0);
@@ -100,5 +100,5 @@
   }
 }
 :root[data-theme="light"] .tbtn:active {
-  background: rgba(25, 45, 90, 0.12);
+  background: color-mix(in srgb, rgb(25, 45, 90) 12%, var(--tbtn-bg));
 }

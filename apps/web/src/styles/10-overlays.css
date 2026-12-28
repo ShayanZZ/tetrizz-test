@@ -7,6 +7,34 @@
   --mdim: rgba(255, 255, 255, 0.66);
   transition: opacity 0.28s ease;
 }
+/* The drifting background pieces run between a screen's backdrop and its content, so they never
+   paint over a button. */
+/* Until the script has set the screens up, only the menu's own layer is painted: the empty game
+   board behind it would otherwise show for a moment at launch. */
+body.booting > :not(.overlay) {
+  visibility: hidden;
+}
+body.booting::before {
+  transition: none;
+}
+@supports selector(:has(*)) {
+  body:not(.booting) .overlay {
+    background: transparent;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    background: var(--overlay-bg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+  body:has(.overlay:not(.hidden))::before {
+    opacity: 1;
+  }
+}
 :root[data-theme="light"] .overlay {
   --mtxt: #182338;
   --mdim: rgba(24, 35, 56, 0.66);

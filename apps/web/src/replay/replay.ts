@@ -244,7 +244,7 @@ export function rpBeginRound() {
     sb.style.display = "none";
     const _sbl = sb.querySelector(".mm-label");
     if (_sbl) _sbl.textContent = replaySaveReplayLabel(false);
-    sb.style.opacity = "";
+    sb.style.filter = "";
     sb.style.pointerEvents = "";
     sb.disabled = false;
   }

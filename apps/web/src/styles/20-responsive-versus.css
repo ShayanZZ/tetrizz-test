@@ -492,6 +492,15 @@ body.vsplay.splitMob .next-panel {
   display: flex;
   flex-direction: column;
 }
+/* The queue gives up room to the CPU level under it, so both stay on the screen. */
+body.vsplay.splitMob .col-right {
+  height: var(--boardH);
+  flex-direction: column;
+}
+body.vsplay.splitMob .col-right > .next-panel {
+  flex: 1 1 0;
+  min-height: 0;
+}
 body.vsplay.splitMob .next-panel .nextList {
   flex: 1 1 auto;
   min-height: 0;
@@ -1245,7 +1254,7 @@ body.vsplay.splitMob:not(.revsplit) #vsHud .mpc .mpc-v {
 #onlineHostControls.host-disabled .vsm-card,
 #onlineHostControls.host-disabled .step button {
   pointer-events: none;
-  opacity: 0.55;
+  filter: grayscale(0.6) brightness(0.8);
 }
 #onlineHostControls.host-disabled .grp-title::after {
   content: var(--host-only);

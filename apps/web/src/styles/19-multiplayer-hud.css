@@ -331,7 +331,7 @@ body.vsplay #banner.round {
   box-shadow: 0 8px 24px -14px var(--pc);
 }
 .mp-card.off {
-  opacity: 0.5;
+  filter: grayscale(0.6) brightness(0.8);
 }
 .mp-head {
   display: flex;

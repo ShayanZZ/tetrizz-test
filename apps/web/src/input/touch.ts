@@ -1,11 +1,12 @@
 // @ts-nocheck
 /** Touch button order, saved touch layouts and their editor. */
+import { drawDropTrail } from "../render/drop-trail";
 import { PIECES } from "@tetrizz/core";
 import { escapeHtml } from "../core/escape";
 import { log } from "../core/logger";
 import { onLocaleChange, t, tPlain } from "../i18n";
 import { storage } from "../core/storage";
-import { HID, configState, gridScale } from "../core/config";
+import { HID, configState, gridScale, drawsWhole } from "../core/config";
 import { themeState } from "../render/theme";
 import { bindingsState } from "./bindings";
 import { $, computeFlatComponents, layoutState } from "../ui/layout";
@@ -275,7 +276,7 @@ export function drawFieldTo(c, bd, pObj, parts, cellPx, cssW, cssH, danger, cfFn
   c.translate(0, PAD);
   c.clearRect(0, -PAD, cssW, wellH + PAD);
   const cell = cellPx;
-  const useFlat = configState.blockShape === "flat";
+  const useFlat = drawsWhole();
   const Lmap = drawFieldTo.Lmap || (drawFieldTo.Lmap = new WeakMap());
   let L = Lmap.get(c);
   if (!L) {
@@ -400,6 +401,7 @@ export function drawFieldTo(c, bd, pObj, parts, cellPx, cssW, cssH, danger, cfFn
     L.useFlat = useFlat;
   }
   c.drawImage(L.cv, 0, -PAD, cssW, cssH);
+  drawDropTrail(c, bd, cell);
   const r = Math.max(0, Math.min(cell * 0.32, cell));
   const wy = HID * cell;
   const wpath = () => {
@@ -419,7 +421,7 @@ export function drawFieldTo(c, bd, pObj, parts, cellPx, cssW, cssH, danger, cfFn
     const base = PIECES[pObj.type].c;
     const gcol = bindingsState.ghostMode === "gray" ? themeState.cvTheme.ghost : base;
     const showGhost = bindingsState.ghostMode !== "off";
-    if (configState.blockShape === "flat") {
+    if (drawsWhole()) {
       if (showGhost) drawGhostFlatComp(c, cells, pObj.x, gy, cell, gcol);
       drawPieceFlatComp(c, cells, pObj.x, pObj.y, pObj.type, cell);
     } else {
