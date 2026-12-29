@@ -438,7 +438,7 @@ body:has(#ovCapture:not(.hidden)) #ovStart {
 
 body.noFaceToFace .step[data-v="reverse"],
 body.noFaceToFace .grp-title[data-i18n="versus.layoutTitle"] {
-  display: none !important;
+  display: none;
 }
 
 body.vsplay.botsOnly #touch,
@@ -447,7 +447,14 @@ body.vsplay.botsOnly #touch2 {
 }
 
 html:root:root .mm-bar {
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  clip-path: polygon(
+    12px 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%,
+    0 12px
+  );
 }
 
 /* The clip rule above needs a cut size; without one the lobby bar stayed square. */

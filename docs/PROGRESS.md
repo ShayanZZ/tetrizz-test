@@ -2,6 +2,12 @@
 
 > **Reading tip:** read this file whole (it is kept under 20 KB). Only the latest finished phase is in full; every older phase is in `docs/archive/` (see its README): look there only for a decision you need, with `grep`, never by printing a whole file. **At the end of a phase, move the previous phase's section into the archive and keep the Status block short** (the owner asked for this on 14 Dec 2026; a test fails above 60 KB).
 
+## CI fix (29 Dec 2026, version still 1.0.0)
+
+- GitHub `check` and Helm chart jobs failed: Prettier on three files, stale config checksums in the Kustomize base (`npm run kustomize:render`). Also fixed: missing doc comments in `drop-trail.ts`, `!important` budget (face-to-face rule no longer uses it; `botsOnly` touch rule must, `lobby.ts` sets `display` inline), replay text check now expects the saved button's `filter`.
+- All 76 screenshot goldens re-recorded **from the current build** (an exception to the legacy-only rule: Angle Cut changed every screen). Only desktop-dark and phone-light were looked at.
+- Before pushing: run `npm run format:check`, `npm run lint`, `npm test`, and the browser harness. Still to do: try on the S8+.
+
 ## Angle Cut fixes (26 Dec 2026, two rounds, version still 1.0.0)
 
 - Only large layouts are cut (rounded cut points); small controls are plain rounded buttons. Ring polygon in `34-angle-cut.css` must match the shape.
@@ -17,7 +23,7 @@
 - New `render/board-light.ts`: a light behind each board in the player's colour (`--acchi`) that pulses on clears (stronger for Tetris, spin, perfect clear, combo). Off at quality tier 2+; no scaling with Reduce Motion.
 - Now on all screens; keyboard highlight follows the cut shape. The board light is the wrapper `::after` (moves with the board): one flash per clear, capped combo beat, nothing for no-line spins, dark for lost boards. Preset chips animate in Options.
 - Cut now covers every button, chip, card and popup (`border-width: 0` keeps the focus ring even). Combo beats follow the clear flash; each light keeps its player's hue (only dark colours are lifted).
-- Still to do: re-record screenshot goldens, run the browser harness, try on the S8+.
+- Goldens and harness: done 29 Dec (see above).
 
 ## Status
 

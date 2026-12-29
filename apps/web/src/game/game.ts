@@ -246,7 +246,14 @@ export function hardDrop() {
   game.score += dist * 2;
   game.piece.y = gy;
   if (dist > 0) game.piece.lastRotate = null;
-  markDropTrail(game.board, PIECES[game.piece.type].cells[game.piece.rot], game.piece.x, gy, dist, game.piece.type);
+  markDropTrail(
+    game.board,
+    PIECES[game.piece.type].cells[game.piece.rot],
+    game.piece.x,
+    gy,
+    dist,
+    game.piece.type,
+  );
   SFX.slam();
   fxKick(0, DROPV, 0);
   lockPiece(true);

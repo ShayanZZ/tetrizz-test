@@ -30,7 +30,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 76fd543bc6c4e8cecc00912b2d56082f55476f537cb1a05eac2bd9b61d9c437f
+        checksum/config: 4b22b2c2d8da3bd312a33ef36389deeae1a3f764adf11d337db292efe81f2e7d
       labels:
         helm.sh/chart: tetrizz-0.1.0
         app.kubernetes.io/name: tetrizz

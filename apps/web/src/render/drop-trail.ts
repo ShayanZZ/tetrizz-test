@@ -6,12 +6,14 @@ import { themeState } from "./theme";
 const MS = 280;
 let buf;
 
+/** Records the trail of a hard drop on a board; drops under one row and Reduce Motion leave none. */
 export function markDropTrail(bd, cells, x, y, dist, type) {
   bd.dropTrail = null;
   if (dist < 1 || isReducedMotion()) return;
   bd.dropTrail = { cells, x, y, len: Math.min(dist, 6), type, t: performance.now() };
 }
 
+/** Draws the board's trail while it is still fading and forgets it afterwards. */
 export function drawDropTrail(c, bd, cell) {
   const d = bd.dropTrail;
   if (!d) return;

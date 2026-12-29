@@ -19,6 +19,7 @@ const allowed: Record<string, number> = {
   "24-install-popup.css": 2,
   "25-board-library.css": 19,
   "30-rtl.css": 1,
+  "34-angle-cut.css": 1,
 };
 
 describe("!important budget", () => {

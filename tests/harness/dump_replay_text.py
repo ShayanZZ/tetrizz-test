@@ -220,7 +220,7 @@ def record(target, pseudo=False):
             g.run(200)
         g.ev("()=>__h.gameOver()")
         g.run(4200)
-        label = "()=>{const b=document.getElementById('saveReplayBtn'); const l=b.querySelector('.mm-label'); return {shown: b.offsetParent!==null, label: l && l.textContent, opacity: b.style.opacity};}"
+        label = "()=>{const b=document.getElementById('saveReplayBtn'); const l=b.querySelector('.mm-label'); return {shown: b.offsetParent!==null, label: l && l.textContent, filter: b.style.filter};}"
         res["result screen before saving"] = g.ev(label)
         g.ev("()=>document.getElementById('saveReplayBtn').click()")
         g.run(900)

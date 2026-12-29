@@ -867,7 +867,7 @@ def replay_text_values(target):
     check("replay text pseudo: the ROUND choices and the banner of the round change, the number stays",
           all(wrapped(o) for o in p1["options"]) and [o[-2] for o in p1["options"]] == ["1", "2", "3"] and any(wrapped(x) and x.endswith("2]") for x in p2["log"]) and "ROUND 2" not in p2["log"], str(p2))
     check("replay text pseudo: the result screen's button changes before and after saving", wrapped(ps["result screen before saving"]["label"]) and wrapped(ps["result screen after saving"]["label"])
-          and ps["result screen after saving"]["opacity"] == "0.65", str(ps["result screen after saving"]))
+          and "grayscale" in ps["result screen after saving"]["filter"], str(ps["result screen after saving"]))
     bad = [k for k in list(en) + list(ps) if k.startswith("page errors")]
     check("replay text: no page error in either language", not bad, str(bad))
 

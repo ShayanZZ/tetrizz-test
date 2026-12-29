@@ -3,7 +3,16 @@
 import { fxRandom } from "../core/random";
 import { tPlain } from "../i18n";
 import { PIECES, tryRotateOn } from "@tetrizz/core";
-import { HID, MAX_RESETS, MOBILE, clearScale, configState, dims, HAS_PATH2D, drawsWhole } from "../core/config";
+import {
+  HID,
+  MAX_RESETS,
+  MOBILE,
+  clearScale,
+  configState,
+  dims,
+  HAS_PATH2D,
+  drawsWhole,
+} from "../core/config";
 import { emitEvent } from "../core/events";
 import { rgba, shade, themeState } from "./theme";
 import { bindingsState } from "../input/bindings";
