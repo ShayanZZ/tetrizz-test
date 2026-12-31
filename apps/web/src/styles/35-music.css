@@ -1,0 +1,138 @@
+.mu-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.mu-dialog[hidden] {
+  display: none;
+}
+.mu-box {
+  display: flex;
+  flex-direction: column;
+  width: min(780px, 100%);
+  max-height: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: var(--bg, var(--p1));
+  color: var(--txt);
+  font-family: var(--font-display);
+}
+.mu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.mu-top h2,
+.mu-top h2 {
+  font-size: 18px;
+}
+.mu-now {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.mu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--acchi-rgb), 0.4) transparent;
+}
+.mu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.mu-item {
+  display: flex;
+  gap: 4px;
+}
+.mu-dialog .mu-play {
+  width: 38px;
+  color: #e8edff;
+  border: none;
+  background: linear-gradient(180deg, var(--brand-blue), var(--brand-blue-deep));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.mu-play:active {
+  transform: translateY(2px);
+}
+.mu-dialog .mu-play[aria-pressed="true"] {
+  background: var(--accent-blue);
+}
+.mu-dialog .mu-done {
+  padding: 10px 20px;
+  border: none;
+  background: linear-gradient(180deg, var(--brand-blue), var(--brand-blue-deep));
+}
+.mu-item .mu-play {
+  font-size: 13px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.mu-dialog .grp-title {
+  justify-content: space-between;
+}
+.mu-item .mu-pick {
+  flex: 1;
+  margin: 0;
+  padding-inline: 12px;
+  font-size: 13px;
+  color: var(--txt);
+  width: auto;
+  min-height: 36px;
+  text-align: start;
+}
+.mu-pick::before {
+  content: "✓";
+  margin-inline-end: 8px;
+  color: var(--grp);
+}
+.mu-pick[aria-checked="false"] {
+  opacity: 0.45;
+}
+.mu-pick[aria-checked="false"]::before {
+  visibility: hidden;
+}
+.mu-dialog .mu-done {
+  font: 700 13px/1 var(--font-display);
+  letter-spacing: 0.14em;
+  color: #e8edff;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.mu-dialog .mu-item .mu-pick[aria-checked] {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+.mu-dialog .mu-item .mu-pick[aria-checked="true"] {
+  border-color: var(--brand-blue);
+}
+.mu-dialog {
+  padding-block: clamp(28px, 8vh, 80px);
+}
+.mu-dialog .mu-item .mu-pick {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 10px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mu-dialog .grp-title {
+  margin: 4px 0;
+  padding-top: 10px;
+}

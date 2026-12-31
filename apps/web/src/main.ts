@@ -70,6 +70,8 @@ import { initSlideSelect } from "./ui/slide-select";
 import { installHarnessHook } from "./testing/harness-hook";
 import { initPerfOverlay } from "./ui/perf-overlay";
 
+import "./audio/music";
+
 showAppVersion();
 initPerfOverlay();
 installHarnessHook();

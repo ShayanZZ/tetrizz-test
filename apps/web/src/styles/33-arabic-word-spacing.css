@@ -85,6 +85,8 @@
     .cap-v,
     .bv-btn,
     body.vsplay .bot-level .blv-v,
+    .mu-box,
+    .mu-dialog .mu-done,
     [style*="Chakra Petch"]
   ) {
   --arabic-space-fix: 0px;

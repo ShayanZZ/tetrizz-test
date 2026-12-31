@@ -1,142 +1,126 @@
+<div align="center">
+
 # TetriZZ
 
-A Tetris game for the browser, in the style of the competitive online games: solo modes (Endless,
-Ultra, Sprint, 4-Wide), Practice with a library of saved boards, bots, local and online versus with
-rooms, replays, handling presets, keyboard, touch and game controller input, and English and Persian.
-It installs as an app and plays offline after the first load.
+**A fast, competitive-style Tetris game for the browser: solo, bots, local and online versus.**
 
-Online rooms run on Supabase or MQTT, or on the project's own room server (`apps/server`), which
-you can host on a small VPS with Docker Compose or on Kubernetes. `docs/DEPLOYMENT.md` lists every
-way to publish the page and the server.
+[![CI](https://github.com/shayanzz/tetrizz/actions/workflows/ci.yml/badge.svg)](https://github.com/shayanzz/tetrizz/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-1.0.0-2f4fa8)
+[![Licence](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+![Node](https://img.shields.io/badge/node-26%20LTS-3c873a)
 
-## Requirements
+<img src="docs/images/versus.png" alt="A versus match between two boards" width="820">
 
-- Node.js 26 (LTS); `.nvmrc` pins it, anything from 22.13 upward works.
-- For the regression harness: Python 3, `pip install -r tests/harness/requirements.txt`, then
-  `python -m playwright install chromium`.
+</div>
+
+## Features
+
+- **Solo modes:** Endless, Ultra (2 minutes), Sprint (40 lines) and 4 Wide.
+- **Practice:** custom board size and garbage, a board editor, undo and redo, and a library of saved boards with fumen import.
+- **Versus:** play bots or friends on one device, over your local network, or online in rooms.
+- **Replays:** save a game, load it and watch it again.
+- **Your controls:** keyboard, mouse, touch, swipe and game controller, with adjustable DAS, ARR and SDF.
+- **Installable and offline:** it installs as an app, and solo play works with no network after the first visit.
+- **Two languages:** English and Persian, with a right-to-left layout.
+
+<div align="center">
+<img src="docs/images/menu.png" alt="The main menu" width="640">
+</div>
+
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 26 LTS (22.13 or newer works) and Git.
+
+```bash
+git clone https://github.com/shayanzz/tetrizz.git
+cd tetrizz
+npm ci
+npm run dev
+```
+
+Open the address that Vite prints. No configuration is needed.
 
 ## Commands
 
-| Command                                                               | What it does                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `npm install`                                                         | Installs every workspace.                                     |
-| `npm run dev`                                                         | Starts the Vite dev server for the web app.                   |
-| `npm run build`                                                       | Multi-file site in `apps/web/dist/`.                          |
-| `npm run build:single`                                                | One self-contained file, `apps/web/dist-single/TetriZZ.html`. |
-| `npm run build:all`                                                   | Both builds.                                                  |
-| `npm test`                                                            | Unit tests (Vitest).                                          |
-| `npm run lint`                                                        | ESLint, including the package dependency-direction rules.     |
-| `npm run typecheck`                                                   | TypeScript in every workspace.                                |
-| `npm run build -w @tetrizz/server`                                    | The server as one file, `apps/server/dist/index.js`.          |
-| `npm start -w @tetrizz/server`                                        | Runs the built server (settings in `docs/SERVER.md`).         |
-| `npm run format`                                                      | Prettier.                                                     |
-| `npm run verify -- <build.html> [--part solo\|vs\|screens\|fixtures]` | Compares a build with the v1.2.0 recordings.                  |
+| Command                            | What it does                                                          |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `npm run dev`                      | Development server                                                    |
+| `npm run build`                    | Production site in `apps/web/dist/`                                   |
+| `npm run build:single`             | One HTML file, `apps/web/dist-single/TetriZZ.html`, for quick testing |
+| `npm run build:all`                | Both builds                                                           |
+| `npm test`                         | Unit and server tests                                                 |
+| `npm run lint`                     | ESLint                                                                |
+| `npm run typecheck`                | TypeScript in every workspace                                         |
+| `npm run format:check`             | Prettier                                                              |
+| `npm run build -w @tetrizz/server` | Build the room server                                                 |
+| `npm start -w @tetrizz/server`     | Run the built room server                                             |
 
-## Continuous integration
+The browser checks also need Python 3:
 
-`.github/workflows/ci.yml` runs on every push to `main` and on every pull request (a newer push to a
-pull request cancels the older run; runs on `main` always finish). `check` formats, lints,
-type-checks, tests and builds; the browser harness then runs as parallel `regression-*` jobs, each
-on the builds that `check` made; `lint-shell` runs ShellCheck on every shell script; `deploy-files`
-and `deploy-stack` check the VPS stack and start it for real; `chart` checks the Helm chart and
-`kubernetes` installs it on a kind cluster (two Kubernetes versions) and updates, rolls back, kills a
-pod, backs up and restores. `ci-result` is the one result of all
-of them (everything but the informational screenshot comparison): require that job in a branch rule
-(Settings, Branches). `tests/harness/check_ci_coverage.py` fails the run when a check, or one part
-of a split check, is in no job, so when you add a check put it in a job of `ci.yml` and in the list
-at the top of that script.
-
-Two checks can run in parts, which is how CI splits them:
-`python tests/harness/check_i18n.py <TetriZZ.html> --part table --part runtime` (the parts are the
-keys of `PARTS` at the end of the file) and
-`python tests/harness/check_persian.py <TetriZZ.html> --only desktop|phone|rest`.
-
-Every GitHub Action is pinned to a commit, with its version in a comment, so a moved tag cannot change
-what CI runs; `tests/harness/check_deploy.py` fails on one that is not. On a push to `main` the last
-job of `ci.yml`, `deploy-pages`, publishes the site, and only after `ci-result` is green, so a commit
-that failed CI is never put on GitHub Pages (`pages.yml` holds its steps and can also be run by hand).
-
-Dependencies are updated in three ways. Security updates come from GitHub: turn on Dependabot alerts
-and Dependabot security updates (Settings, Advanced Security), and a pull request opens as soon as a
-vulnerable package, action or image has a fix. Versions of npm packages, pip packages and container
-images are updated by hand once per phase, looking up the latest stable versions first (Node: the
-latest LTS), because each bot pull request would run the whole CI and a formatter or image bump is a
-change to review. Only the GitHub Actions, which are pinned to a commit and so never move on their own,
-get a monthly pull request from Dependabot (`.github/dependabot.yml`). The Node release in `.nvmrc`
-and `VALKEY_VERSION` in `ci.yml` are bumped by hand too.
-
-## Deploying
-
-The repository holds no server address or key. Online play takes its settings from build
-environment variables; `docs/DEPLOYMENT.md` explains them and how to set up GitHub Pages, Vercel,
-Cloudflare Pages and a server of your own (`docs/DOCKER.md` is the VPS guide, `docs/KUBERNETES.md` the Kubernetes one).
-
-## Layout
-
-```
-apps/web/         browser app (Vite); CSS in src/styles/, numbered in cascade order;
-                  script in src/ (see below)
-apps/server/      the own server (Fastify + WebSocket around the room model in packages/protocol); see docs/SERVER.md
-packages/core/    pure game logic; imports nothing
-packages/bot/     bot AI; imports only core
-packages/protocol/ network message types, PROTOCOL_VERSION, the Transport interface and an in-memory transport
-deploy/           everything that runs or ships the app (see deploy/README.md): compose/ (the Docker Compose
-                  add-on files and env.example), helm/ (the Kubernetes chart), the Caddy, Prometheus, Grafana,
-                  Loki, Alloy, Alertmanager, PostgreSQL and Cloudflare files
-scripts/          backup, restore and health-check scripts of the VPS stack
-legacy/           the untouched v1.2.0 files, used as the reference
-tests/            unit tests, regression harness, recordings, fixtures, benchmarks
-docs/             PLAN.md (the refactor plan), PROGRESS.md (status log; finished phases in archive/), DEPLOYMENT.md, DOCKER.md, KUBERNETES.md, SERVER.md,
-                  PRIVACY.md (for operators), TRANSLATING.md (adding a language)
+```bash
+pip install -r tests/harness/requirements.txt
+python -m playwright install chromium
 ```
 
-The root holds only what a tool looks for there: `package.json`, `package-lock.json`,
-`tsconfig.base.json`, `eslint.config.js`, `vitest.config.ts`, the dot-files (`.editorconfig`,
-`.prettierrc.json`, `.nvmrc`, `.gitignore`, `.dockerignore`, `.env.example`, `.github/`), `vercel.json`
-(Vercel reads it from the root), `Dockerfile` and `compose.yaml` (`docker build .` and `docker compose up`
-find them without options, and the image build needs the whole repository as its context), and
-`README.md`, `LICENSE` and `CHANGELOG.md`. Everything else is in a folder.
+## Online play
 
-The root `package.json` is the single source of the app version.
+Online rooms work out of the box over public MQTT relays. You can also use your own backend. All settings are optional environment variables of the **build**:
 
-The stylesheets in `apps/web/src/styles/` are imported by `main.css` in file-number order. Later
-files override earlier ones where selectors have equal specificity, so keep the order when moving
-or adding rules.
+| Variable               | Purpose                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `TETRIZZ_SUPABASE_URL` | Your Supabase project address                               |
+| `TETRIZZ_SUPABASE_KEY` | Its **publishable** key, never a secret or service-role key |
+| `TETRIZZ_SERVER_URL`   | Your own TetriZZ room server                                |
+| `TETRIZZ_MQTT_BROKERS` | Replacement relay addresses, or `off`                       |
 
-## Script modules
+These values are written into the built page, so visitors can read them. For local development, copy `.env.example` to `.env.local`.
 
-`apps/web/src/main.ts` imports every module once and nothing else. Folders: `core/` (config, event
-bus, logger, storage, escape helper, version), `engine/`, `render/`, `game/`, `input/`, `ui/`,
-`practice/`, `versus/`, `bot/`, `net/`, `replay/`, `boot/` and `testing/`.
+## Deployment
 
-- Mutable state lives in per-module state objects (`game`, `configState`, `versusLobbyState`, ...).
-  Other modules read and write properties on them; imported bindings cannot be reassigned.
-- Modules define functions and constants and run nothing when loaded. Everything that used to run
-  while the page loaded is in `boot/NN-*.ts`, and `main.ts` imports those files in numeric order.
-  Keep that order when adding startup code.
-- `core/events.ts`, `core/logger.ts`, `core/storage.ts`, `core/escape.ts` and `core/version.ts` are
-  fully type-checked. The other modules carry a `@ts-nocheck` header and are converted file by file.
-- Browser storage goes through `core/storage.ts`; a change to stored data needs a numbered migration
-  there. Text from players, imported files or the network that reaches `innerHTML` must go through
-  `escapeHtml`.
-- Game rules live in `packages/core` as pure functions that take the board size (`Dims`) as an
-  argument. `engine/engine.ts` adapts them to the live board size (`dims` in `core/config.ts`), so
-  the solo game, the versus stations and the bots all use one implementation. Change a rule in
-  core, and `tests/unit/core-parity.test.ts` shows whether it still agrees with v1.2.0.
-- Randomness and time go through `core/random.ts` (`gameRandom` for play, `fxRandom` for looks and
-  ids) and `core/clock.ts` (`clock.now()`, `clock.wall()`); do not call `Math.random()`,
-  `performance.now()` or `Date.now()` directly. Tests replace them with `setGameRng`, `setFxRng`
-  and `setClock`.
-- One exception to "modules run nothing when loaded": `bot/bot-10wide.ts` and `bot/bot-4wide.ts` call
-  `createBotOps(...)` once at load. It only builds functions and reads no state, and the function it
-  calls is hoisted, so load order cannot break it.
-- `testing/harness-hook.ts` exposes internals for the regression harness only when the harness has
-  created `window.__h`.
-- ES modules do not load from `file://`: open `dist/` through a web server. The harness serves it
-  itself when given the directory. `dist-single/TetriZZ.html` still opens from disk.
+| Target           | Guide                                             |
+| ---------------- | ------------------------------------------------- |
+| GitHub Pages     | [Deployment guide](docs/DEPLOYMENT.md)            |
+| Vercel           | [Deployment guide](docs/DEPLOYMENT.md)            |
+| Cloudflare Pages | [Deployment guide](docs/DEPLOYMENT.md)            |
+| VPS with Docker  | [Docker guide](docs/DOCKER.md)                    |
+| Kubernetes       | `docs/KUBERNETES.md` ([open](docs/KUBERNETES.md)) |
+
+More: [room server](docs/SERVER.md) · [privacy notes for operators](docs/PRIVACY.md) · [adding a language](docs/TRANSLATING.md) · [changelog](CHANGELOG.md)
+
+## Project layout
+
+```
+apps/web/            browser app (TypeScript, Vite); styles in src/styles/, numbered in cascade order
+apps/server/         room server (Fastify and WebSocket)
+packages/core/       pure game rules; imports nothing
+packages/bot/        bot AI; imports only core
+packages/protocol/   network messages and the transport interface
+deploy/              Docker Compose, Helm, Kustomize and host configuration
+scripts/             backup, restore and health checks
+tests/               unit and server tests, browser harness, reference recordings
+docs/                guides
+legacy/              the original v1.2.0 files, kept as a reference
+```
+
+### Script modules
+
+`apps/web/src/main.ts` imports each module once. The folders are `core/`, `engine/`, `render/`, `game/`, `input/`, `ui/`, `practice/`, `versus/`, `bot/`, `net/`, `replay/`, `boot/` and `testing/`.
+
+- Mutable state lives in per-module state objects such as `game` and `configState`.
+- Modules run nothing when loaded; startup code is in `boot/`, imported in numeric order. The one exception is the two bot modules, which build their functions at load.
+- Game rules belong in `packages/core` as pure functions.
+- Use `core/storage.ts` for browser storage, with a numbered migration when stored data changes.
+- Pass player, file and network text through `escapeHtml` before it reaches `innerHTML`.
+- Use `core/random.ts` and `core/clock.ts` instead of `Math.random()` and `Date.now()`, so tests can control them.
+
+## Quality
+
+Every push and pull request runs CI: formatting, lint, types, tests, builds, browser checks, and checks of the Docker and Kubernetes deployments. GitHub Pages is published only when the required checks pass. Vercel and Cloudflare Pages build on their own and do **not** wait for CI.
 
 ## Contributing and licence
 
-`.github/CONTRIBUTING.md` says how to set up, what a change has to pass and the code rules; security
-problems go through `.github/SECURITY.md`. The project has no open-source licence yet: `LICENSE` is a
-placeholder until one is chosen, so pull requests are merged once it is in place.
+Read [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) before opening a pull request, and report security problems as described in [`.github/SECURITY.md`](.github/SECURITY.md).
+
+Copyright © 2026 Noel.
+
+TetriZZ is free software under the [GNU General Public License v3.0](LICENSE). If you distribute it, or a project built on it, you must provide its source code under the same licence. Bundled libraries and fonts keep their own licences.

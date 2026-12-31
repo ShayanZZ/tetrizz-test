@@ -209,6 +209,7 @@ const GROUP_RESET = {
     titleKey: "options.audio",
     run() {
       game.volume = 80;
+      game.musicVolume = 50;
     },
   },
   effects: {

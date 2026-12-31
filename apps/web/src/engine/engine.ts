@@ -27,7 +27,8 @@ import { saveOpts, syncToggles } from "../ui/settings";
 import { MP, versusLobbyState } from "../versus/lobby";
 import { stHardDrop, stHold, stRotate, stSoftInstant } from "../versus/stations";
 
-const engineState = {
+/** Audio and input state shared with the music engine. */
+export const engineState = {
   actx: null,
   masterGain: null,
   noiseBuf: null,
@@ -277,7 +278,8 @@ export const spliceRows = (bd, rows) => coreSpliceRows(bd, dims, rows);
 /** The kind of spin, if any, of piece `p` resting on `bd`. */
 export const detectSpinOn = (bd, p) => coreDetectSpinOn(bd, dims, p);
 
-function ac() {
+/** The shared audio context, created on first use and resumed if suspended. */
+export function ac() {
   if (!engineState.actx) {
     try {
       engineState.actx = new (window.AudioContext || window.webkitAudioContext)();

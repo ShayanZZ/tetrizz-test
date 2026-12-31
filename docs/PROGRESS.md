@@ -2,6 +2,26 @@
 
 > **Reading tip:** read this file whole (it is kept under 20 KB). Only the latest finished phase is in full; every older phase is in `docs/archive/` (see its README): look there only for a decision you need, with `grep`, never by printing a whole file. **At the end of a phase, move the previous phase's section into the archive and keep the Status block short** (the owner asked for this on 14 Dec 2026; a test fails above 60 KB).
 
+## Music and menu sounds (29 Dec 2026, trial)
+
+- `audio/`: `compose.ts` (most genres), `ambient.ts`, `rock.ts`, `synth.ts`, `music.ts` (player, Settings picker). MuseScore General samples, MIT.
+- Next: owner feedback by ear; add the MIT notice to in-game credits; re-record goldens.
+
+## Online lobby (29 Dec 2026)
+
+- Names are no longer uppercased (lobby, relay, LAN, room server).
+- The password row uses the `.reveal` collapse (not `.mp-rules`, which the lobby toggles itself).
+
+## Licence and Continue button (29 Dec 2026)
+
+- Licence: GPL-3.0-only (LICENSE, package.json, README, CONTRIBUTING). GPL does not cover hosted-only server changes; AGPL would.
+- Main menu Continue button now has the card grid's width.
+
+## README and launch check (29 Dec 2026)
+
+- README rewritten (screenshots in `docs/images/`); Vercel and Cloudflare guide steps added.
+- Open before launch: the repo has no Supabase table and RLS setup SQL.
+
 ## CI fix (29 Dec 2026, version still 1.0.0)
 
 - GitHub `check` and Helm chart jobs failed: Prettier on three files, stale config checksums in the Kustomize base (`npm run kustomize:render`). Also fixed: missing doc comments in `drop-trail.ts`, `!important` budget (face-to-face rule no longer uses it; `botsOnly` touch rule must, `lobby.ts` sets `display` inline), replay text check now expects the saved button's `filter`.

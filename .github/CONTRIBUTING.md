@@ -6,9 +6,8 @@ script modules is in the [README](../README.md); this page does not repeat it.
 
 ## Before you start
 
-- **Licence.** The project has no open-source licence yet (see [LICENSE](../LICENSE)). The licence
-  decides under which terms your code can be used and shared, so please open an issue and talk
-  about a larger change first; pull requests are merged once a licence is in place.
+- **Licence.** The project is under the GNU General Public License v3.0 (see [LICENSE](../LICENSE)).
+  Code you contribute is published under the same licence.
 - **Bugs and ideas.** Open an issue with one of the templates. For a bug, say what you did, what you
   expected and what happened, with the browser and device. For an idea, say what problem it solves.
 - **Security problems** go through [SECURITY.md](SECURITY.md), not a public issue.

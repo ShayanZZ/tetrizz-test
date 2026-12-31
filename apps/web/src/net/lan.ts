@@ -70,7 +70,7 @@ function lanName() {
   let v = "";
   if (li && li.value.trim()) v = li.value.trim();
   else v = (storage.get("tetris_username") || "").trim();
-  v = v.toUpperCase().slice(0, 12);
+  v = v.slice(0, 12);
   return v || defaultPlayerName();
 }
 
@@ -517,7 +517,7 @@ export function lanCreateRoom() {
   onlineSessionState.onlinePlayersList = [
     {
       id: onlineSessionState.myPlayerId,
-      username: onlineSessionState.onlineMyName.toUpperCase(),
+      username: onlineSessionState.onlineMyName,
       state: { role: "player", joined: clock.wall(), ready: false },
     },
   ];
@@ -821,10 +821,7 @@ function lanOnMessage(e, channel, host) {
         return;
       }
       channel.lanPid = d.id;
-      const name =
-        String(d.name || defaultPlayerName())
-          .toUpperCase()
-          .slice(0, 12) || defaultPlayerName();
+      const name = String(d.name || defaultPlayerName()).slice(0, 12) || defaultPlayerName();
       if (!onlineSessionState.onlinePlayersList.find((p) => p.id === d.id)) {
         onlineSessionState.onlinePlayersList.push({
           id: d.id,

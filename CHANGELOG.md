@@ -4,6 +4,12 @@ All notable changes to TetriZZ are listed here, newest first.
 
 ## Unreleased
 
+- Player names keep capital and small letters as typed.
+- The password box in the online lobby now opens and closes with an animation.
+- TetriZZ is now licensed under the GNU GPL v3.0.
+- Fixed the CONTINUE GAME button on the main menu being narrower than the buttons below it.
+- Rewrote the README, with screenshots. Added two missing steps to the Vercel and Cloudflare Pages guides.
+
 ## 1.0.0 - 2026-12-24
 
 - New menu lettering with angled cuts, drawn in code.

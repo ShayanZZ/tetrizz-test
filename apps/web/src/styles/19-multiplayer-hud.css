@@ -422,7 +422,8 @@ body.vsplay #banner.round {
     0 0 12px -6px var(--pc);
   background: rgba(255, 255, 255, 0.04);
 }
-.mp-rules {
+.mp-rules,
+.reveal {
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
@@ -430,12 +431,14 @@ body.vsplay #banner.round {
     grid-template-rows 0.35s ease,
     opacity 0.3s ease;
 }
-.mp-rules.closed {
+.mp-rules.closed,
+.reveal.closed {
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
 }
-.mp-rules-in {
+.mp-rules-in,
+.reveal-in {
   overflow: hidden;
   min-height: 0;
   display: flex;

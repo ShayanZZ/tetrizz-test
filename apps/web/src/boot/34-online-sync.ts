@@ -231,8 +231,11 @@ document.addEventListener("click", (e) => {
     const on = t.classList.contains("off");
     t.classList.toggle("off", !on);
     t.textContent = onOff(on);
-    const step = document.getElementById("stepOnlinePwd");
-    if (step) step.style.display = on ? "grid" : "none";
+    const wrap = document.getElementById("onlinePwdWrap");
+    if (wrap) {
+      wrap.classList.toggle("closed", !on);
+      wrap.inert = !on;
+    }
     const inp = document.getElementById("onlineRoomPassword");
     if (inp && !on) inp.value = "";
     return;

@@ -16,3 +16,5 @@ interface ImportMeta {
   ): Record<string, () => Promise<T>>;
   glob<T = unknown>(pattern: string, options: { eager: true; import?: string }): Record<string, T>;
 }
+
+declare module "*.json";

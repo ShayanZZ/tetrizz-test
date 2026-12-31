@@ -94,6 +94,7 @@ export function saveOpts() {
     storage.set("tetris_blockstyle", configState.blockStyle);
     storage.set("tetris_colortheme", configState.colorTheme);
     storage.set("tetris_vol", game.volume);
+    storage.set("tetris_musicvol", game.musicVolume);
     storage.set("tetris_mouse", bindingsState.mouseEnabled ? "1" : "0");
     storage.set("tetris_mousesteer", bindingsState.mouseSteerOn ? "1" : "0");
     storage.set("tetris_ghost", bindingsState.ghostMode);
@@ -132,6 +133,7 @@ export function snapOpts() {
     blockStyle: configState.blockStyle,
     colorTheme: configState.colorTheme,
     volume: game.volume,
+    musicVolume: game.musicVolume,
     mouseEnabled: bindingsState.mouseEnabled,
     mouseSteerOn: bindingsState.mouseSteerOn,
     ghostMode: bindingsState.ghostMode,
@@ -163,6 +165,7 @@ export function restoreOpts() {
     configState.blockShape = s.blockShape;
     configState.blockStyle = s.blockStyle;
     game.volume = s.volume;
+    game.musicVolume = s.musicVolume ?? 50;
     bindingsState.mouseEnabled = s.mouseEnabled;
     bindingsState.mouseSteerOn = s.mouseSteerOn;
     bindingsState.ghostMode =
@@ -236,6 +239,8 @@ export function loadSettings() {
     if (configState.blockShape === "flat" && !HAS_PATH2D) configState.blockShape = "rounded";
     const vv = parseInt(storage.get("tetris_vol"));
     game.volume = isNaN(vv) ? 80 : clamp(vv, 0, 100);
+    const mv = parseInt(storage.get("tetris_musicvol"));
+    game.musicVolume = isNaN(mv) ? 50 : clamp(mv, 0, 100);
     const mm = storage.get("tetris_mouse");
     bindingsState.mouseEnabled = mm === null ? !MOBILE.matches : mm === "1";
     bindingsState.mouseSteerOn = storage.get("tetris_mousesteer") !== "0";

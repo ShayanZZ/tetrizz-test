@@ -4,7 +4,7 @@
   "private": true,
   "description": "TetriZZ: a Tetris game with solo modes, bots, local and online versus, replays and practice.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "workspaces": [
     "apps/*",
     "packages/*"

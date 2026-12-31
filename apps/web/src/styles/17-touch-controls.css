@@ -57,6 +57,12 @@
   text-transform: uppercase;
   outline: none;
 }
+/* Player names keep the letters as typed. */
+#onlineUsername,
+#lanUsername,
+#onlineRoomPassword {
+  text-transform: none;
+}
 .tp-save,
 .hp-save {
   font: 700 12px/1 var(--font-display);

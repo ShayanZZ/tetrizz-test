@@ -336,7 +336,7 @@ export function relayResumeRoom(lr) {
   onlineSessionState.onlinePlayersList = [
     {
       id: onlineSessionState.myPlayerId,
-      username: onlineSessionState.onlineMyName.toUpperCase(),
+      username: onlineSessionState.onlineMyName,
       state: { role: "player", joined: clock.wall() },
     },
   ];
@@ -703,10 +703,7 @@ function mqOnMessage(topic, buf) {
       MQ.dead.delete(pid);
       onlineSessionState.onlinePlayersList.push({
         id: pid,
-        username:
-          String(m.name || "PLAYER")
-            .toUpperCase()
-            .slice(0, 12) || "PLAYER",
+        username: String(m.name || "PLAYER").slice(0, 12) || "PLAYER",
         state: { role: role, joined: clock.wall(), ready: false },
       });
       mqPub({
@@ -754,10 +751,7 @@ function mqOnMessage(topic, buf) {
       ) {
         onlineSessionState.onlinePlayersList.push({
           id: _ppid,
-          username:
-            String(m.name || "PLAYER")
-              .toUpperCase()
-              .slice(0, 12) || "PLAYER",
+          username: String(m.name || "PLAYER").slice(0, 12) || "PLAYER",
           state: { role: m.role === "spec" ? "spec" : "player", joined: clock.wall() },
         });
         MQ.seen.set(_ppid, clock.wall());

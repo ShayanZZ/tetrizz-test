@@ -232,7 +232,7 @@ function enterCreatedRelayRoom(made) {
   onlineSessionState.onlinePlayersList = [
     {
       id: onlineSessionState.myPlayerId,
-      username: onlineSessionState.onlineMyName.toUpperCase(),
+      username: onlineSessionState.onlineMyName,
       state: { role: "player", joined: clock.wall() },
     },
   ];
@@ -250,7 +250,7 @@ function enterCreatedServerRoom(made, visibility) {
   onlineSessionState.onlinePlayersList = [
     {
       id: onlineSessionState.myPlayerId,
-      username: onlineSessionState.onlineMyName.toUpperCase(),
+      username: onlineSessionState.onlineMyName,
       state: { role: "player", joined: clock.wall() },
     },
   ];
@@ -1993,7 +1993,7 @@ function applyOnlineIdentity() {
     st.gi = gi;
     st.color = PLAYER_COLORS[gi];
     if (st.arenaEl) st.arenaEl.style.setProperty("--acchi", st.color);
-    st.label = (names[pid] || "P" + (gi + 1)).slice(0, 8).toUpperCase();
+    st.label = (names[pid] || "P" + (gi + 1)).slice(0, 8);
     if (st.scoreH3El) st.scoreH3El.style.setProperty("--acchi", st.color);
     const _hp = st.holdCv ? st.holdCv.closest(".panel") : null;
     if (_hp) {

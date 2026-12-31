@@ -115,6 +115,8 @@ The workflow (`.github/workflows/pages.yml`) installs with `npm ci`, builds with
    Preview and Development; a variable scoped only to Production is not set in preview deployments,
    which then fall back to the relay. Tick Preview too if previews should use Supabase.
 3. Deploy. Variables only reach a build made after they were saved, so redeploy after any change.
+4. If the project shows "No Production Deployment", nothing has been built yet: push a commit to
+   `main`, or use Deployments, Create Deployment.
 
 Node: leave the project's Node.js Version alone. Vercel reads `engines.node` from `package.json`
 (`>=22.13`) before the project setting and picks the newest major it offers that fits; its
@@ -123,7 +125,8 @@ by Vercel.
 
 ## Cloudflare Pages
 
-1. Workers & Pages, create a Pages project from the GitHub repository.
+1. Workers & Pages, Create application, then the link at the bottom that continues to Pages, and
+   import the GitHub repository. Production branch `main`, framework preset None.
 2. Build command `npm run build && cp deploy/cloudflare/_headers apps/web/dist/_headers`, build
    output directory `apps/web/dist`, root directory empty. The `cp` adds the same security headers
    and caching rules as the other hosts; plain `npm run build` also works and leaves the defaults.

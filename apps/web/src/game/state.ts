@@ -23,6 +23,7 @@ export const game = {
   particles: [],
   state: "menu",
   muted: false,
+  musicVolume: 50,
   volume: 80,
   lastTs: 0,
   statAcc: 0,

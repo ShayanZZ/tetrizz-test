@@ -268,7 +268,7 @@ export function createMemoryRoom(hub: MemoryHub): MemoryRoom {
     const transport = hub.join(id);
     const row: RoomPlayer = {
       id,
-      username: name.toUpperCase(),
+      username: name,
       state: { role, joined: ++seatCount },
     };
     let roster: RoomPlayer[] = [];
